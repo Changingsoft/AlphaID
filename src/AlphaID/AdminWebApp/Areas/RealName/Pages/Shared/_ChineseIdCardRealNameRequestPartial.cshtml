@@ -1,7 +1,7 @@
 @model IdSubjects.RealName.Requesting.ChineseIdCardRealNameRequest
 <div class="row align-items-center">
     <div class="col-auto">
-        <span class="badge"></span>
+        <span class="status-dot bg-blue" aria-hidden="true"></span>
     </div>
     <div class="col-auto">
         <a href="#">
@@ -9,10 +9,8 @@
         </a>
     </div>
     <div class="col text-truncate">
-        <a href="#" class="text-reset d-block">
-            <a asp-page="/Request/Index" asp-route-anchor="@Model.Id">@Model.Name</a>
-        </a>
-        <div class="d-block text-secondary text-truncate mt-n1">justify-content:between ⇒ justify-content:space-between (#29734)</div>
+        <a asp-page="/Request/Index" asp-route-anchor="@Model.Id" class="text-reset d-block text-break-all">@Model.Name</a>
+        <div class="d-block text-secondary text-break-all mt-n1">@Model.CardNumber</div>
     </div>
     <div class="col-auto">
         <a href="#" class="list-group-item-actions">

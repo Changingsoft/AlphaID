@@ -471,4 +471,109 @@
   <data name="USCC" xml:space="preserve">
 	  <value>统一社会信用代码</value>
   </data>
+  <data name="Toggle navigation" xml:space="preserve">
+    <value>切换导航</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>语言</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Verified" xml:space="preserve">
+    <value>已认证</value>
+  </data>
+  <data name="Unverified" xml:space="preserve">
+    <value>未认证</value>
+  </data>
+  <data name="Former name" xml:space="preserve">
+    <value>曾用名</value>
+  </data>
+  <data name="{0} members" xml:space="preserve">
+    <value>{0} 人</value>
+  </data>
+  <data name="Are you sure you want to remove this member?" xml:space="preserve">
+    <value>确实要移除吗？</value>
+  </data>
+  <data name="Add member" xml:space="preserve">
+    <value>添加成员</value>
+  </data>
+  <data name="New Person" xml:space="preserve">
+    <value>新建自然人</value>
+  </data>
+  <data name="Please prepare the following information" xml:space="preserve">
+    <value>请准备以下资料</value>
+  </data>
+  <data name="Name and Pinyin" xml:space="preserve">
+    <value>姓名和拼音</value>
+  </data>
+  <data name="Gender, date of birth" xml:space="preserve">
+    <value>性别、出生年月</value>
+  </data>
+  <data name="Alternate email address" xml:space="preserve">
+    <value>备用电子邮件地址</value>
+  </data>
+  <data name="Are you sure you want to delete {0}? This permanently erases the person and all related data, including the login account, organizations and bank accounts. Type the name below and click Delete to confirm." xml:space="preserve">
+    <value>确认要删除{0}吗？删除操作将完全抹去该自然人的资料，包括登录账号、组织、银行账号等。若要删除，请在下方填入该自然人的名字，然后点击“删除”按钮。</value>
+  </data>
+  <data name="Once unbound, only the user can bind it again. Are you sure?" xml:space="preserve">
+    <value>一旦解除绑定，只能由用户本人才能重新绑定。确定要解除吗？</value>
+  </data>
+  <data name="Upload the portrait side of the ID card" xml:space="preserve">
+    <value>上传身份证人像面</value>
+  </data>
+  <data name="Upload the national emblem side of the ID card" xml:space="preserve">
+    <value>上传身份证国徽面</value>
+  </data>
+  <data name="I have read and agree" xml:space="preserve">
+    <value>已阅读并同意</value>
+  </data>
+  <data name="Terms and Conditions" xml:space="preserve">
+    <value>《相关条款》</value>
+  </data>
+  <data name="Submit" xml:space="preserve">
+    <value>提交</value>
+  </data>
+  <data name="Please upload a valid image format" xml:space="preserve">
+    <value>请上传正确的图片格式</value>
+  </data>
+  <data name="Unable to preview the image" xml:space="preserve">
+    <value>无法预览图片</value>
+  </data>
+  <data name="Please read for {0} seconds" xml:space="preserve">
+    <value>请阅读 {0} 秒</value>
+  </data>
+  <data name="Send verification code" xml:space="preserve">
+    <value>发送验证码</value>
+  </data>
+  <data name="Resend" xml:space="preserve">
+    <value>重新发送</value>
+  </data>
+  <data name="Failed to send verification code" xml:space="preserve">
+    <value>发送验证码失败</value>
+  </data>
+  <data name="Please enter the email address you registered with." xml:space="preserve">
+    <value>请输入您注册账户时预留的电子邮件地址。</value>
+  </data>
+  <data name="If you did not provide an email address, or it has not been confirmed, the password reset email cannot be delivered. Please use another recovery method." xml:space="preserve">
+    <value>如果注册时未提供邮箱，或预留的邮箱未经确认，则无法收取重设密码的邮件。请考虑其他形式来重设密码。</value>
+  </data>
+  <data name="Send password reset email" xml:space="preserve">
+    <value>发送重置密码邮件</value>
+  </data>
+  <data name="Password reset email sent" xml:space="preserve">
+    <value>已发送重设密码邮件</value>
+  </data>
+  <data name="A password reset has been requested using your registered email. Please check your inbox and follow the instructions." xml:space="preserve">
+    <value>已请求通过注册时预留邮箱重设密码，请检查您的邮件，并根据提示重设密码。</value>
+  </data>
+  <data name="Use password to sign in" xml:space="preserve">
+    <value>使用密码登录</value>
+  </data>
+  <data name="Please check your new mailbox for the confirmation email to complete the change." xml:space="preserve">
+    <value>请在新的邮箱查收确认邮件，以便完成更改。</value>
+  </data>
+  <data name="Removing the local password means you will no longer be able to sign in locally." xml:space="preserve">
+    <value>移除本地登录密码，将无法从本地执行登录操作</value>
+  </data>
 </root>

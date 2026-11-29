@@ -6,6 +6,7 @@
 @Html.DisplayFor(m => m.Result)
 <h2>@ViewBag.Title</h2>
 <form method="post">
+    <div class="table-responsive">
     <table class="table">
         <thead>
         <tr>
@@ -40,6 +41,7 @@
         }
         </tbody>
     </table>
+    </div>
 </form>
 <hr/>
 <a class="btn btn-green ms-3" asp-page="Invite" asp-route-anchor="@RouteData.Values["anchor"]">@L["Invite member"]</a>

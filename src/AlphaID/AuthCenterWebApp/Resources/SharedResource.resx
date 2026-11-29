@@ -383,4 +383,124 @@
   <data name="Invalid_Credentials" xml:space="preserve">
     <value>Invalid credentials</value>
   </data>
+  <data name="Toggle navigation" xml:space="preserve">
+    <value>Toggle navigation</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Verified" xml:space="preserve">
+    <value>Verified</value>
+  </data>
+  <data name="Unverified" xml:space="preserve">
+    <value>Unverified</value>
+  </data>
+  <data name="Former name" xml:space="preserve">
+    <value>Former name</value>
+  </data>
+  <data name="{0} members" xml:space="preserve">
+    <value>{0} members</value>
+  </data>
+  <data name="Are you sure you want to remove this member?" xml:space="preserve">
+    <value>Are you sure you want to remove this member?</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Add member" xml:space="preserve">
+    <value>Add member</value>
+  </data>
+  <data name="Established at" xml:space="preserve">
+    <value>Established at</value>
+  </data>
+  <data name="New Person" xml:space="preserve">
+    <value>New Person</value>
+  </data>
+  <data name="Please prepare the following information" xml:space="preserve">
+    <value>Please prepare the following information</value>
+  </data>
+  <data name="Name and Pinyin" xml:space="preserve">
+    <value>Name and Pinyin</value>
+  </data>
+  <data name="Gender, date of birth" xml:space="preserve">
+    <value>Gender, date of birth</value>
+  </data>
+  <data name="Alternate email address" xml:space="preserve">
+    <value>Alternate email address</value>
+  </data>
+  <data name="Are you sure you want to delete {0}? This permanently erases the person and all related data, including the login account, organizations and bank accounts. Type the name below and click Delete to confirm." xml:space="preserve">
+    <value>Are you sure you want to delete {0}? This permanently erases the person and all related data, including the login account, organizations and bank accounts. Type the name below and click Delete to confirm.</value>
+  </data>
+  <data name="Once unbound, only the user can bind it again. Are you sure?" xml:space="preserve">
+    <value>Once unbound, only the user can bind it again. Are you sure?</value>
+  </data>
+  <data name="Upload the portrait side of the ID card" xml:space="preserve">
+    <value>Upload the portrait side of the ID card</value>
+  </data>
+  <data name="Upload the national emblem side of the ID card" xml:space="preserve">
+    <value>Upload the national emblem side of the ID card</value>
+  </data>
+  <data name="I have read and agree" xml:space="preserve">
+    <value>I have read and agree</value>
+  </data>
+  <data name="Terms and Conditions" xml:space="preserve">
+    <value>Terms and Conditions</value>
+  </data>
+  <data name="Submit" xml:space="preserve">
+    <value>Submit</value>
+  </data>
+  <data name="Please upload a valid image format" xml:space="preserve">
+    <value>Please upload a valid image format</value>
+  </data>
+  <data name="Unable to preview the image" xml:space="preserve">
+    <value>Unable to preview the image</value>
+  </data>
+  <data name="Please read for {0} seconds" xml:space="preserve">
+    <value>Please read for {0} seconds</value>
+  </data>
+  <data name="Send verification code" xml:space="preserve">
+    <value>Send verification code</value>
+  </data>
+  <data name="Resend" xml:space="preserve">
+    <value>Resend</value>
+  </data>
+  <data name="Failed to send verification code" xml:space="preserve">
+    <value>Failed to send verification code</value>
+  </data>
+  <data name="Please enter the email address you registered with." xml:space="preserve">
+    <value>Please enter the email address you registered with.</value>
+  </data>
+  <data name="If you did not provide an email address, or it has not been confirmed, the password reset email cannot be delivered. Please use another recovery method." xml:space="preserve">
+    <value>If you did not provide an email address, or it has not been confirmed, the password reset email cannot be delivered. Please use another recovery method.</value>
+  </data>
+  <data name="Send password reset email" xml:space="preserve">
+    <value>Send password reset email</value>
+  </data>
+  <data name="Password reset email sent" xml:space="preserve">
+    <value>Password reset email sent</value>
+  </data>
+  <data name="A password reset has been requested using your registered email. Please check your inbox and follow the instructions." xml:space="preserve">
+    <value>A password reset has been requested using your registered email. Please check your inbox and follow the instructions.</value>
+  </data>
+  <data name="Use password to sign in" xml:space="preserve">
+    <value>Use password to sign in</value>
+  </data>
+  <data name="Please check your new mailbox for the confirmation email to complete the change." xml:space="preserve">
+    <value>Please check your new mailbox for the confirmation email to complete the change.</value>
+  </data>
+  <data name="Removing the local password means you will no longer be able to sign in locally." xml:space="preserve">
+    <value>Removing the local password means you will no longer be able to sign in locally.</value>
+  </data>
+  <data name="Yes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="No" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="N/A" xml:space="preserve">
+    <value>N/A</value>
+  </data>
 </root>

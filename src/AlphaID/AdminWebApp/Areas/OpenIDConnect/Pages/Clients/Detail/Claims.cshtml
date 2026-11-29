@@ -6,6 +6,7 @@
 <h4>@L["Claims"]</h4>
 <form method="post" asp-page-handler="RemoveClaim">
 
+    <div class="table-responsive">
     <table class="table">
         <thead>
         <tr>
@@ -27,27 +28,28 @@
         }
         </tbody>
     </table>
+    </div>
 </form>
 
 <form class="card" method="post" asp-page-handler="AddClaim">
     <div class="card-body">
         <h3 class="card-title">@L["Add claim"]</h3>
         <div class="row row-cards">
-            <div class="col-5">
+            <div class="col-12 col-md-5">
                 <div class="mb-3">
                     <label asp-for="Input.Type" class="form-label"></label>
                     <input asp-for="Input.Type" class="form-control">
                     <span asp-validation-for="Input.Type" class="text-danger"></span>
                 </div>
             </div>
-            <div class="col-5">
+            <div class="col-12 col-md-5">
                 <div class="mb-5">
                     <label asp-for="Input.Value" class="form-label"></label>
                     <input asp-for="Input.Value" class="form-control">
                     <span asp-validation-for="Input.Value" class="text-danger"></span>
                 </div>
             </div>
-            <div class="col-2">
+            <div class="col-12 col-md-2">
                 <div class="mb-3">
                     <div asp-validation-summary="All" class="text-danger"></div>
                     <button type="submit" class="btn btn-primary" name="su" value="1">@L["Add"]</button>

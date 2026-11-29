@@ -69,7 +69,7 @@
 </div>
 <hr />
 <div class="row">
-    <div class="col-9">
+    <div class="col-12 col-md-9">
         <form method="post">
             <div class="mb-3">
                 <label asp-for="Input.Bio" class="form-label"></label>
@@ -92,7 +92,7 @@
             <button type="submit" class="btn btn-primary">@L["Update profile"]</button>
         </form>
     </div>
-    <div class="col-3 text-center">
+    <div class="col-12 col-md-3 text-center">
         <form method="post">
             <label class="label mb-2" data-toggle="tooltip" title="@L["Change profile picture"]">
                 <img class="rounded" id="avatar" src="@User.AvatarUrl()" alt="avatar">

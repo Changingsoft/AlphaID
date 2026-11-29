@@ -346,9 +346,9 @@ builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests; //当拒绝时返回429TooManyRequests状态码
     //注意：此处曾有一个名为 "token-endpoint-limit" 的策略，但它从未被任何端点引用——
-    ///connect/token 由 Duende IdentityServer 映射，没有控制器可挂 [EnableRateLimiting]，
+    //connect/token 由 Duende IdentityServer 映射，没有控制器可挂 [EnableRateLimiting]，
     //该策略因此从未生效，是一段会误导人的死代码，已删除。
-    ///connect/token 的限速改由 TokenRateLimitMiddleware 承担（其配额可通过配置节覆盖）。
+    //connect/token 的限速改由 TokenRateLimitMiddleware 承担（其配额可通过配置节覆盖）。
     options.AddPolicy("ip-fixed", httpContext =>
     {
         var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";

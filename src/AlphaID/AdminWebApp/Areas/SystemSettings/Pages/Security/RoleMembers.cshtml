@@ -11,7 +11,7 @@
 <h3>@L["Role Members"]</h3>
 
 <div class="row">
-    <div class="col-3">
+    <div class="col-12 col-md-3">
         <ul>
             @foreach (var role in RoleConstants.Roles)
             {
@@ -21,7 +21,7 @@
             }
         </ul>
     </div>
-    <div class="col-9">
+    <div class="col-12 col-md-9">
         <h2>@L["Members"]</h2>
         @if (Model.RoleMembers != null)
         {
@@ -32,7 +32,7 @@
                         @foreach (var member in Model.RoleMembers)
                         {
                             <li>
-                                @member.UserId <button type="submit" asp-page-handler="RemoveMember" asp-route-personId="@member.UserId" class="btn btn-outline-danger btn-sm" onclick="return confirm('确实要移除吗？');">移除</button>
+                                @member.UserId <button type="submit" asp-page-handler="RemoveMember" asp-route-personId="@member.UserId" class="btn btn-outline-danger btn-sm" onclick="return confirm('@(SL["Are you sure you want to remove this member?"])');">@SL["Remove"]</button>
                             </li>
                         }
                     </ul>
@@ -43,7 +43,7 @@
                 <p>@L["No members"]</p>
             }
 
-            <button type="button" data-bs-toggle="modal" data-bs-target="#memberEditor" class="btn btn-primary">Add member</button>
+            <button type="button" data-bs-toggle="modal" data-bs-target="#memberEditor" class="btn btn-primary">@SL["Add member"]</button>
         }
         else
         {

@@ -6,22 +6,23 @@
 
 <h4>@SL["Overview"]</h4>
 <dl class="row">
-    <dt class="col-3">@L["Resource ID"]</dt>
-    <dd class="col-9">@Model.Data.Name</dd>
-    <dt class="col-3">@L["Created at"]</dt>
-    <dd class="col-9">@Model.Data.Created</dd>
-    <dt class="col-3">@L["Last update at"]</dt>
-    <dd class="col-9">@Model.Data.Updated</dd>
-    <dt class="col-3">@L["Allowed access token signing algorithms"]</dt>
-    <dd class="col-9">@Model.Data.AllowedAccessTokenSigningAlgorithms</dd>
-    <dt class="col-3">@L["Show in discovery document"]</dt>
-    <dd class="col-9">@Model.Data.ShowInDiscoveryDocument</dd>
-    <dt class="col-3">@L["Require resource indicator"]</dt>
-    <dd class="col-9">@Model.Data.RequireResourceIndicator</dd>
+    <dt class="col-12 col-md-3">@L["Resource ID"]</dt>
+    <dd class="col-12 col-md-9">@Model.Data.Name</dd>
+    <dt class="col-12 col-md-3">@L["Created at"]</dt>
+    <dd class="col-12 col-md-9">@Model.Data.Created</dd>
+    <dt class="col-12 col-md-3">@L["Last update at"]</dt>
+    <dd class="col-12 col-md-9">@Model.Data.Updated</dd>
+    <dt class="col-12 col-md-3">@L["Allowed access token signing algorithms"]</dt>
+    <dd class="col-12 col-md-9">@Model.Data.AllowedAccessTokenSigningAlgorithms</dd>
+    <dt class="col-12 col-md-3">@L["Show in discovery document"]</dt>
+    <dd class="col-12 col-md-9"><partial name="_BooleanBadge" model="@Model.Data.ShowInDiscoveryDocument"/></dd>
+    <dt class="col-12 col-md-3">@L["Require resource indicator"]</dt>
+    <dd class="col-12 col-md-9">@Model.Data.RequireResourceIndicator</dd>
 </dl>
 
 <h4>@L["Secrets"]</h4>
 
+<div class="table-responsive">
 <table class="table">
     <thead>
     <tr>
@@ -45,6 +46,7 @@
     }
     </tbody>
 </table>
+</div>
 
 <h4>@L["Scopes"]</h4>
 <ul>
@@ -56,6 +58,7 @@
 
 <h4>@L["Claims"]</h4>
 
+<div class="table-responsive">
 <table class="table">
     <thead>
     <tr>
@@ -71,9 +74,11 @@
     }
     </tbody>
 </table>
+</div>
 
 <h4>@L["Properties"]</h4>
 
+<div class="table-responsive">
 <table class="table">
     <thead>
     <tr>
@@ -91,6 +96,7 @@
     }
     </tbody>
 </table>
+</div>
 
 
 <h4>@L["Operations"]</h4>

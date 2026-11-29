@@ -11,11 +11,11 @@
     <dt>@L["Display name"]</dt>
     <dd>@Model.Data.DisplayName</dd>
     <dt>@L["Enabled"]</dt>
-    <dd>@Model.Data.Enabled</dd>
+    <dd><partial name="_BooleanBadge" model="@Model.Data.Enabled"/></dd>
     <dt>@L["Emphasize"]</dt>
-    <dd>@Model.Data.Emphasize</dd>
+    <dd><partial name="_BooleanBadge" model="@Model.Data.Emphasize"/></dd>
     <dt>@L["Show in discovery document"]</dt>
-    <dd>@Model.Data.ShowInDiscoveryDocument</dd>
+    <dd><partial name="_BooleanBadge" model="@Model.Data.ShowInDiscoveryDocument"/></dd>
     <dt>@L["Created"]</dt>
     <dd>@Model.Data.Created</dd>
     <dt>@L["Updated"]</dt>
@@ -31,6 +31,7 @@
 </ul>
 
 <h4>@L["Properties"]</h4>
+<div class="table-responsive">
 <table class="table">
     <thead>
     <tr>
@@ -48,6 +49,7 @@
     }
     </tbody>
 </table>
+</div>
 
 <h4>@L["Operations"]</h4>
 @if (Model.Data.NonEditable)

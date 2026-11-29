@@ -5,7 +5,7 @@
 }
 <div class="text-center mb-4">
     <a asp-area="" asp-page="/Index" class="navbar-brand navbar-brand-autodark">
-        <img src="/logo.png" width="32" height="32" alt="Tabler" class="navbar-brand-image">
+        <img src="/logo.png" width="32" height="32" alt="@Product.Value.Name" class="navbar-brand-image">
         @Product.Value.Name @SL["Account"]
     </a>
 </div>
@@ -68,7 +68,7 @@
                     </div>
                 </div>
             </form>
-            <p class="text-center mt-3"><a asp-page="Login" asp-route-returnUrl="@Model.ReturnUrl">使用密码登录</a></p>
+            <p class="text-center mt-3"><a asp-page="Login" asp-route-returnUrl="@Model.ReturnUrl">@SL["Use password to sign in"]</a></p>
         }
     </div>
     @if (Model.Model.VisibleExternalProviders.Any())
@@ -147,7 +147,7 @@
                 error: function (error) {
                     var message = error.responseJSON && error.responseJSON.message
                         ? error.responseJSON.message
-                        : "发送验证码失败";
+                        : '@Html.Raw(SL["Failed to send verification code"].Value)';
                     $("#CaptchaError").text(message);
                 }
             });

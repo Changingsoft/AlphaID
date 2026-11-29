@@ -46,11 +46,11 @@
                                         <span class="avatar" style="background-image: url('@Url.Action("GetAvatarPicture", "People", new { anchor = member.UserName })"></span>
                                     </a>
                                 </div>
-                                <div class="col-6 text-truncate">
+                                <div class="col-12 col-md-6 text-truncate">
                                     <a asp-page="/Index" asp-area="People" asp-route-anchor="@member.UserName" class="text-reset d-block">@(member.DisplayName ?? member.UserName)</a>
                                     <div class="d-block text-secondary text-truncate mt-n1">@member.Title - @member.Department - @member.Remark</div>
                                 </div>
-                                <div class="col-2">
+                                <div class="col-12 col-md-2">
                                     <span class="badge">@Html.DisplayFor(m => member.Visibility)</span>
                                     @if (member.IsOwner)
                                     {

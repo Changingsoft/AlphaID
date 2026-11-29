@@ -21,6 +21,7 @@
 }
 
 <div class="card">
+    <div class="table-responsive">
     <table class="table card-table">
         <thead>
         <tr>
@@ -38,7 +39,7 @@
                 <td>
                     <a asp-page="Detail/Index" asp-route-id="@idp.Id">@idp.Scheme</a>
                 </td>
-                <td>@idp.Enabled</td>
+                <td><partial name="_BooleanBadge" model="@idp.Enabled"/></td>
                 <td>@idp.DisplayName</td>
                 <td>@idp.Type</td>
                 <td>@idp.Created</td>
@@ -46,4 +47,5 @@
         }
         </tbody>
     </table>
+    </div>
 </div>

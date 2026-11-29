@@ -5,7 +5,7 @@
 }
 <h2>@ViewBag.Title</h2>
 
-<p>确认要删除@(Model.Person.UserName!)吗？删除操作将完全抹去该自然人的资料，包括登录账号、组织、银行账号等。若要删除，请在下方填入该自然人的名字，然后点击“删除”按钮。</p>
+<p>@SL["Are you sure you want to delete {0}? This permanently erases the person and all related data, including the login account, organizations and bank accounts. Type the name below and click Delete to confirm.", Model.Person.UserName!]</p>
 
 <form method="post">
     <div class="mb-3">

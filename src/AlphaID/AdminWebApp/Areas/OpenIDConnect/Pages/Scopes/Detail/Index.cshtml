@@ -22,7 +22,7 @@
             </div>
             <div class="datagrid-item">
                 <div class="datagrid-title">@L["Status"]</div>
-                <div class="datagrid-content">@Model.Data.Enabled</div>
+                <div class="datagrid-content"><partial name="_BooleanBadge" model="@Model.Data.Enabled"/></div>
             </div>
             <div class="datagrid-item">
                 <div class="datagrid-title">@L["Description"]</div>
@@ -30,11 +30,11 @@
             </div>
             <div class="datagrid-item">
                 <div class="datagrid-title">@L["Emphasize"]</div>
-                <div class="datagrid-content">@Model.Data.Emphasize</div>
+                <div class="datagrid-content"><partial name="_BooleanBadge" model="@Model.Data.Emphasize"/></div>
             </div>
             <div class="datagrid-item">
                 <div class="datagrid-title">@L["Show in Disco"]</div>
-                <div class="datagrid-content">@Model.Data.ShowInDiscoveryDocument</div>
+                <div class="datagrid-content"><partial name="_BooleanBadge" model="@Model.Data.ShowInDiscoveryDocument"/></div>
             </div>
         </div>
     </div>

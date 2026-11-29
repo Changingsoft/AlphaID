@@ -13,8 +13,9 @@
 
 @Html.DisplayFor(m => m.Result)
 <h2>@L["Members of {0}", Model.Organization.Name]</h2>
-<p>@Model.Members.Count() 人</p>
+<p>@SL["{0} members", Model.Members.Count()]</p>
 <form method="post" asp-page-handler="RemoveMember">
+    <div class="table-responsive">
     <table class="table">
         <thead>
         <tr>
@@ -46,6 +47,7 @@
         }
         </tbody>
     </table>
+    </div>
 </form>
 <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#memberEditor">
     @L["Add member"]

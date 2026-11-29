@@ -37,3 +37,58 @@
 .grants-page .card label {
   font-weight: bold;
 }
+
+/* ============================================================
+   AlphaID - Tabler design-system enhancement layer
+   Loaded after tabler.min.css. Framework-agnostic, no !important
+   overrides of Tabler internals.
+   ============================================================ */
+
+/* 1. Long text ------------------------------------------------------------
+   Tabler's .text-truncate only works with a constrained width. Use these
+   helpers for user-controlled values (ClientId, URL, e-mail, address). */
+.text-break-all { overflow-wrap: anywhere; word-break: break-word; }
+.text-clamp-1, .text-clamp-2, .text-clamp-3 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.text-clamp-1 { -webkit-line-clamp: 1; line-clamp: 1; }
+.text-clamp-2 { -webkit-line-clamp: 2; line-clamp: 2; }
+.text-clamp-3 { -webkit-line-clamp: 3; line-clamp: 3; }
+.datagrid-content, .list-group-item, .table td, .table th { overflow-wrap: anywhere; }
+.table .text-truncate { max-width: 20rem; }
+.audit-message { max-width: 28rem; }
+
+/* 2. Responsive ----------------------------------------------------------- */
+.table-responsive { -webkit-overflow-scrolling: touch; }
+.table-responsive > .table { margin-bottom: 0; }
+@media (max-width: 767.98px) {
+    .btn-list { flex-wrap: wrap; }
+    .modal-dialog { margin: .5rem; }
+    .page-header { padding-top: .5rem; padding-bottom: .5rem; }
+    .navbar-brand { font-size: 1rem; }
+    .datagrid-content { max-width: 100%; }
+    .table .btn { white-space: nowrap; }
+}
+
+/* 3. Current page --------------------------------------------------------- */
+.navbar-nav .nav-link[aria-current="page"],
+.list-group-item[aria-current="page"],
+.nav-item[aria-current="page"] > .nav-link { font-weight: 600; }
+.list-group-item.active[aria-current="page"] { color: var(--tblr-primary, #206bc4); }
+
+/* 4. Status semantics ----------------------------------------------------- */
+.status-dot { flex: none; }
+.badge .icon { vertical-align: -2px; }
+
+/* 5. RTL (i18n) ----------------------------------------------------------- */
+[dir="rtl"] .navbar-brand-image.me-3 { margin-right: 0 !important; margin-left: 1rem !important; }
+[dir="rtl"] .datagrid-title, [dir="rtl"] .table th { text-align: right; }
+[dir="rtl"] .nav-link-icon { margin-right: 0; margin-left: .5rem; }
+
+/* 6. Accessibility -------------------------------------------------------- */
+:focus-visible { outline: 2px solid var(--tblr-primary, #206bc4); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

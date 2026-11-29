@@ -1,16 +1,16 @@
 @page
 @model IndexModel
 @{
-    ViewBag.Title = "New Person";
+    ViewBag.Title = SL["New Person"].Value;
 }
 
-<h2>New Person</h2>
-<p>请准备以下资料</p>
+<h2>@SL["New Person"]</h2>
+<p>@SL["Please prepare the following information"]</p>
 <ol>
-    <li>姓名和拼音</li>
-    <li>性别、出生年月</li>
-    <li>手机号</li>
-    <li>备用电子邮件地址</li>
+    <li>@SL["Name and Pinyin"]</li>
+    <li>@SL["Gender, date of birth"]</li>
+    <li>@SL["Mobile phone number"]</li>
+    <li>@SL["Alternate email address"]</li>
 </ol>
 <a asp-page="RegisterByChineseIDCard" class="btn btn-primary">@L["Create from Chinese ID Card"]</a>
 <a asp-page="Create" class="btn btn-secondary">@L["Create manually"]</a>

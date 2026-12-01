@@ -114,9 +114,9 @@
 </div>
 <dl class="row">
     <dt class="col-12 col-md-4">@L["Created at"]</dt>
-    <dd class="col-12 col-md-8">@Model.Organization.WhenCreated</dd>
+    <dd class="col-12 col-md-8">@Html.DisplayFor(m => m.Organization.WhenCreated)</dd>
     <dt class="col-12 col-md-4">@L["Changed at"]</dt>
-    <dd class="col-12 col-md-8">@Model.Organization.WhenChanged</dd>
+    <dd class="col-12 col-md-8">@Html.DisplayFor(m => m.Organization.WhenChanged)</dd>
 </dl>
 
 <h3>@L["Danger zone"]</h3>

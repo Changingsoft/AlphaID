@@ -56,7 +56,7 @@
                 <td>
                     <input asp-for="@idr.ShowInDiscoveryDocument" class="form-check-input" disabled/>
                 </td>
-                <td>@idr.Created</td>
+                <td>@Html.DisplayFor(m => idr.Created)</td>
             </tr>
         }
         </tbody>

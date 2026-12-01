@@ -39,7 +39,7 @@
         <a asp-page="RemovePassword" asp-route-anchor="@Model.Data.Id" class="btn btn-sm">@L["Remove local password"]</a>
     }
 </p>
-<p>@L["Password last set"]： @(Model.Data.PasswordLastSet.HasValue ? Model.Data.PasswordLastSet.Value.LocalDateTime.ToString("G") : "Never")</p>
+<p>@L["Password last set"]： @(Model.Data.PasswordLastSet.HasValue ? Html.DisplayFor(m => m.Data.PasswordLastSet) : Html.Raw("Never"))</p>
 <p>Two-Factor Authentication (TOTP): @Html.DisplayFor(m => m.Data.TwoFactorEnabled, "YesOrNo")</p>
 <p>@L["Lockout enabled"]: @Html.DisplayFor(m => m.Data.LockoutEnabled, "YesOrNo")</p>
 <p>

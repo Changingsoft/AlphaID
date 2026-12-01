@@ -1,5 +1,7 @@
 @page
+@using AspNetWebLib
 @model AuthCenterWebApp.Areas.Settings.Pages.Organizations.JoinRequests.IndexModel
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
     ViewBag.Title = L["Join organization requests"];
 }
@@ -20,7 +22,7 @@
             @foreach (var request in Model.PendingRequests)
             {
                 <tr>
-                    <td>@L["You request join {0} at {1}.", request.OrganizationName, request.WhenCreated]</td>
+                    <td>@L["You request join {0} at {1}.", request.OrganizationName, request.WhenCreated.ToUserLocal(User, Configuration["DefaultTimeZone"]).ToString("G")]</td>
                     <td><button type="submit" class="btn btn-sm btn-danger" asp-page-handler="CancelRequest" asp-route-id="@request.Id" onclick="return confirm('@L["Cancel the request?"]');">@SL["Cancel"]</button></td>
                 </tr>
             }

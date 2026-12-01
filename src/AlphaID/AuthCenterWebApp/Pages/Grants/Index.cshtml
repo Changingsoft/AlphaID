@@ -49,16 +49,16 @@
                             @if (grant.Description != null)
                             {
                                 <li class="list-group-item">
-                                    <label>@L["Description"]£º</label> @grant.Description
+                                    <label>@L["Description"]ï¿½ï¿½</label> @grant.Description
                                 </li>
                             }
                             <li class="list-group-item">
-                                <label>@L["Created"]£º</label> @grant.Created.ToString("yyyy-MM-dd HH:mm:ss")
+                                <label>@L["Created"]ï¿½ï¿½</label> @Html.DisplayFor(m => grant.Created)
                             </li>
                             @if (grant.Expires.HasValue)
                             {
                                 <li class="list-group-item">
-                                    <label>@L["Expires"]£º</label> @grant.Expires.Value.ToString("yyyy-MM-dd HH:mm:ss")
+                                    <label>@L["Expires"]ï¿½ï¿½</label> @Html.DisplayFor(m => grant.Expires)
                                 </li>
                             }
                             @if (grant.IdentityGrantNames.Any())

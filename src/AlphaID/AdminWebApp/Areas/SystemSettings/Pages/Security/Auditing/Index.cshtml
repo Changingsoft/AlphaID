@@ -33,7 +33,7 @@
                 <tr>
                     <td>@entry.Source</td>
                     <td>@entry.EventId</td>
-                    <td>@entry.TimeStamp</td>
+                    <td>@Html.DisplayFor(m => entry.TimeStamp)</td>
                     <td>@entry.Level</td>
                     <td class="text-clamp-2 audit-message" title="@entry.Message">@entry.Message</td>
                 </tr>

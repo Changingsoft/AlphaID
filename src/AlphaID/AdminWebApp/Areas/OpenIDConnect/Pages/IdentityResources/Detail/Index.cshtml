@@ -17,9 +17,9 @@
     <dt>@L["Show in discovery document"]</dt>
     <dd><partial name="_BooleanBadge" model="@Model.Data.ShowInDiscoveryDocument"/></dd>
     <dt>@L["Created"]</dt>
-    <dd>@Model.Data.Created</dd>
+    <dd>@Html.DisplayFor(m => m.Data.Created)</dd>
     <dt>@L["Updated"]</dt>
-    <dd>@Model.Data.Updated</dd>
+    <dd>@Html.DisplayFor(m => m.Data.Updated)</dd>
 </dl>
 
 <h4>@L["User Claims"]</h4>

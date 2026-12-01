@@ -1,5 +1,7 @@
 @page
+@using AspNetWebLib
 @model AuthCenterWebApp.Areas.Organization.Pages.People.PendingRequestsModel
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
     ViewBag.Title = L["Pending requests"];
 }
@@ -24,7 +26,7 @@ else
             @foreach (var request in Model.PendingRequests)
             {
                 <tr>
-                    <td>@L["{0} request join the organization at {1}", request.PersonName, request.CreatedAt]</td>
+                    <td>@L["{0} request join the organization at {1}", request.PersonName, request.CreatedAt.ToUserLocal(User, Configuration["DefaultTimeZone"]).ToString("G")]</td>
                     <td>
                         <button type="submit" class="btn btn-sm btn-success" asp-page-handler="Accept" asp-route-id="@request.Id" asp-route-accepted="true">@L["Accept"]</button>
                             <button type="submit" class="btn btn-sm btn-danger" asp-page-handler="Accept" asp-route-id="@request.Id" asp-route-accepted="false">@L["Refuse"]</button>

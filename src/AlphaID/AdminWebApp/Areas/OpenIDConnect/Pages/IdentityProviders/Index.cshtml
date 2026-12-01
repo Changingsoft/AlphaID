@@ -42,7 +42,7 @@
                         <td><partial name="_BooleanBadge" model="@idp.Enabled" /></td>
                         <td>@idp.DisplayName</td>
                         <td>@idp.Type</td>
-                        <td>@idp.Created</td>
+                        <td>@Html.DisplayFor(m => idp.Created)</td>
                     </tr>
                 }
             </tbody>

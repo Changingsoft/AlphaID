@@ -25,7 +25,7 @@
                 <tr>
                     <td>@invitation.InviteeId</td>
                     <td>@invitation.ExpectVisibility</td>
-                    <td>@invitation.WhenCreated</td>
+                    <td>@Html.DisplayFor(m => invitation.WhenCreated)</td>
                     <td>@invitation.Inviter</td>
                     <td>
                         <button type="submit" asp-page-handler="Revoke" asp-route-invitationId="@invitation.Id" class="btn btn-sm btn-outline-danger" onclick="return confirm('@L["Revoke this invitation?"]')">@L["Revoke"]</button>

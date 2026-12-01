@@ -67,6 +67,77 @@ public static class RadiusAuthenticator
     }
 
     /// <summary>
+    /// 计算 EAP 报文要求的 Message-Authenticator（RFC 3579）。
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Message-Authenticator 是 16 字节的 HMAC-MD5，密钥为共享密钥，输入为整个 RADIUS 报文
+    /// （Code + Identifier + Length + Authenticator + Attributes + Message-Authenticator 属性），
+    /// 其中 Message-Authenticator 属性的 16 字节值在计算时置零。
+    /// </para>
+    /// <para>
+    /// 所有携带 EAP-Message 属性的 Access-Request / Access-Challenge / Access-Accept / Access-Reject
+    /// 都必须附带该属性；接收方应校验其正确性，防止伪造与篡改。
+    /// </para>
+    /// </remarks>
+    /// <param name="code">报文类型。</param>
+    /// <param name="identifier">报文标识。</param>
+    /// <param name="requestAuthenticator">请求认证器（Access-Request 的 16 字节认证器；响应报文中为请求认证器）。</param>
+    /// <param name="attributes">报文携带的全部属性（含 Message-Authenticator 属性本身）。</param>
+    /// <param name="sharedSecret">共享密钥。</param>
+    /// <returns>16 字节的 Message-Authenticator 值。</returns>
+    public static byte[] ComputeMessageAuthenticator(RadiusCode code,
+        byte identifier,
+        ReadOnlySpan<byte> requestAuthenticator,
+        IReadOnlyList<RadiusAttribute> attributes,
+        string sharedSecret)
+    {
+        int attributesLength = attributes.Sum(a => a.Value.Length + 2);
+        int packetLength = 20 + attributesLength;
+
+        var buffer = new byte[packetLength];
+        int offset = 0;
+
+        buffer[offset++] = (byte)code;
+        buffer[offset++] = identifier;
+        buffer[offset++] = (byte)(packetLength >> 8);
+        buffer[offset++] = (byte)(packetLength & 0xFF);
+        requestAuthenticator.CopyTo(buffer.AsSpan(offset, Length));
+        offset += Length;
+
+        foreach (var attribute in attributes)
+        {
+            byte[] encoded = attribute.Encode();
+            // Message-Authenticator 属性的值在计算时置零。
+            if (attribute.Type == RadiusAttributeType.MessageAuthenticator)
+                Array.Clear(encoded, 2, encoded.Length - 2);
+
+            encoded.CopyTo(buffer, offset);
+            offset += encoded.Length;
+        }
+
+        byte[] key = Encoding.UTF8.GetBytes(sharedSecret);
+        return HMACMD5.HashData(key, buffer);
+    }
+
+    /// <summary>
+    /// 校验 EAP 报文中的 Message-Authenticator 是否正确。
+    /// </summary>
+    public static bool VerifyMessageAuthenticator(RadiusCode code,
+        byte identifier,
+        ReadOnlySpan<byte> requestAuthenticator,
+        IReadOnlyList<RadiusAttribute> attributes,
+        string sharedSecret,
+        ReadOnlySpan<byte> expected)
+    {
+        if (expected.Length != Length)
+            return false;
+
+        byte[] computed = ComputeMessageAuthenticator(code, identifier, requestAuthenticator, attributes, sharedSecret);
+        return CryptographicOperations.FixedTimeEquals(computed, expected);
+    }
+
+    /// <summary>
     /// 使用共享密钥加密用户密码（RFC 2865 User-Password 属性）。
     /// </summary>
     /// <param name="password">明文密码。</param>

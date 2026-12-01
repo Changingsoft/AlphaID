@@ -1,5 +1,6 @@
 using AlphaId.Radius;
 using AlphaId.Radius.Authentication;
+using AlphaId.RadiusService.Eap;
 using Microsoft.Extensions.Options;
 using System.Net;
 using System.Net.Sockets;
@@ -7,23 +8,25 @@ using System.Net.Sockets;
 namespace AlphaId.RadiusService;
 
 /// <summary>
-/// RADIUS UDP 服务器：监听认证端口（1812），接收 Access-Request，完成认证并回发 Accept/Reject。
+/// RADIUS UDP 服务器：监听认证端口（1812），接收 Access-Request，完成认证并回发 Accept/Reject/Challenge。
 /// </summary>
 /// <remarks>
 /// 报文生命周期：
 /// 1. 接收 UDP 报文，解析为 <see cref="RadiusPacket"/>。
 /// 2. 按来源 IP 解析 NAS 客户端，验证报文来源合法性。
-/// 3. 提取认证上下文，分发给合适的 <see cref="IRadiusAuthenticator"/>。
-/// 4. 根据结果构造 Access-Accept / Access-Reject 并回发。
+/// 3. 若含 EAP-Message 属性，走 EAP 多轮认证路径；否则分发到 <see cref="IRadiusAuthenticator"/> 单轮认证。
+/// 4. 根据结果构造 Access-Accept / Access-Reject / Access-Challenge 并回发。
 /// </remarks>
 public sealed class RadiusUdpServer(
     RadiusClientResolver clientResolver,
     IEnumerable<IRadiusAuthenticator> authenticators,
+    EapSessionManager eapSessionManager,
     IOptions<RadiusServerOptions> options,
     ILogger<RadiusUdpServer> logger) : BackgroundService
 {
     private readonly RadiusServerOptions _options = options.Value;
     private readonly List<IRadiusAuthenticator> _authenticators = authenticators.ToList();
+    private readonly EapSessionManager _eapSessionManager = eapSessionManager;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -74,10 +77,20 @@ public sealed class RadiusUdpServer(
                 return;
             }
 
-            // 构造认证上下文。
-            var context = BuildAuthenticationContext(request, client);
+            // EAP 多轮认证路径（PEAP 等）。
+            if (EapSessionManager.IsEapRequest(request))
+            {
+                if (!VerifyRequestMessageAuthenticator(request, client))
+                {
+                    logger.LogWarning("来自 {Remote} 的 EAP 报文 Message-Authenticator 校验失败，已丢弃", remoteEndPoint);
+                    return;
+                }
+                await HandleEapPacketAsync(udp, request, client, remoteEndPoint, cancellationToken);
+                return;
+            }
 
-            // 分发给合适的认证主体。
+            // 单轮认证路径（PAP / MS-CHAPv2 / MAB）。
+            var context = BuildAuthenticationContext(request, client);
             IRadiusAuthenticator? authenticator = _authenticators.FirstOrDefault(a => a.CanHandle(context));
             RadiusAuthenticationResult authResult;
             if (authenticator == null)
@@ -102,6 +115,87 @@ public sealed class RadiusUdpServer(
         {
             logger.LogError(ex, "处理来自 {Remote} 的报文时发生异常", remoteEndPoint);
         }
+    }
+
+    private async Task HandleEapPacketAsync(UdpClient udp, RadiusPacket request, RadiusClient client, IPEndPoint remoteEndPoint, CancellationToken cancellationToken)
+    {
+        EapRoundResult result = await _eapSessionManager.ProcessAsync(request, client, cancellationToken);
+
+        RadiusPacket response;
+        if (result.Kind == EapRoundKind.Challenge)
+        {
+            // Access-Challenge + EAP-Message + State。
+            var attributes = new List<RadiusAttribute>
+            {
+                new(RadiusAttributeType.EapMessage, result.EapMessage!),
+                new(RadiusAttributeType.State, result.State!),
+            };
+            response = BuildEapResponse(RadiusCode.AccessChallenge, request, attributes, client.SharedSecret);
+        }
+        else
+        {
+            // 最终：Access-Accept（EAP-Success）或 Access-Reject（EAP-Failure）。
+            var authResult = result.FinalResult!;
+            var attributes = new List<RadiusAttribute>();
+
+            // EAP 最终消息（Success/Failure）。
+            byte[] eapFinal = authResult.Succeeded
+                ? AlphaId.Radius.Eap.EapMessage.Build(AlphaId.Radius.Eap.EapMessage.CodeSuccess, 0)
+                : AlphaId.Radius.Eap.EapMessage.Build(AlphaId.Radius.Eap.EapMessage.CodeFailure, 0);
+            attributes.Add(new RadiusAttribute(RadiusAttributeType.EapMessage, eapFinal));
+
+            RadiusCode code = authResult.Succeeded ? RadiusCode.AccessAccept : RadiusCode.AccessReject;
+            response = BuildEapResponse(code, request, attributes, client.SharedSecret);
+        }
+
+        byte[] responseBytes = response.Encode();
+        await udp.SendAsync(responseBytes, remoteEndPoint, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 校验 EAP Access-Request 中的 Message-Authenticator（RFC 3579 要求）。
+    /// </summary>
+    /// <remarks>
+    /// 首个 Access-Request 可能不含 Message-Authenticator（某些客户端在发起 EAP-Identity 时不附带），
+    /// 后续轮次必须附带。这里对缺失的报文容忍首个请求，后续由状态机/Session 逻辑兜底。
+    /// 为简洁与安全，此处采用：若请求携带了 Message-Authenticator 则必须校验通过，否则按未携带处理。
+    /// </remarks>
+    private static bool VerifyRequestMessageAuthenticator(RadiusPacket request, RadiusClient client)
+    {
+        RadiusAttribute? messageAuth = request.GetAttribute(RadiusAttributeType.MessageAuthenticator);
+        if (messageAuth == null)
+            return true; // 首轮可无，后续由状态机保证；严格场景可改为拒绝。
+
+        return RadiusAuthenticator.VerifyMessageAuthenticator(
+            request.Code,
+            request.Identifier,
+            request.Authenticator,
+            request.Attributes,
+            client.SharedSecret,
+            messageAuth.Value);
+    }
+
+    /// <summary>
+    /// 构造携带 Message-Authenticator 的 EAP 响应报文（RFC 3579 强制要求）。
+    /// </summary>
+    private static RadiusPacket BuildEapResponse(RadiusCode code, RadiusPacket request, List<RadiusAttribute> attributes, string sharedSecret)
+    {
+        // 先追加占位的 Message-Authenticator 属性（16 字节零值），用于计算。
+        var messageAuth = new RadiusAttribute(RadiusAttributeType.MessageAuthenticator, new byte[RadiusAuthenticator.Length]);
+        attributes.Add(messageAuth);
+
+        // 计算 Message-Authenticator 值并填充。
+        byte[] messageAuthValue = RadiusAuthenticator.ComputeMessageAuthenticator(
+            code, request.Identifier, request.Authenticator, attributes, sharedSecret);
+
+        int index = attributes.IndexOf(messageAuth);
+        attributes[index] = new RadiusAttribute(RadiusAttributeType.MessageAuthenticator, messageAuthValue);
+
+        // 计算响应认证器（基于含 Message-Authenticator 的完整属性集）。
+        byte[] authenticator = RadiusAuthenticator.ComputeResponse(
+            code, request.Identifier, request.Authenticator, attributes, sharedSecret);
+
+        return new RadiusPacket(code, request.Identifier, authenticator, attributes);
     }
 
     private static RadiusAuthenticationContext BuildAuthenticationContext(RadiusPacket request, RadiusClient client)

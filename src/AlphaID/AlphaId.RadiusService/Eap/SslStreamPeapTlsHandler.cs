@@ -1,4 +1,3 @@
-using AlphaId.Radius.Authentication;
 using AlphaId.Radius.Eap;
 using AlphaId.RadiusService.Security;
 using System.Net.Security;
@@ -11,21 +10,36 @@ namespace AlphaId.RadiusService.Eap;
 /// 基于 <see cref="SslStream"/> 的 PEAP TLS 隧道处理器。
 /// </summary>
 /// <remarks>
-/// PEAP 的 TLS 握手数据在 RADIUS 的 EAP 消息中传递（UDP 无连接），
-/// 因此使用内存流桥接 <see cref="SslStream"/> 的读写：
-/// <list type="bullet">
-///   <item>服务器发送的握手数据（TLS ServerHello 等）写入内存流，再取出作为 EAP 响应。</item>
-///   <item>客户端发来的握手数据（TLS ClientHello 等）写入内存流，由 <see cref="SslStream"/> 读取。</item>
+/// <para>
+/// PEAP 的 TLS 握手数据在 RADIUS 的 EAP 消息中传递（UDP 无连接），因此使用内存流桥接
+/// <see cref="SslStream"/> 的读写。服务器产生的密文进入待发送队列（<see cref="DrainServerOutput"/> 取出），
+/// 客户端发来的密文喂入 <see cref="ProcessHandshake"/> / <see cref="ReadInner"/> 供 SslStream 解密。
+/// </para>
+/// <para>
+/// 握手时序（对齐 FreeRADIUS / wpa_supplicant 的 PEAP 实现）：
+/// <list type="number">
+///   <item>服务器发出 TLS Start 信号（空负载的 EAP-Request/PEAP）。</item>
+///   <item>客户端回 ClientHello。</item>
+///   <item>服务器此时启动 <see cref="SslStream.AuthenticateAsServerAsync"/>，产出 ServerHello + 证书等。</item>
+///   <item>多轮交换握手数据，直至握手完成。</item>
 /// </list>
+/// 之所以在收到 ClientHello 后才启动服务器握手，是因为 .NET <see cref="SslStream"/> 服务器端
+/// 握手是「先读 ClientHello，再写 ServerHello」，必须由客户端先发起。
+/// </para>
+/// <para>
+/// 握手完成后，内层 EAP 通过同步的 <see cref="SslStream.Read"/> / <see cref="SslStream.Write"/>
+/// 在协调流上读写明文。
+/// </para>
 /// </remarks>
-public sealed class SslStreamPeapTlsHandler : IPeapTlsHandler
+public sealed class SslStreamPeapTlsHandler : IPeapTlsHandler, IDisposable
 {
     private readonly ICertificateProvider _certificateProvider;
-    private readonly MemoryStream _serverToClient = new();
-    private readonly MemoryStream _clientToServer = new();
+    private readonly CoordinationStream _coordination = new();
     private SslStream? _sslStream;
+    private Task? _handshakeTask;
+    private bool _handshakeStarted;
     private bool _handshakeComplete;
-    private bool _innerSuccess;
+    private bool _disposed;
 
     public SslStreamPeapTlsHandler(ICertificateProvider certificateProvider)
     {
@@ -34,121 +48,256 @@ public sealed class SslStreamPeapTlsHandler : IPeapTlsHandler
 
     public bool IsHandshakeComplete => _handshakeComplete;
 
-    public bool IsInnerAuthenticationSuccessful => _innerSuccess;
-
+    /// <summary>
+    /// 启动 TLS 握手阶段：返回一个空负载（TLS Start 信号），提示客户端先发 ClientHello。
+    /// </summary>
     public byte[] StartHandshake()
     {
         X509Certificate2 certificate = _certificateProvider.GetServerCertificateAsync().GetAwaiter().GetResult();
-        _sslStream = new SslStream(
-            new DuplexReadWriteStream(_clientToServer, _serverToClient),
-            leaveInnerStreamOpen: false);
+        _sslStream = new SslStream(_coordination, leaveInnerStreamOpen: false);
+        _handshakeStarted = false;
+        _certificate = certificate;
 
-        // 启动 TLS 握手（作为服务器），后续握手数据通过 ProcessHandshake 逐步推进。
-        _sslStream.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
-        {
-            ServerCertificate = certificate,
-            EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
-            ClientCertificateRequired = false,
-        }).GetAwaiter().GetResult();
-
-        _handshakeComplete = true;
-        return DrainServerOutput();
+        // TLS Start：空负载，等待客户端 ClientHello。
+        return [];
     }
+
+    private X509Certificate2? _certificate;
 
     public byte[] ProcessHandshake(ReadOnlySpan<byte> data)
     {
-        // 将客户端握手数据写入，触发 SslStream 读取。
-        _clientToServer.Write(data);
-        _clientToServer.Flush();
+        ObjectDisposedException.ThrowIf(_sslStream == null, this);
 
-        // 读取服务器产生的握手响应。
-        return DrainServerOutput();
+        // 喂入客户端握手数据，唤醒阻塞中的 SslStream 继续握手。
+        _coordination.WriteClientData(data);
+
+        // 若尚未启动服务器握手，则在收到首个 ClientHello 后启动。
+        if (!_handshakeStarted)
+        {
+            _handshakeStarted = true;
+            _handshakeTask = _sslStream.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
+            {
+                ServerCertificate = _certificate!,
+                EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
+                ClientCertificateRequired = false,
+            });
+        }
+
+        // 返回服务器新产生的握手数据（可能为空，表示仍等待更多客户端数据）。
+        byte[] output = DrainServerOutputWithWait();
+
+        // 检查握手是否完成。
+        if (_handshakeTask is { IsCompleted: true })
+        {
+            _handshakeTask.GetAwaiter().GetResult();
+            _handshakeComplete = true;
+        }
+
+        return output;
     }
 
-    public byte[] StartInnerAuthentication()
+    public void WriteInner(byte[] plaintext)
     {
-        // 隧道建立后，发起内层 MS-CHAPv2 挑战（这里简化为返回一个内层 EAP 请求）。
-        // 实际内层认证的完整挑战-响应由上层（PeapStateMachine 与 MsChapV2Authenticator）协同完成。
-        byte[] innerRequest = EapMessage.Build(EapMessage.CodeRequest, 2, [EapMessage.TypeMsChapV2]);
-        WriteInner(innerRequest);
-        return DrainServerOutput();
+        ObjectDisposedException.ThrowIf(_sslStream == null, this);
+        _sslStream.Write(plaintext);
+        _sslStream.Flush();
     }
 
-    public byte[] FinishInnerAuthentication()
+    public byte[] ReadInner(ReadOnlySpan<byte> ciphertext)
     {
-        byte[] innerResult = EapMessage.Build(
-            _innerSuccess ? EapMessage.CodeSuccess : EapMessage.CodeFailure,
-            3);
-        WriteInner(innerResult);
-        return DrainServerOutput();
+        ObjectDisposedException.ThrowIf(_sslStream == null, this);
+
+        // 喂入客户端发来的密文。
+        _coordination.WriteClientData(ciphertext);
+
+        // 从 SslStream 读取解密后的内层明文。
+        return _coordination.ReadPlaintextFromSslStream(_sslStream);
     }
 
-    /// <summary>
-    /// 设置内层认证结果（由上层在验证 MS-CHAPv2 响应后调用）。
-    /// </summary>
+    public byte[] DrainServerOutput() => _coordination.DrainServerOutput();
+
     public void SetInnerAuthenticationResult(bool success)
     {
-        _innerSuccess = success;
+        // 内层结果由上层状态机维护；此处预留以便未来发送内层 EAP-Success/Failure。
     }
 
-    private void WriteInner(byte[] data)
+    public void Dispose()
     {
-        _sslStream?.Write(data);
-        _sslStream?.Flush();
-    }
+        if (_disposed)
+            return;
 
-    /// <summary>
-    /// 取出服务器侧产生的、尚未发送给客户端的 TLS/隧道数据。
-    /// </summary>
-    private byte[] DrainServerOutput()
-    {
-        if (_sslStream == null)
-            return [];
-
-        byte[] buffer = new byte[_serverToClient.Length];
-        _serverToClient.Position = 0;
-        _ = _serverToClient.Read(buffer);
-        _serverToClient.SetLength(0);
-        return buffer;
+        _disposed = true;
+        _coordination.Dispose();
+        _sslStream?.Dispose();
     }
 
     /// <summary>
-    /// 把两个独立的内存流组合成一个双向流，供 <see cref="SslStream"/> 使用。
+    /// 取出服务器待发送的密文；若暂时为空则等待 SslStream 产出（带超时，避免死锁）。
     /// </summary>
-    private sealed class DuplexReadWriteStream(Stream readStream, Stream writeStream) : Stream
+    private byte[] DrainServerOutputWithWait()
     {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (DateTime.UtcNow < deadline)
+        {
+            byte[] output = _coordination.DrainServerOutput();
+            if (output.Length > 0)
+                return output;
+
+            // 若握手任务已完成（可能失败）则立即返回空。
+            if (_handshakeTask is { IsCompleted: true })
+                return [];
+
+            Thread.Sleep(10);
+        }
+
+        return [];
+    }
+
+    /// <summary>
+    /// 协调流：桥接 SslStream 的阻塞读写与 RADIUS 的逐轮数据交换。
+    /// </summary>
+    /// <remarks>
+    /// <list type="bullet">
+    ///   <item>SslStream 读取（Read）：从客户端数据队列取数据；若为空则阻塞等待下一轮。</item>
+    ///   <item>SslStream 写入（Write）：进入服务器输出队列，由 <see cref="DrainServerOutput"/> 取出。</item>
+    /// </list>
+    /// 信号统一使用 <see cref="Monitor.Wait"/> / <see cref="Monitor.PulseAll"/>，保证读写两侧同步。
+    /// </remarks>
+    private sealed class CoordinationStream : Stream
+    {
+        private readonly object _lock = new();
+        private readonly Queue<byte> _clientData = new();
+        private readonly MemoryStream _serverOutput = new();
+        private bool _closed;
+
         public override bool CanRead => true;
         public override bool CanSeek => false;
         public override bool CanWrite => true;
         public override long Length => throw new NotSupportedException();
         public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
 
-        public override void Flush() => writeStream.Flush();
+        public override void Flush()
+        {
+        }
 
-        public override int Read(byte[] buffer, int offset, int count) => readStream.Read(buffer, offset, count);
+        /// <summary>
+        /// 喂入客户端发来的数据（密文）。
+        /// </summary>
+        public void WriteClientData(ReadOnlySpan<byte> data)
+        {
+            lock (_lock)
+            {
+                foreach (byte b in data)
+                    _clientData.Enqueue(b);
 
-        public override int ReadByte() => readStream.ReadByte();
+                Monitor.PulseAll(_lock);
+            }
+        }
 
-        public override void Write(byte[] buffer, int offset, int count) => writeStream.Write(buffer, offset, count);
+        /// <summary>
+        /// 从 SslStream 读取解密后的内层明文。调用者需保证 SslStream 已完成握手。
+        /// </summary>
+        /// <remarks>
+        /// 内层 EAP 报文有明确的长度前缀（EAP Length 字段），据此读取完整报文：
+        /// 先读 4 字节 EAP 头（Code + Identifier + Length），再读剩余长度。
+        /// </remarks>
+        public byte[] ReadPlaintextFromSslStream(SslStream sslStream)
+        {
+            var header = new byte[4];
+            int headerRead = ReadFully(sslStream, header, 0, 4);
+            if (headerRead < 4)
+                return [];
 
-        public override void WriteByte(byte value) => writeStream.WriteByte(value);
+            int length = (header[2] << 8) | header[3];
+            if (length < 4 || length > 65535)
+                throw new EapFormatException($"内层 EAP 长度字段非法：{length}。");
 
-        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
-            => readStream.ReadAsync(buffer, offset, count, cancellationToken);
+            var buffer = new byte[length];
+            header.CopyTo(buffer, 0);
+            int restRead = ReadFully(sslStream, buffer, 4, length - 4);
+            if (restRead < length - 4)
+                return [];
 
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-            => readStream.ReadAsync(buffer, cancellationToken);
+            return buffer;
+        }
 
-        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
-            => writeStream.WriteAsync(buffer, offset, count, cancellationToken);
+        private static int ReadFully(SslStream sslStream, byte[] buffer, int offset, int count)
+        {
+            int total = 0;
+            while (total < count)
+            {
+                int n = sslStream.Read(buffer, offset + total, count - total);
+                if (n <= 0)
+                    break;
+                total += n;
+            }
+            return total;
+        }
 
-        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
-            => writeStream.WriteAsync(buffer, cancellationToken);
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            int total = 0;
+            while (total < count)
+            {
+                lock (_lock)
+                {
+                    while (_clientData.Count == 0)
+                    {
+                        if (_closed)
+                            return total;
+                        Monitor.Wait(_lock);
+                    }
 
-        public override Task FlushAsync(CancellationToken cancellationToken) => writeStream.FlushAsync(cancellationToken);
+                    int toRead = Math.Min(count - total, _clientData.Count);
+                    for (int i = 0; i < toRead; i++)
+                    {
+                        buffer[offset + total + i] = _clientData.Dequeue();
+                    }
+                    total += toRead;
+                }
+            }
+            return total;
+        }
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            lock (_lock)
+            {
+                _serverOutput.Write(buffer, offset, count);
+                Monitor.PulseAll(_lock);
+            }
+        }
+
+        /// <summary>
+        /// 取出服务器待发送的密文。
+        /// </summary>
+        public byte[] DrainServerOutput()
+        {
+            lock (_lock)
+            {
+                if (_serverOutput.Length == 0)
+                    return [];
+
+                byte[] result = _serverOutput.ToArray();
+                _serverOutput.SetLength(0);
+                return result;
+            }
+        }
 
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-
         public override void SetLength(long value) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                lock (_lock)
+                {
+                    _closed = true;
+                    Monitor.PulseAll(_lock);
+                }
+            }
+            base.Dispose(disposing);
+        }
     }
 }

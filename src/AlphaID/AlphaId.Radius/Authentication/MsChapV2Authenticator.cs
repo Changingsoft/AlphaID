@@ -20,14 +20,8 @@ public sealed class MsChapV2Authenticator(IPasswordAuthenticator passwordAuthent
         if (response.Length != MsChapV2.ResponseLength)
             return RadiusAuthenticationResult.Fail("MS-CHAPv2 响应长度非法");
 
-        // Ms-Chap2-Response 结构（50 字节）：
-        //   [0]       Ident（与 Challenge 的 Ident 对应）
-        //   [1]       Flags（固定 0）
-        //   [2..17]   Peer-Challenge（16 字节）
-        //   [18..25]  保留（8 字节，应为 0）
-        //   [26..49]  NT-Response（24 字节）
-        byte[] peerChallenge = response.AsSpan(2, MsChapV2.PeerChallengeLength).ToArray();
-        byte[] ntResponse = response.AsSpan(26, 24).ToArray();
+        // 复用公共解析，保证与 EAP-MSCHAPv2 内层解析一致（避免偏移漂移）。
+        (byte[] peerChallenge, byte[] ntResponse) = MsChapV2.ParseResponse(response);
 
         if (context.MsChapChallenge is not { Length: MsChapV2.ChallengeLength })
             return RadiusAuthenticationResult.Fail("缺少 MS-CHAP 挑战");

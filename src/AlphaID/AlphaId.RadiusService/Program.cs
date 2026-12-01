@@ -2,6 +2,7 @@ using AlphaId.EntityFramework;
 using AlphaId.Radius.Authentication;
 using AlphaId.RadiusService;
 using AlphaId.RadiusService.Authentication;
+using AlphaId.RadiusService.Eap;
 using AlphaId.RadiusService.Security;
 using AlphaIdPlatform.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -43,6 +44,10 @@ builder.Services.AddScoped<IRadiusAuthenticator, MacAuthenticator>();
 
 // NAS 客户端解析器。
 builder.Services.AddScoped<RadiusClientResolver>();
+
+// EAP/PEAP 多轮认证。
+builder.Services.AddSingleton<EapSessionStore>();
+builder.Services.AddScoped<EapSessionManager>();
 
 // PEAP 证书策略：根据配置选择自签名（开发）或证书库/PFX（生产）。
 builder.Services.AddSingleton<ICertificateProvider>(sp =>

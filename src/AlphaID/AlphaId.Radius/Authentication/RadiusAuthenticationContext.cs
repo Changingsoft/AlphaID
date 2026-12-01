@@ -36,7 +36,7 @@ public sealed class RadiusAuthenticationContext
     public byte[]? MsChapChallenge { get; init; }
 
     /// <summary>
-    /// MS-CHAPv2 响应（Ms-Chap2-Response 属性，49 字节）。仅 MS-CHAPv2 场景下非空。
+    /// MS-CHAPv2 响应（Ms-Chap2-Response 属性，50 字节：Ident + Flags + PeerChallenge + Reserved + NTResponse）。仅 MS-CHAPv2 场景下非空。
     /// </summary>
     public byte[]? MsChap2Response { get; init; }
 }

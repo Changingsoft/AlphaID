@@ -18,6 +18,29 @@ public static class MsChapV2
     /// <summary>对等挑战（Peer-Challenge）长度（字节）。</summary>
     public const int PeerChallengeLength = 16;
 
+    /// <summary>NT-Response 长度（字节）。</summary>
+    public const int NtResponseLength = 24;
+
+    /// <summary>
+    /// 解析 50 字节的标准 Ms-Chap2-Response（RFC 2548 Vendor-Type 25），
+    /// 拆分出 Peer-Challenge 与 NT-Response。
+    /// </summary>
+    /// <remarks>
+    /// 该结构同时用于 RADIUS 单轮 MS-CHAPv2 的 Ms-Chap2-Response 属性，
+    /// 以及 EAP-MSCHAPv2 内层（隧道内）的响应值，保证两处解析一致、避免偏移漂移。
+    /// 布局：Ident[0] + Flags[1] + PeerChallenge[2..17] + Reserved[18..25] + NTResponse[26..49]。
+    /// </remarks>
+    /// <exception cref="ArgumentException">响应长度不是 50 字节。</exception>
+    public static (byte[] PeerChallenge, byte[] NtResponse) ParseResponse(ReadOnlySpan<byte> response)
+    {
+        if (response.Length != ResponseLength)
+            throw new ArgumentException($"Ms-Chap2-Response 长度应为 {ResponseLength} 字节，实际 {response.Length} 字节。", nameof(response));
+
+        byte[] peerChallenge = response.Slice(2, PeerChallengeLength).ToArray();
+        byte[] ntResponse = response.Slice(26, NtResponseLength).ToArray();
+        return (peerChallenge, ntResponse);
+    }
+
     /// <summary>
     /// 由明文密码派生 NT 密码哈希：NT-Hash = MD4(UTF-16LE(password))。
     /// </summary>

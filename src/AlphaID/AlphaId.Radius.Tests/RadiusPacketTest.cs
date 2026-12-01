@@ -83,4 +83,53 @@ public class RadiusPacketTest
 
         Assert.Equal(password, decrypted);
     }
+
+    [Fact]
+    public void MessageAuthenticator_Compute_Verify_RoundTrip()
+    {
+        byte[] requestAuth = Enumerable.Repeat((byte)0x12, 16).ToArray();
+        const string secret = "shared-secret";
+
+        // 构造含 EAP-Message 与 Message-Authenticator 的属性集（先放占位零值）。
+        var attributes = new List<RadiusAttribute>
+        {
+            new(RadiusAttributeType.EapMessage, new byte[] { 0x02, 0x00, 0x00, 0x05, 0x01, 0x00 }),
+            new(RadiusAttributeType.MessageAuthenticator, new byte[RadiusAuthenticator.Length]),
+        };
+
+        byte[] messageAuth = RadiusAuthenticator.ComputeMessageAuthenticator(
+            RadiusCode.AccessChallenge, 7, requestAuth, attributes, secret);
+
+        // 用计算出的值替换占位。
+        int index = attributes.FindIndex(a => a.Type == RadiusAttributeType.MessageAuthenticator);
+        attributes[index] = new RadiusAttribute(RadiusAttributeType.MessageAuthenticator, messageAuth);
+
+        // 校验应通过。
+        Assert.True(RadiusAuthenticator.VerifyMessageAuthenticator(
+            RadiusCode.AccessChallenge, 7, requestAuth, attributes, secret, messageAuth));
+
+        // 篡改一个字节应失败。
+        byte[] tampered = (byte[])messageAuth.Clone();
+        tampered[0] ^= 0xFF;
+        Assert.False(RadiusAuthenticator.VerifyMessageAuthenticator(
+            RadiusCode.AccessChallenge, 7, requestAuth, attributes, secret, tampered));
+    }
+
+    [Fact]
+    public void MessageAuthenticator_Deterministic()
+    {
+        byte[] requestAuth = Enumerable.Repeat((byte)0x12, 16).ToArray();
+        const string secret = "shared-secret";
+        var attributes = new List<RadiusAttribute>
+        {
+            new(RadiusAttributeType.EapMessage, new byte[] { 0x01, 0x00, 0x00, 0x05, 0x01 }),
+            new(RadiusAttributeType.MessageAuthenticator, new byte[RadiusAuthenticator.Length]),
+        };
+
+        byte[] a = RadiusAuthenticator.ComputeMessageAuthenticator(RadiusCode.AccessChallenge, 7, requestAuth, attributes, secret);
+        byte[] b = RadiusAuthenticator.ComputeMessageAuthenticator(RadiusCode.AccessChallenge, 7, requestAuth, attributes, secret);
+
+        Assert.Equal(16, a.Length);
+        Assert.Equal(a, b);
+    }
 }

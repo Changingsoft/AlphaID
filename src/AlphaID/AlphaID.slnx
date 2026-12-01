@@ -8,6 +8,7 @@
   </Folder>
   <Folder Name="/Applications/tests/">
     <Project Path="AdminWebApp.Tests/AdminWebApp.Tests.csproj" />
+    <Project Path="AlphaId.RadiusService.Tests/AlphaId.RadiusService.Tests.csproj" />
     <Project Path="AspNetWebLib.Tests/AspNetWebLib.Tests.csproj" />
     <Project Path="AuthCenterWebApp.Tests/AuthCenterWebApp.Tests.csproj" />
   </Folder>

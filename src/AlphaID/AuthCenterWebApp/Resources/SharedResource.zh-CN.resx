@@ -378,6 +378,9 @@
   <data name="Language" xml:space="preserve">
     <value>语言</value>
   </data>
+  <data name="Default" xml:space="preserve">
+    <value>默认</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>关闭</value>
   </data>

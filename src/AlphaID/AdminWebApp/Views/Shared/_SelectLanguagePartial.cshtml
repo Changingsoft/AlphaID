@@ -6,6 +6,8 @@
     var cultureItems = LocOptions.Value.SupportedUICultures!
         .Select(c => new SelectListItem { Value = c.Name, Text = c.NativeName })
         .ToList();
+    // “默认”选项：清除界面上的语言选择，回退到账户/浏览器/配置的默认语言。
+    cultureItems.Insert(0, new SelectListItem { Value = "", Text = SL["Default"].Value });
     var returnUrl = $"~{Context.Request.Path.Value}{Context.Request.QueryString.Value}";
 }
 

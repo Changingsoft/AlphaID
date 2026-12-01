@@ -389,6 +389,9 @@
   <data name="Language" xml:space="preserve">
     <value>Language</value>
   </data>
+  <data name="Default" xml:space="preserve">
+    <value>Default</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Close</value>
   </data>

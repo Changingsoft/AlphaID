@@ -168,8 +168,8 @@
 
 | 项目 | 命令 | 结果 |
 | --- | --- | --- |
-| 解决方案构建 ×3 | `dotnet build src/AlphaID/AlphaID.slnx -c Release --nologo` | **0 警告 0 错误**（net8.0 + net10.0 双目标，Razor 全量编译） |
-| 完整测试套件 | `dotnet test --solution src/AlphaID/AlphaID.slnx -c Release --no-build` | **232 总计 / 0 失败 / 222 成功 / 10 跳过**，退出码 0 |
+| 解决方案构建 ×3 | `dotnet build src/AlphaID/AlphaID.slnx -c Debug --nologo` | **0 警告 0 错误**（net8.0 + net10.0 双目标，Razor 全量编译） |
+| 完整测试套件 | `dotnet test --solution src/AlphaID/AlphaID.slnx -c Debug --no-build` | **232 总计 / 0 失败 / 222 成功 / 10 跳过**，退出码 0 |
 | 测试模式 | MTP（未加 `--nologo` / `--logger trx`，避免静默回退 VSTest） | 指纹确认未回退 |
 | 静态复核 | 遗留 `badge-*` 类 0 处；`<table>` 53 个、无响应式容器 6 个（均为调试页）；resx 中英键完全对齐 | 通过 |
 

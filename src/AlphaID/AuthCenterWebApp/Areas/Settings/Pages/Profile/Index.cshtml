@@ -100,6 +100,18 @@
                 <span asp-description-for="Input.TimeZone"></span>
                 <span asp-validation-for="Input.TimeZone" class="text-danger"></span>
             </div>
+            <div class="mb-3">
+                <label asp-for="Input.Locale" class="form-label"></label>
+                <select asp-for="Input.Locale" class="form-select">
+                    <option value="">@L["Use default language"]</option>
+                    @foreach (var locale in Model.Locales)
+                    {
+                        <option value="@locale.Value" selected="@(Model.Input.Locale == locale.Value)">@locale.Text</option>
+                    }
+                </select>
+                <span asp-description-for="Input.Locale"></span>
+                <span asp-validation-for="Input.Locale" class="text-danger"></span>
+            </div>
             <div asp-validation-summary="All" class="text-danger"></div>
             <button type="submit" class="btn btn-primary">@L["Update profile"]</button>
         </form>

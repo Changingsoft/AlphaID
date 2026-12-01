@@ -28,6 +28,42 @@ public class ApplicationUserManagerTest(ServiceProviderFixture serviceProvider)
     }
 
     [Fact]
+    public async Task SetLocale()
+    {
+        using IServiceScope scope = serviceProvider.ServiceScopeFactory.CreateScope();
+        var manager = scope.ServiceProvider.GetRequiredService<ApplicationUserManager<ApplicationUser>>();
+        var user = new ApplicationUser("TestUser");
+        await manager.CreateAsync(user);
+
+        //using a valid locale name
+        IdentityResult result = await manager.SetLocale(user, "zh-CN");
+        Assert.True(result.Succeeded);
+        Assert.Equal("zh-CN", user.Locale);
+
+        //using another valid locale name
+        result = await manager.SetLocale(user, "en-US");
+        Assert.True(result.Succeeded);
+        Assert.Equal("en-US", user.Locale);
+
+        //using null clears the locale (use default language)
+        result = await manager.SetLocale(user, null);
+        Assert.True(result.Succeeded);
+        Assert.Null(user.Locale);
+    }
+
+    [Fact]
+    public async Task SetLocaleWithInvalidName()
+    {
+        using IServiceScope scope = serviceProvider.ServiceScopeFactory.CreateScope();
+        var manager = scope.ServiceProvider.GetRequiredService<ApplicationUserManager<ApplicationUser>>();
+        var user = new ApplicationUser("TestUser");
+        await manager.CreateAsync(user);
+
+        IdentityResult result = await manager.SetLocale(user, "not-a-real-locale");
+        Assert.False(result.Succeeded);
+    }
+
+    [Fact]
     public async Task CreateWithPassword()
     {
         using IServiceScope scope = serviceProvider.ServiceScopeFactory.CreateScope();

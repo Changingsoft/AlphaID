@@ -139,4 +139,13 @@
   <data name="Your local time zone used to display date and time." xml:space="preserve">
     <value>用于显示日期时间的本地时区。</value>
   </data>
+  <data name="Language and region" xml:space="preserve">
+    <value>语言和区域</value>
+  </data>
+  <data name="Use default language" xml:space="preserve">
+    <value>使用默认语言</value>
+  </data>
+  <data name="Your preferred language and region used to display the interface." xml:space="preserve">
+    <value>用于显示界面的首选语言和区域。</value>
+  </data>
 </root>

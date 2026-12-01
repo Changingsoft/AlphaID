@@ -2,14 +2,18 @@ using AlphaIdPlatform.Identity;
 using AspNetWebLib;
 using IdSubjects;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.Extensions.Options;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
+using System.Globalization;
 
 namespace AuthCenterWebApp.Areas.Settings.Pages.Profile;
 
-public class IndexModel(ApplicationUserManager<NaturalPerson> personManager, SignInManager<NaturalPerson> signInManager, NaturalPersonService naturalPersonService) : PageModel
+public class IndexModel(ApplicationUserManager<NaturalPerson> personManager, SignInManager<NaturalPerson> signInManager, NaturalPersonService naturalPersonService, IOptions<RequestLocalizationOptions> localizationOptions) : PageModel
 {
     [BindProperty]
     public InputModel Input { get; set; } = null!;
@@ -23,6 +27,14 @@ public class IndexModel(ApplicationUserManager<NaturalPerson> personManager, Sig
     /// </summary>
     public IReadOnlyList<UserTimeZone.TimeZoneOption> TimeZones { get; set; } = UserTimeZone.GetTimeZoneOptions();
 
+    /// <summary>
+    /// 可供选择的语言区域列表。
+    /// </summary>
+    public IReadOnlyList<SelectListItem> Locales =>
+        localizationOptions.Value.SupportedUICultures!
+            .Select(c => new SelectListItem { Value = c.Name, Text = c.NativeName })
+            .ToList();
+
     public async Task<IActionResult> OnGetAsync()
     {
         NaturalPerson? person = await personManager.GetUserAsync(User);
@@ -32,7 +44,8 @@ public class IndexModel(ApplicationUserManager<NaturalPerson> personManager, Sig
             Bio = person.Bio,
             Gender = person.Gender ?? Gender.Other,
             DateOfBirth = person.DateOfBirth?.ToDateTime(TimeOnly.MinValue),
-            TimeZone = person.TimeZone
+            TimeZone = person.TimeZone,
+            Locale = person.Locale
         };
         return Page();
     }
@@ -56,6 +69,14 @@ public class IndexModel(ApplicationUserManager<NaturalPerson> personManager, Sig
             IdentityResult tzResult = await personManager.SetTimeZone(person, Input.TimeZone);
             if (!tzResult.Succeeded)
                 Result = tzResult;
+        }
+
+        if (Result.Succeeded)
+        {
+            // 语言区域变更通过专门的方法保存（空值表示使用默认语言）。
+            IdentityResult localeResult = await personManager.SetLocale(person, Input.Locale);
+            if (!localeResult.Succeeded)
+                Result = localeResult;
         }
 
         return Page();
@@ -108,5 +129,8 @@ public class IndexModel(ApplicationUserManager<NaturalPerson> personManager, Sig
 
         [Display(Name = "Time zone", Description = "Your local time zone used to display date and time.")]
         public string? TimeZone { get; set; }
+
+        [Display(Name = "Language and region", Description = "Your preferred language and region used to display the interface.")]
+        public string? Locale { get; set; }
     }
 }

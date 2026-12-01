@@ -97,18 +97,30 @@ public sealed class PeapStateMachine
                 if (eapType != EapMessage.TypePeap)
                     return EapMessage.Build(EapMessage.CodeFailure, header.Identifier);
 
-                byte[]? nextHandshake = _tlsHandler.ProcessHandshake(data);
+                // PEAP 响应报文：Type(1) + Flags(1) + TLS data。剥离 Flags 字节后才是纯 TLS 握手数据。
+                byte[]? nextHandshake = _tlsHandler.ProcessHandshake(data.Slice(1));
                 if (_tlsHandler.IsHandshakeComplete)
                 {
                     State = PeapState.InnerIdentity;
                     byte[] innerIdentity = EapMessage.Build(EapMessage.CodeRequest, NextIdentifier(), [EapMessage.TypeIdentity]);
                     _tlsHandler.WriteInner(innerIdentity);
-                    return WrapPeapRequest(_lastSentIdentifier, _tlsHandler.DrainServerOutput());
+
+                    // 握手完成这一轮，ProcessHandshake 返回的收尾密文（如服务器 Finished）必须一并发回，
+                    // 否则客户端 SslStream 收不到服务器 Finished，无法完成握手、解密后续内层应用数据。
+                    byte[] trailing = _tlsHandler.DrainServerOutput();
+                    if (nextHandshake.Length > 0)
+                    {
+                        var combined = new byte[nextHandshake.Length + trailing.Length];
+                        nextHandshake.CopyTo(combined, 0);
+                        trailing.CopyTo(combined, nextHandshake.Length);
+                        return WrapPeapRequest(_lastSentIdentifier, combined);
+                    }
+                    return WrapPeapRequest(_lastSentIdentifier, trailing);
                 }
                 return WrapPeapRequest(NextIdentifier(), nextHandshake);
 
             case PeapState.InnerIdentity:
-                byte[] inner = _tlsHandler.ReadInner(data);
+                byte[] inner = _tlsHandler.ReadInner(data.Slice(1));
                 if (inner.Length < 5 || inner[4] != EapMessage.TypeIdentity)
                     return EapMessage.Build(EapMessage.CodeFailure, header.Identifier);
 
@@ -121,7 +133,7 @@ public sealed class PeapStateMachine
                 return WrapPeapRequest(_lastSentIdentifier, _tlsHandler.DrainServerOutput());
 
             case PeapState.InnerMsChapV2:
-                byte[] innerResponse = _tlsHandler.ReadInner(data);
+                byte[] innerResponse = _tlsHandler.ReadInner(data.Slice(1));
                 if (innerResponse.Length >= 5 && innerResponse[4] == EapMessage.TypeMsChapV2)
                 {
                     InnerMsChap2Response = MsChapV2Support.ExtractResponse(innerResponse);

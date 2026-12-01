@@ -6,16 +6,11 @@ using System.Net;
 namespace AlphaId.RadiusService;
 
 /// <summary>
-/// 根据 RADIUS 报文来源 IP 解析对应的 NAS 客户端（<see cref="RadiusClient"/>）。
+/// 基于 <see cref="RadiusDbContext"/> 的 NAS 客户端解析器实现。
 /// </summary>
-public class RadiusClientResolver(RadiusDbContext dbContext)
+public class RadiusClientResolver(RadiusDbContext dbContext) : IRadiusClientResolver
 {
-    /// <summary>
-    /// 查找与指定来源 IP 匹配的、已启用的 NAS 客户端。
-    /// </summary>
-    /// <param name="remoteIp">RADIUS 报文来源 IP。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>匹配的客户端；若不存在则返回 null。</returns>
+    /// <inheritdoc />
     public async Task<RadiusClient?> ResolveAsync(IPAddress remoteIp, CancellationToken cancellationToken = default)
     {
         // 先加载所有启用的客户端，再在内存中按 IP/CIDR 匹配。

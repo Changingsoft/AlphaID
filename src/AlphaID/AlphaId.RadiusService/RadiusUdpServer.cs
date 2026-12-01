@@ -18,7 +18,7 @@ namespace AlphaId.RadiusService;
 /// 4. 根据结果构造 Access-Accept / Access-Reject / Access-Challenge 并回发。
 /// </remarks>
 public sealed class RadiusUdpServer(
-    RadiusClientResolver clientResolver,
+    IRadiusClientResolver clientResolver,
     IEnumerable<IRadiusAuthenticator> authenticators,
     EapSessionManager eapSessionManager,
     IOptions<RadiusServerOptions> options,
@@ -28,11 +28,17 @@ public sealed class RadiusUdpServer(
     private readonly List<IRadiusAuthenticator> _authenticators = authenticators.ToList();
     private readonly EapSessionManager _eapSessionManager = eapSessionManager;
 
+    /// <summary>
+    /// 实际监听端点。默认取配置，测试可注入随机端口；在 <see cref="StartAsync"/> 前设置生效。
+    /// </summary>
+    public IPEndPoint? ListenEndPoint { get; set; }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var udp = new UdpClient(new IPEndPoint(IPAddress.Parse(_options.ListenAddress), _options.AuthenticationPort));
+        IPEndPoint endPoint = ListenEndPoint ?? new IPEndPoint(IPAddress.Parse(_options.ListenAddress), _options.AuthenticationPort);
+        using var udp = new UdpClient(endPoint);
         logger.LogInformation("RADIUS 服务器已启动，监听 {Address}:{Port}（认证）",
-            _options.ListenAddress, _options.AuthenticationPort);
+            endPoint.Address, endPoint.Port);
 
         while (!stoppingToken.IsCancellationRequested)
         {

@@ -1,4 +1,4 @@
-﻿@page "{id}"
+@page "{id}"
 @model IndexModel
 @{
 }
@@ -15,7 +15,7 @@
     <dt>@L["Type"]</dt>
     <dd>@Model.Data.Type</dd>
     <dt>@L["Enabled"]</dt>
-    <dd><partial name="_BooleanBadge" model="@Model.Data.Enabled"/></dd>
+    <dd><partial name="_BooleanBadge" model="@Model.Data.Enabled" /></dd>
     <dt>@L["Created at"]</dt>
     <dd>@Model.Data.Created</dd>
 </dl>

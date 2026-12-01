@@ -1,4 +1,4 @@
-﻿@using Duende.IdentityServer.EntityFramework.Entities
+@using Duende.IdentityServer.EntityFramework.Entities
 @inject ConfigurationDbContext DbContext
 @{
     Layout = "Shared/_Layout";
@@ -11,17 +11,17 @@
     ViewBag.Title = $"{client?.ClientName} - {ViewBag.Title}";
 }
 
-@section head{
+@section head {
     @await RenderSectionAsync("head", false)
 }
 
-@section Breadcrumb{
+@section Breadcrumb {
     <li class="breadcrumb-item">
         <a asp-page="/Clients/Index">@L["Clients"]</a>
     </li>
 }
 
-@section PageHeader{
+@section PageHeader {
     <h1 class="text-break-all">@client?.ClientName</h1>
 }
 

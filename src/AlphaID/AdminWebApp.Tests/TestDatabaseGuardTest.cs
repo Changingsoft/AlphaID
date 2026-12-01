@@ -1,6 +1,5 @@
 using AlphaId.EntityFramework;
 using AlphaId.EntityFramework.Admin;
-using IntegrationTestUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

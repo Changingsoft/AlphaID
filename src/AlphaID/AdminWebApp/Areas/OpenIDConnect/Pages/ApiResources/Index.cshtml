@@ -1,10 +1,10 @@
-﻿@page
+@page
 @model IndexModel
 @{
     ViewBag.Title = L["API resources"];
 }
 
-@section PageHeader{
+@section PageHeader {
     <div class="row">
         <div class="col">
             <h1>@L["API resources"]</h1>
@@ -22,35 +22,35 @@
 
 <div class="card">
     <div class="table-responsive">
-    <table class="table card-table">
-        <thead>
-        <tr>
-            <th>@L["Name"]</th>
-            <th>@L["Resource ID"]</th>
-        </tr>
-        </thead>
-        <tbody>
-        @if (Model.Results.Any())
-        {
-            foreach (var data in Model.Results)
-            {
+        <table class="table card-table">
+            <thead>
                 <tr>
-                    <td>
-                        <a asp-page="Detail/Index" asp-route-id="@data.Id">@data.DisplayName</a>
-                    </td>
-                    <td>
-                        <a asp-page="Detail/Index" asp-route-id="@data.Id">@data.Name</a>
-                    </td>
+                    <th>@L["Name"]</th>
+                    <th>@L["Resource ID"]</th>
                 </tr>
-            }
-        }
-        else
-        {
-            <tr>
-                <td colspan="2">@L["No results found."]</td>
-            </tr>
-        }
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @if (Model.Results.Any())
+                {
+                    foreach (var data in Model.Results)
+                    {
+                        <tr>
+                            <td>
+                                <a asp-page="Detail/Index" asp-route-id="@data.Id">@data.DisplayName</a>
+                            </td>
+                            <td>
+                                <a asp-page="Detail/Index" asp-route-id="@data.Id">@data.Name</a>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="2">@L["No results found."]</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
     </div>
 </div>

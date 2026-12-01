@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 
 namespace AlphaIdPlatform.Identity;
+
 internal class NaturalPersonProfileGenerator(IHttpContextAccessor accessor, IOptions<OidcProfileUrlOptions> options) : ProfileUrlGenerator<NaturalPerson>(accessor)
 {
     protected OidcProfileUrlOptions Options => options.Value;

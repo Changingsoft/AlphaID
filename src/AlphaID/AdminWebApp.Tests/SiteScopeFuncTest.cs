@@ -1,6 +1,7 @@
 using System.Net;
 
 namespace AdminWebApp.Tests;
+
 public class SiteScopeFuncTest
 {
     [Fact]

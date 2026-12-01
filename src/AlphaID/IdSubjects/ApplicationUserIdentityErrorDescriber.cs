@@ -151,6 +151,6 @@ public class ApplicationUserIdentityErrorDescriber : IdentityErrorDescriber
         {
             Code = nameof(DuplicateUserName),
             Description = Resources.DuplicateUserName,
-        }; 
+        };
     }
 }

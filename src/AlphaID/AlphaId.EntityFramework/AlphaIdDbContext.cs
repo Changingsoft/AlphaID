@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Organizational;
 
 namespace AlphaId.EntityFramework;
+
 public class AlphaIdDbContext(DbContextOptions<AlphaIdDbContext> options) : DbContext(options)
 {
     /// <summary>
@@ -50,7 +51,7 @@ public class AlphaIdDbContext(DbContextOptions<AlphaIdDbContext> options) : DbCo
             e.HasMany(p => p.UsedNames).WithOne().HasForeignKey(p => p.OrganizationId);
             e.HasMany(p => p.BankAccounts).WithOne().HasForeignKey(p => p.OrganizationId);
             e.HasMany(p => p.Members).WithOne().HasForeignKey(p => p.OrganizationId);
-            
+
             e.HasIndex(p => p.Name);
             e.HasIndex(p => p.USCC).IsUnique();
             e.HasIndex(p => p.WhenCreated);

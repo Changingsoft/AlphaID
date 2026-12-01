@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 using System.Threading.RateLimiting;
 
 namespace AuthCenterWebApp.Middlewares

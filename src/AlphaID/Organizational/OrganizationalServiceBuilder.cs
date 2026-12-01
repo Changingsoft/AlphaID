@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Organizational;
+
 public class OrganizationalServiceBuilder(IServiceCollection services)
 {
     public IServiceCollection Services { get; } = services;

@@ -2,6 +2,7 @@ using AlphaIdPlatform.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace AlphaId.EntityFramework.IdSubjects;
+
 public class AlphaIdIdentityDbContext(DbContextOptions<AlphaIdIdentityDbContext> options) : IdSubjectsDbContext<NaturalPerson>(options)
 {
     protected override void OnModelCreating(ModelBuilder builder)

@@ -95,4 +95,5 @@ public static class DbContextInitializer
     /// <returns>初始化单元。</returns>
     public static IDatabaseInitializer For<TContext>(TContext context, string? name = null)
         where TContext : DbContext
-        => new DbContextInitializer<TContext>(context, name: name);}
+        => new DbContextInitializer<TContext>(context, name: name);
+}

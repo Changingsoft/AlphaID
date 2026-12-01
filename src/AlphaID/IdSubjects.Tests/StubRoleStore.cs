@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 
 namespace IdSubjects.Tests;
+
 public class StubRoleStore : IRoleStore<IdentityRole>
 {
     private readonly List<IdentityRole> _roles = [];

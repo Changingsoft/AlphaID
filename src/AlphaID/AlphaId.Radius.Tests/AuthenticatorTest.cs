@@ -1,0 +1,150 @@
+using AlphaId.Radius.Authentication;
+using Xunit;
+
+namespace AlphaId.Radius.Tests;
+
+public class AuthenticatorTest
+{
+    private sealed class StubPasswordAuthenticator : IPasswordAuthenticator
+    {
+        public bool VerifyResult { get; set; } = true;
+        public string? NtHashHex { get; set; }
+
+        public Task<PasswordVerificationResult> VerifyAsync(string userName, string password, CancellationToken cancellationToken = default)
+            => Task.FromResult(VerifyResult ? PasswordVerificationResult.Succeeded : PasswordVerificationResult.Failed("bad"));
+
+        public Task<string?> GetNtHashAsync(string userName, CancellationToken cancellationToken = default)
+            => Task.FromResult(NtHashHex);
+    }
+
+    private sealed class StubMacAuthenticator : IMacAuthenticator
+    {
+        public bool Allowed { get; set; } = true;
+        public Task<bool> IsAllowedAsync(string macAddress, CancellationToken cancellationToken = default)
+            => Task.FromResult(Allowed);
+    }
+
+    [Fact]
+    public async Task PapAuthenticator_Success()
+    {
+        var stub = new StubPasswordAuthenticator { VerifyResult = true };
+        var auth = new PapAuthenticator(stub);
+
+        Assert.True(auth.CanHandle(new RadiusAuthenticationContext { UserName = "alice", Password = "secret" }));
+
+        var result = await auth.AuthenticateAsync(new RadiusAuthenticationContext { UserName = "alice", Password = "secret" });
+        Assert.True(result.Succeeded);
+    }
+
+    [Fact]
+    public async Task PapAuthenticator_Fail()
+    {
+        var stub = new StubPasswordAuthenticator { VerifyResult = false };
+        var auth = new PapAuthenticator(stub);
+
+        var result = await auth.AuthenticateAsync(new RadiusAuthenticationContext { UserName = "alice", Password = "wrong" });
+        Assert.False(result.Succeeded);
+    }
+
+    [Fact]
+    public void PapAuthenticator_CannotHandleWithoutPassword()
+    {
+        var auth = new PapAuthenticator(new StubPasswordAuthenticator());
+        Assert.False(auth.CanHandle(new RadiusAuthenticationContext { UserName = "alice" }));
+    }
+
+    [Fact]
+    public async Task MsChapV2Authenticator_Success_WhenNtHashPresent()
+    {
+        const string userName = "alice";
+        const string password = "clientPass";
+        var stub = new StubPasswordAuthenticator
+        {
+            NtHashHex = IdSubjects.NtHash.Compute(password),
+        };
+        var auth = new MsChapV2Authenticator(stub);
+
+        byte[] authenticatorChallenge = "0123456789abcdef0123456789abcdef".ToHexBytes();
+        byte[] peerChallenge = "fedcba9876543210fedcba9876543210".ToHexBytes();
+        byte[] ntResponse = AlphaId.Radius.Authentication.MsChapV2.ChallengeResponse(authenticatorChallenge, peerChallenge, userName, password);
+
+        // 构造 50 字节 Ms-Chap2-Response。
+        var response = new byte[50];
+        response[0] = 1; // Ident
+        response[1] = 0; // Flags
+        peerChallenge.CopyTo(response, 2);
+        ntResponse.CopyTo(response, 26);
+
+        var context = new RadiusAuthenticationContext
+        {
+            UserName = userName,
+            MsChapChallenge = authenticatorChallenge,
+            MsChap2Response = response,
+        };
+
+        Assert.True(auth.CanHandle(context));
+        var result = await auth.AuthenticateAsync(context);
+        Assert.True(result.Succeeded);
+        Assert.NotNull(result.MsChapSuccess);
+    }
+
+    [Fact]
+    public async Task MsChapV2Authenticator_Fail_WhenNoNtHash()
+    {
+        var stub = new StubPasswordAuthenticator { NtHashHex = null }; // 历史用户无 NT 哈希
+        var auth = new MsChapV2Authenticator(stub);
+
+        var response = new byte[50];
+        response[0] = 1;
+        var context = new RadiusAuthenticationContext
+        {
+            UserName = "alice",
+            MsChapChallenge = "0123456789abcdef".ToHexBytes(),
+            MsChap2Response = response,
+        };
+
+        var result = await auth.AuthenticateAsync(context);
+        Assert.False(result.Succeeded);
+    }
+
+    [Fact]
+    public async Task MacAuthenticator_Success()
+    {
+        var stub = new StubMacAuthenticator { Allowed = true };
+        var auth = new MacAuthenticator(stub);
+
+        var context = new RadiusAuthenticationContext { CallingStationId = "AA:BB:CC:DD:EE:FF" };
+        Assert.True(auth.CanHandle(context));
+
+        var result = await auth.AuthenticateAsync(context);
+        Assert.True(result.Succeeded);
+    }
+
+    [Fact]
+    public async Task MacAuthenticator_Fail_WhenNotAllowed()
+    {
+        var stub = new StubMacAuthenticator { Allowed = false };
+        var auth = new MacAuthenticator(stub);
+
+        var context = new RadiusAuthenticationContext { UserName = "aabbccddeeff" };
+        Assert.True(auth.CanHandle(context));
+
+        var result = await auth.AuthenticateAsync(context);
+        Assert.False(result.Succeeded);
+    }
+
+    [Fact]
+    public void MacAuthenticator_CannotHandleNonMac()
+    {
+        var auth = new MacAuthenticator(new StubMacAuthenticator());
+        Assert.False(auth.CanHandle(new RadiusAuthenticationContext { UserName = "not-a-mac" }));
+    }
+
+    [Fact]
+    public void MacAuthenticator_NormalizeMac()
+    {
+        Assert.Equal("aabbccddeeff", MacAuthenticator.NormalizeMac("AA:BB:CC:DD:EE:FF"));
+        Assert.Equal("aabbccddeeff", MacAuthenticator.NormalizeMac("AA-BB-CC-DD-EE-FF"));
+        Assert.Equal("aabbccddeeff", MacAuthenticator.NormalizeMac("aabb.ccdd.eeff"));
+    }
+}

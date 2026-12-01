@@ -29,6 +29,46 @@ public static class NtHash
     }
 
     /// <summary>
+    /// 计算指定密码的 NT 哈希，返回 16 字节的原始哈希值。
+    /// </summary>
+    /// <param name="password">明文密码。</param>
+    /// <returns>16 字节的 NT 哈希。</returns>
+    public static byte[] ComputeBytes(string password)
+    {
+        ArgumentNullException.ThrowIfNull(password);
+
+        byte[] bytes = Encoding.Unicode.GetBytes(password); // UTF-16LE
+        return Md4.ComputeHash(bytes);
+    }
+
+    /// <summary>
+    /// 将十六进制字符串表示的 NT 哈希解析为 16 字节原始值。
+    /// </summary>
+    /// <param name="ntHash">十六进制字符串（如 <c>8846f7eaee8fb117ad06bdd830b7586c</c>）。</param>
+    /// <returns>16 字节原始哈希。</returns>
+    public static byte[] Parse(string ntHash)
+    {
+        ArgumentNullException.ThrowIfNull(ntHash);
+        if (ntHash.Length != 32)
+            throw new ArgumentException("NT 哈希必须为 32 位十六进制字符串。", nameof(ntHash));
+
+        return Convert.FromHexString(ntHash);
+    }
+
+    /// <summary>
+    /// 对任意字节序列计算 MD4 哈希（RFC 1320）。
+    /// </summary>
+    /// <remarks>
+    /// 供 MS-CHAPv2 的「哈希后的 NT 哈希」（MD4(NT-Hash)）等派生场景使用。
+    /// </remarks>
+    /// <param name="data">输入字节。</param>
+    /// <returns>16 字节 MD4 摘要。</returns>
+    public static byte[] ComputeBytesRaw(ReadOnlySpan<byte> data)
+    {
+        return Md4.ComputeHash(data.ToArray());
+    }
+
+    /// <summary>
     /// RFC 1320 所定义的 MD4 消息摘要算法。
     /// </summary>
     private static class Md4

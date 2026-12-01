@@ -124,12 +124,10 @@ public sealed class RadiusUdpServer(
         RadiusPacket response;
         if (result.Kind == EapRoundKind.Challenge)
         {
-            // Access-Challenge + EAP-Message + State。
-            var attributes = new List<RadiusAttribute>
-            {
-                new(RadiusAttributeType.EapMessage, result.EapMessage!),
-                new(RadiusAttributeType.State, result.State!),
-            };
+            // Access-Challenge + EAP-Message（可能分片）+ State。
+            var attributes = new List<RadiusAttribute>();
+            AddEapMessageAttributes(attributes, result.EapMessage!);
+            attributes.Add(new RadiusAttribute(RadiusAttributeType.State, result.State!));
             response = BuildEapResponse(RadiusCode.AccessChallenge, request, attributes, client.SharedSecret);
         }
         else
@@ -142,7 +140,7 @@ public sealed class RadiusUdpServer(
             byte[] eapFinal = authResult.Succeeded
                 ? AlphaId.Radius.Eap.EapMessage.Build(AlphaId.Radius.Eap.EapMessage.CodeSuccess, 0)
                 : AlphaId.Radius.Eap.EapMessage.Build(AlphaId.Radius.Eap.EapMessage.CodeFailure, 0);
-            attributes.Add(new RadiusAttribute(RadiusAttributeType.EapMessage, eapFinal));
+            AddEapMessageAttributes(attributes, eapFinal);
 
             RadiusCode code = authResult.Succeeded ? RadiusCode.AccessAccept : RadiusCode.AccessReject;
             response = BuildEapResponse(code, request, attributes, client.SharedSecret);
@@ -173,6 +171,25 @@ public sealed class RadiusUdpServer(
             request.Attributes,
             client.SharedSecret,
             messageAuth.Value);
+    }
+
+    /// <summary>
+    /// 将 EAP 报文按 RADIUS 属性值上限（253 字节）拆分为一个或多个 EAP-Message 属性（RFC 3579 分片）。
+    /// </summary>
+    /// <remarks>
+    /// TLS 握手数据（ServerHello + 证书链）远大于单个属性的 253 字节上限，
+    /// 必须拆成多个 EAP-Message 属性按顺序承载；接收侧（NAS / 客户端）按属性顺序重组。
+    /// </remarks>
+    private static void AddEapMessageAttributes(List<RadiusAttribute> attributes, byte[] eapMessage)
+    {
+        const int maxAttributeValueLength = 253;
+        int offset = 0;
+        while (offset < eapMessage.Length)
+        {
+            int count = Math.Min(maxAttributeValueLength, eapMessage.Length - offset);
+            attributes.Add(new RadiusAttribute(RadiusAttributeType.EapMessage, eapMessage.AsSpan(offset, count)));
+            offset += count;
+        }
     }
 
     /// <summary>

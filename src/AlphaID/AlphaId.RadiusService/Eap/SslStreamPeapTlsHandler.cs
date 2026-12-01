@@ -35,6 +35,7 @@ public sealed class SslStreamPeapTlsHandler : IPeapTlsHandler, IDisposable
 {
     private readonly ICertificateProvider _certificateProvider;
     private readonly CoordinationStream _coordination = new();
+    private X509Certificate2? _certificate;
     private SslStream? _sslStream;
     private Task? _handshakeTask;
     private bool _handshakeStarted;
@@ -51,22 +52,26 @@ public sealed class SslStreamPeapTlsHandler : IPeapTlsHandler, IDisposable
     /// <summary>
     /// 启动 TLS 握手阶段：返回一个空负载（TLS Start 信号），提示客户端先发 ClientHello。
     /// </summary>
+    /// <remarks>
+    /// 证书的获取延迟到首次 <see cref="ProcessHandshake"/>（收到 ClientHello）时才进行，
+    /// 避免在同步上下文中通过 <c>GetAwaiter().GetResult()</c> 阻塞获取，导致线程池饥饿/死锁。
+    /// </remarks>
     public byte[] StartHandshake()
     {
-        X509Certificate2 certificate = _certificateProvider.GetServerCertificateAsync().GetAwaiter().GetResult();
-        _sslStream = new SslStream(_coordination, leaveInnerStreamOpen: false);
         _handshakeStarted = false;
-        _certificate = certificate;
 
         // TLS Start：空负载，等待客户端 ClientHello。
         return [];
     }
 
-    private X509Certificate2? _certificate;
-
     public byte[] ProcessHandshake(ReadOnlySpan<byte> data)
     {
-        ObjectDisposedException.ThrowIf(_sslStream == null, this);
+        // 首次收到 ClientHello 时，惰性初始化 SslStream 与证书。
+        if (_sslStream == null)
+        {
+            _certificate = _certificateProvider.GetServerCertificateAsync().GetAwaiter().GetResult();
+            _sslStream = new SslStream(_coordination, leaveInnerStreamOpen: false);
+        }
 
         // 喂入客户端握手数据，唤醒阻塞中的 SslStream 继续握手。
         _coordination.WriteClientData(data);
@@ -236,27 +241,24 @@ public sealed class SslStreamPeapTlsHandler : IPeapTlsHandler, IDisposable
 
         public override int Read(byte[] buffer, int offset, int count)
         {
-            int total = 0;
-            while (total < count)
+            // 流式读取语义：有多少返回多少（至少 1 字节），而非阻塞读满 count。
+            // 否则 SslStream 的 TLS 握手会因「等待读满」而与被对端「等待 ServerHello」形成死锁。
+            lock (_lock)
             {
-                lock (_lock)
+                while (_clientData.Count == 0)
                 {
-                    while (_clientData.Count == 0)
-                    {
-                        if (_closed)
-                            return total;
-                        Monitor.Wait(_lock);
-                    }
-
-                    int toRead = Math.Min(count - total, _clientData.Count);
-                    for (int i = 0; i < toRead; i++)
-                    {
-                        buffer[offset + total + i] = _clientData.Dequeue();
-                    }
-                    total += toRead;
+                    if (_closed)
+                        return 0;
+                    Monitor.Wait(_lock);
                 }
+
+                int toRead = Math.Min(count, _clientData.Count);
+                for (int i = 0; i < toRead; i++)
+                {
+                    buffer[offset + i] = _clientData.Dequeue();
+                }
+                return toRead;
             }
-            return total;
         }
 
         public override void Write(byte[] buffer, int offset, int count)

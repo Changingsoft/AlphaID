@@ -146,8 +146,8 @@ public sealed class EapSessionManager(
         }
 
         byte[] ntPasswordHash = IdSubjects.NtHash.Parse(ntHashHex);
-        byte[] peerChallenge = response.AsSpan(2, MsChapV2.PeerChallengeLength).ToArray();
-        byte[] ntResponse = response.AsSpan(26, 24).ToArray();
+        // 复用公共解析，保证与单轮 MS-CHAPv2 及内层提取的偏移一致。
+        (byte[] peerChallenge, byte[] ntResponse) = MsChapV2.ParseResponse(response);
 
         bool success = MsChapV2.VerifyResponse(ntResponse, challenge, peerChallenge, userName, ntPasswordHash);
         return success

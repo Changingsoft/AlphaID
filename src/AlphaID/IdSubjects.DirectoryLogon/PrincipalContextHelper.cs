@@ -1,6 +1,7 @@
 using System.DirectoryServices.AccountManagement;
 
 namespace IdSubjects.DirectoryLogon;
+
 internal class PrincipalContextHelper
 {
     public static PrincipalContext GetRootContext(DirectoryService directoryService)

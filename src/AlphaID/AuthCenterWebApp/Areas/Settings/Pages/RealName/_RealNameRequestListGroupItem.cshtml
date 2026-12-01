@@ -11,7 +11,7 @@
 <div class="list-group-item">
     <div class="row align-items-center">
         <div class="col-auto">
-            <span class="badge bg-blue"></span>
+            <span class="status-dot bg-blue" aria-hidden="true"></span>
         </div>
         <div class="col text-truncate">
             <a asp-page="Request" asp-route-id="@Model.Id" class="text-reset d-block">@requestType</a>
@@ -20,16 +20,16 @@
                 {
                     if (Model.Accepted.Value)
                     {
-                        <span class="badge badge-success">@L["Accepted"]</span>
+                        <span class="badge bg-green-lt">@L["Accepted"]</span>
                     }
                     else
                     {
-                        <span class="badge badge-danger">@L["Refused"]</span>
+                        <span class="badge bg-red-lt">@L["Refused"]</span>
                     }
                 }
                 else
                 {
-                    <span class="badge badge-secondary">@L["Pending"]</span>
+                    <span class="badge bg-secondary-lt">@L["Pending"]</span>
                 }
             </div>
         </div>

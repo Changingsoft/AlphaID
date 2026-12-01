@@ -1,0 +1,13 @@
+@model DateTimeOffset?
+@using AspNetWebLib
+@inject IHttpContextAccessor HttpContextAccessor
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+
+@if (Model.HasValue)
+{
+    <span>@Model.Value.ToUserLocal(HttpContextAccessor.HttpContext?.User, Configuration["DefaultTimeZone"]).ToString("G")</span>
+}
+else
+{
+    <span>@SL["N/A"]</span>
+}

@@ -4,14 +4,16 @@
 @{
     var requestCulture = Context.Features.Get<IRequestCultureFeature>();
     var cultureItems = LocOptions.Value.SupportedUICultures!
-        .Select(c => new SelectListItem { Value = c.Name, Text = c.DisplayName })
+        .Select(c => new SelectListItem { Value = c.Name, Text = c.NativeName })
         .ToList();
-    var returnUrl = string.IsNullOrEmpty(Context.Request.Path) ? "~/" : $"~{Context.Request.Path.Value}";
+    // “默认”选项：清除界面上的语言选择，回退到账户/浏览器/配置的默认语言。
+    cultureItems.Insert(0, new SelectListItem { Value = "", Text = SL["Default"].Value });
+    var returnUrl = $"~{Context.Request.Path.Value}{Context.Request.QueryString.Value}";
 }
 
 <!-- @L["Request culture provider:"] @requestCulture?.Provider?.GetType().Name -->
 <form id="selectLanguage" asp-page="/SetLanguage" asp-area="" asp-route-returnUrl="@returnUrl" method="post" class="form-horizontal" role="form">
     @* <label asp-for="@requestCulture!.RequestCulture.UICulture.Name">@L["Language:"]</label> *@
-    <select name="culture" onchange="this.form.submit();" asp-for="@requestCulture!.RequestCulture.UICulture.Name" asp-items="cultureItems" class="form-select form-select-sm">
+    <select name="culture" onchange="this.form.submit();" asp-for="@requestCulture!.RequestCulture.UICulture.Name" asp-items="cultureItems" class="form-select form-select-sm" aria-label='@(SL["Language"].Value)'>
     </select>
 </form>

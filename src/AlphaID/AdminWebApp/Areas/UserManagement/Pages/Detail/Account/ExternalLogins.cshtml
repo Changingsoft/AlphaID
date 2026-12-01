@@ -5,6 +5,7 @@
 <h2>@L["External logins"]</h2>
 
 <form method="post">
+    <div class="table-responsive">
     <table class="table">
         <thead>
         <tr>
@@ -22,11 +23,12 @@
                 <td>@login.ProviderDisplayName</td>
                 <td>@login.ProviderKey</td>
                 <td>
-                    <button type="submit" class="btn btn-danger btn-sm" asp-page-handler="Remove" asp-route-provider="@login.LoginProvider" asp-route-providerKey="@login.ProviderKey" onclick="return confirm('一旦解除绑定，只能由用户本人才能重新绑定。确定要解除吗？');">解除</button>
+                    <button type="submit" class="btn btn-danger btn-sm" asp-page-handler="Remove" asp-route-provider="@login.LoginProvider" asp-route-providerKey="@login.ProviderKey" onclick="return confirm('@(SL["Once unbound, only the user can bind it again. Are you sure?"])');">@SL["Remove"]</button>
                 </td>
             </tr>
         }
         </tbody>
     </table>
+    </div>
 </form>
 <p>@L["Notes that person will only rebind external login by itself that if unbind."]</p>

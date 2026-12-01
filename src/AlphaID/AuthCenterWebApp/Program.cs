@@ -4,6 +4,7 @@ using AlphaIdPlatform;
 using AlphaIdPlatform.Debugging;
 using AlphaIdPlatform.Identity;
 using AlphaIdPlatform.Platform;
+using AspNetWebLib;
 using AspNetWebLib.RazorPages;
 using AuthCenterWebApp;
 using AuthCenterWebApp.Middlewares;
@@ -105,6 +106,9 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
         uiCulture: builder.Configuration["DefaultCulture"]!);
     options.SupportedCultures = supportedCultures;
     options.SupportedUICultures = supportedCultures;
+    // 在 Cookie 提供器之后插入用户区域提供器：用户手动切换的语言（Cookie）优先，
+    // 其次回退到账户中保存的语言偏好（locale claim）。
+    options.RequestCultureProviders.Insert(1, new UserCultureProvider());
 });
 #endregion
 
@@ -346,9 +350,9 @@ builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests; //当拒绝时返回429TooManyRequests状态码
     //注意：此处曾有一个名为 "token-endpoint-limit" 的策略，但它从未被任何端点引用——
-    ///connect/token 由 Duende IdentityServer 映射，没有控制器可挂 [EnableRateLimiting]，
+    //connect/token 由 Duende IdentityServer 映射，没有控制器可挂 [EnableRateLimiting]，
     //该策略因此从未生效，是一段会误导人的死代码，已删除。
-    ///connect/token 的限速改由 TokenRateLimitMiddleware 承担（其配额可通过配置节覆盖）。
+    //connect/token 的限速改由 TokenRateLimitMiddleware 承担（其配额可通过配置节覆盖）。
     options.AddPolicy("ip-fixed", httpContext =>
     {
         var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
@@ -425,7 +429,6 @@ else
     app.UseHsts();
 }
 
-app.UseRequestLocalization();
 app.UseMarkdown();
 app.UseStaticFiles();
 app.UseRouting();
@@ -433,6 +436,8 @@ app.UseRateLimiter();
 app.UseMiddleware<TokenRateLimitMiddleware>(); //为token终结点启用速率限制。
 app.UseIdentityServer(); //内部会调用UseAuthentication。
 app.UseAuthorization();
+// 必须在认证之后调用，使 UserCultureProvider 能读取用户主体的 locale 声明。
+app.UseRequestLocalization();
 app.UseSwagger(options => { options.RouteTemplate = "api-docs/{documentName}/docs.json"; });
 app.UseSwaggerUI(options =>
 {

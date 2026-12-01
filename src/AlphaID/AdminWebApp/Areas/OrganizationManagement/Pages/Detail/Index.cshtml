@@ -52,7 +52,7 @@
             </div>
             <div class="datagrid-item">
                 <div class="datagrid-title">@L["Status"]</div>
-                <div class="datagrid-content">@Model.Organization.Enabled</div>
+                <div class="datagrid-content"><partial name="_BooleanBadge" model="@Model.Organization.Enabled"/></div>
             </div>
             <div class="datagrid-item">
                 <div class="datagrid-title">@SL["USCC"]</div>
@@ -69,7 +69,7 @@
             <div class="datagrid-item">
                 <div class="datagrid-title">@L["Website"]</div>
                 <div class="datagrid-content">
-                    <a href="@Model.Organization.Website">@Model.Organization.Website</a>
+                    <a href="@Model.Organization.Website" class="text-break-all">@Model.Organization.Website</a>
                 </div>
             </div>
             <div class="datagrid-item">
@@ -113,10 +113,10 @@
     </div>
 </div>
 <dl class="row">
-    <dt class="col-4">@L["Created at"]</dt>
-    <dd class="col-8">@Model.Organization.WhenCreated</dd>
-    <dt class="col-4">@L["Changed at"]</dt>
-    <dd class="col-8">@Model.Organization.WhenChanged</dd>
+    <dt class="col-12 col-md-4">@L["Created at"]</dt>
+    <dd class="col-12 col-md-8">@Html.DisplayFor(m => m.Organization.WhenCreated)</dd>
+    <dt class="col-12 col-md-4">@L["Changed at"]</dt>
+    <dd class="col-12 col-md-8">@Html.DisplayFor(m => m.Organization.WhenChanged)</dd>
 </dl>
 
 <h3>@L["Danger zone"]</h3>

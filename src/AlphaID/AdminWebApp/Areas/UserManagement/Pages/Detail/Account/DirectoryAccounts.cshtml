@@ -5,6 +5,7 @@
 }
 <h2>@ViewBag.Title</h2>
 
+<div class="table-responsive">
 <table class="table">
     <thead>
     <tr>
@@ -22,6 +23,7 @@
     }
     </tbody>
 </table>
+</div>
 
 <p>
     <a asp-page="CreateDirectoryAccount" asp-route-anchor="@Model.Person.Id">@L["Create new account"]</a>

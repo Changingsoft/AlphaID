@@ -8,7 +8,7 @@
 
 <div class="text-center mb-4">
     <a asp-area="" asp-page="/Index" class="navbar-brand navbar-brand-autodark">
-        <img src="/logo.png" width="110" height="32" alt="Tabler" class="navbar-brand-image">
+        <img src="/logo.png" width="110" height="32" alt="@Product.Value.Name" class="navbar-brand-image">
         @Product.Value.Name
     </a>
 </div>
@@ -158,7 +158,7 @@
                 error: function (error) {
                     var message = error.responseJSON && error.responseJSON.message
                         ? error.responseJSON.message
-                        : "发送验证码失败";
+                        : '@Html.Raw(SL["Failed to send verification code"].Value)';
                     $("#CaptchaError").text(message);
                 }
             });

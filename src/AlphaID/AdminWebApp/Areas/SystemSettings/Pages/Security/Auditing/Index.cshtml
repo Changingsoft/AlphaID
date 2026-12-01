@@ -6,7 +6,7 @@
 @section Breadcrumb
 {
     <li class="breadcrumb-item">
-        <a asp-page="/Auditing/Index">Auditing log</a>
+        <a asp-page="/Auditing/Index">@L["Security Auditing"]</a>
     </li>
 }
 @section PageHeader
@@ -16,7 +16,8 @@
 <div class="card">
     <div class="card-body">
         <p>@L["{0} results.", Model.Count]</p>
-        <table class="table table-responsive text-nowrap text-truncate">
+        <div class="table-responsive">
+            <table class="table table-vcenter">
             <thead>
             <tr>
                 <th>@L["Source"]</th>
@@ -32,12 +33,13 @@
                 <tr>
                     <td>@entry.Source</td>
                     <td>@entry.EventId</td>
-                    <td>@entry.TimeStamp</td>
+                    <td>@Html.DisplayFor(m => entry.TimeStamp)</td>
                     <td>@entry.Level</td>
-                    <td class="text-truncate">@entry.Message?.Substring(0, 30)</td>
+                    <td class="text-clamp-2 audit-message" title="@entry.Message">@entry.Message</td>
                 </tr>
             }
             </tbody>
-        </table>
+            </table>
+        </div>
     </div>
 </div>

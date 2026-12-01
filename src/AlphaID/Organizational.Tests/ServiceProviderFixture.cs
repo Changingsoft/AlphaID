@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Organizational.Tests;
+
 public class ServiceProviderFixture
 {
     public ServiceProviderFixture()

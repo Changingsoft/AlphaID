@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace IdSubjects.Tests;
+
 [Collection(nameof(ServiceProviderCollection))]
 public class IdSubjectsPasswordValidatorTest(ServiceProviderFixture serviceProvider)
 {

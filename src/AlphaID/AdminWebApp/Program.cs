@@ -12,6 +12,7 @@ using AlphaIdPlatform.Admin;
 using AlphaIdPlatform.Debugging;
 using AlphaIdPlatform.Identity;
 using AlphaIdPlatform.Platform;
+using AspNetWebLib;
 using AspNetWebLib.RazorPages;
 using ChineseName;
 using Duende.IdentityModel;
@@ -101,6 +102,9 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
         builder.Configuration["DefaultCulture"]!);
     options.SupportedCultures = supportedCultures;
     options.SupportedUICultures = supportedCultures;
+    // 在 Cookie 提供器之后插入用户区域提供器：用户手动切换的语言（Cookie）优先，
+    // 其次回退到账户中保存的语言偏好（locale claim）。
+    options.RequestCultureProviders.Insert(1, new UserCultureProvider());
 });
 
 
@@ -266,13 +270,14 @@ else
 }
 
 app.UseHttpsRedirection();
-app.UseRequestLocalization();
 app.UseMarkdown();
 app.UseStaticFiles();
 app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
+// 必须在认证之后调用，使 UserCultureProvider 能读取用户主体的 locale 声明。
+app.UseRequestLocalization();
 
 //app.UseSession();
 app.MapRazorPages();

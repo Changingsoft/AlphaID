@@ -7,14 +7,14 @@
 @model Organization
 
 <dl>
-    <dt>组织名称</dt>
+    <dt>@SL["Organization name"]</dt>
     <dd>@Model.Name</dd>
-    <dt>住所</dt>
+    <dt>@SL["Domicile"]</dt>
     <dd>@Model.Domicile</dd>
-    <dt>联系方式</dt>
+    <dt>@SL["Contact"]</dt>
     <dd>@Model.Contact</dd>
-    <dt>成立时间</dt>
+    <dt>@SL["Established at"]</dt>
     <dd>@Model.EstablishedAt</dd>
-    <dt>代表人</dt>
+    <dt>@SL["Representative"]</dt>
     <dd>@Model.Representative</dd>
 </dl>

@@ -69,7 +69,7 @@
 </div>
 <hr />
 <div class="row">
-    <div class="col-9">
+    <div class="col-12 col-md-9">
         <form method="post">
             <div class="mb-3">
                 <label asp-for="Input.Bio" class="form-label"></label>
@@ -88,11 +88,35 @@
                 <select asp-for="Input.Gender" asp-items="EnumHelper.GetSelectListItems<Gender>()" class="form-select"></select>
                 <span asp-description-for="Input.Gender"></span>
             </div>
+            <div class="mb-3">
+                <label asp-for="Input.TimeZone" class="form-label"></label>
+                <select asp-for="Input.TimeZone" class="form-select">
+                    <option value="">@L["Use default time zone"]</option>
+                    @foreach (var tz in Model.TimeZones)
+                    {
+                        <option value="@tz.Id" selected="@(Model.Input.TimeZone == tz.Id)">@tz.DisplayName</option>
+                    }
+                </select>
+                <span asp-description-for="Input.TimeZone"></span>
+                <span asp-validation-for="Input.TimeZone" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Input.Locale" class="form-label"></label>
+                <select asp-for="Input.Locale" class="form-select">
+                    <option value="">@L["Use default language"]</option>
+                    @foreach (var locale in Model.Locales)
+                    {
+                        <option value="@locale.Value" selected="@(Model.Input.Locale == locale.Value)">@locale.Text</option>
+                    }
+                </select>
+                <span asp-description-for="Input.Locale"></span>
+                <span asp-validation-for="Input.Locale" class="text-danger"></span>
+            </div>
             <div asp-validation-summary="All" class="text-danger"></div>
             <button type="submit" class="btn btn-primary">@L["Update profile"]</button>
         </form>
     </div>
-    <div class="col-3 text-center">
+    <div class="col-12 col-md-3 text-center">
         <form method="post">
             <label class="label mb-2" data-toggle="tooltip" title="@L["Change profile picture"]">
                 <img class="rounded" id="avatar" src="@User.AvatarUrl()" alt="avatar">

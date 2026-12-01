@@ -5,7 +5,7 @@
 }
 <div class="text-center mb-4">
     <a asp-area="" asp-page="/Index" class="navbar-brand navbar-brand-autodark">
-        <img src="/logo.png" width="32" height="32" alt="Tabler" class="navbar-brand-image">
+        <img src="/logo.png" width="32" height="32" alt="@Product.Value.Name" class="navbar-brand-image">
         @Product.Value.Name @L["Account"]
     </a>
 </div>
@@ -138,11 +138,11 @@
             var code = $(obj);
             if (countdown == 0) {
                 code.removeAttr('disabled');
-                code.text("发送验证码");
+                code.text('@Html.Raw(SL["Send verification code"].Value)');
                 countdown = 60;
                 return;
             } else {
-                code.text("重新发送 (" + countdown + ")");
+                code.text('@Html.Raw(SL["Resend"].Value) (' + countdown + ')');
                 code.attr('disabled', true);
                 countdown--;
             }

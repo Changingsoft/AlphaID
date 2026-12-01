@@ -10,6 +10,7 @@
 }
 
 <div class="card">
+    <div class="table-responsive">
     <table class="table card-table">
         <thead>
             <tr>
@@ -27,12 +28,13 @@
                 <tr>
                     <td>@a.SessionId</td>
                     <td>@a.DisplayName (@a.SubjectId)</td>
-                    <td>@a.Created</td>
-                    <td>@a.Renewed</td>
-                    <td>@a.Expires</td>
+                    <td>@Html.DisplayFor(m => a.Created)</td>
+                    <td>@Html.DisplayFor(m => a.Renewed)</td>
+                    <td>@Html.DisplayFor(m => a.Expires)</td>
                     <td>@a.Key[..4]</td>
                 </tr>
             }
         </tbody>
     </table>
+    </div>
 </div>

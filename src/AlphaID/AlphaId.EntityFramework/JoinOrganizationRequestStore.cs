@@ -1,6 +1,7 @@
 using AlphaIdPlatform.JoinOrgRequesting;
 
 namespace AlphaId.EntityFramework;
+
 internal class JoinOrganizationRequestStore(AlphaIdDbContext dbContext) : IJoinOrganizationRequestStore
 {
     public IQueryable<JoinOrganizationRequest> Requests => dbContext.JoinOrganizationRequests;

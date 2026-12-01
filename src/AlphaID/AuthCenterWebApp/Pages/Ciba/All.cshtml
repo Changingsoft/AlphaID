@@ -15,6 +15,7 @@
                         <div class="card-body">
                             @if (Model.Logins.Any())
                             {
+                                <div class="table-responsive">
                                 <table class="table table-bordered table-striped table-sm">
                                     <thead>
                                     <tr>
@@ -29,7 +30,7 @@
                                     {
                                         <tr>
                                             <td>@login.InternalId</td>
-                                            <td>@login.Client.ClientId</td>
+                                            <td><span class="text-break-all">@login.Client.ClientId</span></td>
                                             <td>@login.BindingMessage</td>
                                             <td>
                                                 <a asp-page="Consent" asp-route-id="@login.InternalId" class="btn btn-primary">Process</a>
@@ -38,6 +39,7 @@
                                     }
                                     </tbody>
                                 </table>
+                                </div>
                             }
                             else
                             {

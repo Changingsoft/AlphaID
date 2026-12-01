@@ -6,6 +6,7 @@
 @Html.DisplayFor(m => m.Result)
 <h2>@ViewBag.Title</h2>
 <form method="post">
+    <div class="table-responsive">
     <table class="table">
         <thead>
         <tr>
@@ -24,7 +25,7 @@
                 <tr>
                     <td>@invitation.InviteeId</td>
                     <td>@invitation.ExpectVisibility</td>
-                    <td>@invitation.WhenCreated</td>
+                    <td>@Html.DisplayFor(m => invitation.WhenCreated)</td>
                     <td>@invitation.Inviter</td>
                     <td>
                         <button type="submit" asp-page-handler="Revoke" asp-route-invitationId="@invitation.Id" class="btn btn-sm btn-outline-danger" onclick="return confirm('@L["Revoke this invitation?"]')">@L["Revoke"]</button>
@@ -40,6 +41,7 @@
         }
         </tbody>
     </table>
+    </div>
 </form>
 <hr/>
 <a class="btn btn-green ms-3" asp-page="Invite" asp-route-anchor="@RouteData.Values["anchor"]">@L["Invite member"]</a>

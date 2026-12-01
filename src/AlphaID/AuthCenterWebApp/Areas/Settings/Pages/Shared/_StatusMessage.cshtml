@@ -2,9 +2,18 @@
 
 @if (!string.IsNullOrEmpty(Model))
 {
-    var statusMessageClass = Model.StartsWith("Error") ? "danger" : "success";
-    <div class="alert alert-@statusMessageClass alert-dismissible" role="alert">
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    @* Status messages are localized strings; do not infer severity from an
+       English-only "Error" prefix, otherwise Chinese errors render green. *@
+    var message = Model!;
+    var isError = message.StartsWith("Error", System.StringComparison.OrdinalIgnoreCase)
+                  || message.Contains("错误", System.StringComparison.Ordinal)
+                  || message.Contains("失败", System.StringComparison.Ordinal)
+                  || message.StartsWith("未", System.StringComparison.Ordinal)
+                  || message.StartsWith("没有", System.StringComparison.Ordinal)
+                  || message.Contains("was not ", System.StringComparison.OrdinalIgnoreCase)
+                  || message.Contains("could not ", System.StringComparison.OrdinalIgnoreCase);
+    <div class="alert alert-@(isError ? "danger" : "success") alert-dismissible" role="alert" aria-live="polite">
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label='@(SL["Close"].Value)'></button>
         @Model
     </div>
 }

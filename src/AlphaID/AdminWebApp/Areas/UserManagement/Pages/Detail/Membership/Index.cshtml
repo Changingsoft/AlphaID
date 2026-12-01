@@ -13,6 +13,7 @@
 @Html.DisplayFor(m => m.Result)
 <h2>@L["Memberships"]</h2>
 <form method="post" asp-page-handler="LeaveOrganization">
+    <div class="table-responsive">
     <table class="table">
         <thead>
         <tr>
@@ -47,6 +48,7 @@
         }
         </tbody>
     </table>
+    </div>
 </form>
 <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#memberEditor">@L["Join organization"]</button>
 

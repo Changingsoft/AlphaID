@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SixLabors.ImageSharp;
+using System.Globalization;
 using System.Transactions;
 using TimeZoneConverter;
 
@@ -407,6 +408,45 @@ where T : ApplicationUser
         Logger.LogDebug("给定的时区名称{TimeZoneString}不是有效的", tzName);
         return IdentityResult.Failed(new IdentityError
         { Code = "Invalid_TzInfo", Description = "Invalid time zone name." });
+    }
+
+    /// <summary>
+    /// 尝试设置用户的语言区域（locale）。
+    /// </summary>
+    /// <param name="user"></param>
+    /// <param name="localeName">符合 BCP-47 的区域名称（如 <c>zh-CN</c>、<c>en-US</c>）。为 <c>null</c> 或空时表示使用默认语言。</param>
+    /// <returns></returns>
+    public virtual async Task<IdentityResult> SetLocale(T user, string? localeName)
+    {
+        if (string.IsNullOrWhiteSpace(localeName))
+        {
+            user.Locale = null;
+            return await UpdateAsync(user);
+        }
+
+        // 校验是否为合法的区域名称，避免写入无效值。
+        // 注意：.NET Core 默认使用 ICU，GetCultureInfo 对未知名称会静默解析为部分语言标签
+        // 而不抛异常，因此需以 predefinedOnly: true 严格校验，未知名称将抛出 CultureNotFoundException。
+        bool isValid;
+        try
+        {
+            _ = CultureInfo.GetCultureInfo(localeName, predefinedOnly: true);
+            isValid = true;
+        }
+        catch (CultureNotFoundException)
+        {
+            isValid = false;
+        }
+
+        if (!isValid)
+        {
+            Logger.LogDebug("给定的区域名称{LocaleName}不是有效的", localeName);
+            return IdentityResult.Failed(new IdentityError
+            { Code = "Invalid_Locale", Description = "Invalid locale name." });
+        }
+
+        user.Locale = localeName;
+        return await UpdateAsync(user);
     }
 
     /// <summary>

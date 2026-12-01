@@ -2,6 +2,7 @@ using IntegrationTestUtilities;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Organizational.Tests;
+
 public class OrganizationManagerTest(ServiceProviderFixture serviceProviderFixture) : IClassFixture<ServiceProviderFixture>
 {
     [Fact]

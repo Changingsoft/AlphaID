@@ -21,6 +21,7 @@
 }
 
 <div class="card">
+    <div class="table-responsive">
     <table class="table card-table">
         <thead>
         <tr>
@@ -55,9 +56,10 @@
                 <td>
                     <input asp-for="@idr.ShowInDiscoveryDocument" class="form-check-input" disabled/>
                 </td>
-                <td>@idr.Created</td>
+                <td>@Html.DisplayFor(m => idr.Created)</td>
             </tr>
         }
         </tbody>
     </table>
+    </div>
 </div>

@@ -11,7 +11,7 @@
 
                 <div class="weui-cell weui-cell_active">
                     <div class="weui-cell__hd">
-                        <label class="weui-label">上传身份证人像面</label>
+                        <label class="weui-label">@SL["Upload the portrait side of the ID card"]</label>
                     </div>
                     <div class="weui-cell__bd">
                         <img id="imgPreview1" src="~/img/IDCard_front_sample.jpg" width="70%" height="100%"/>
@@ -20,7 +20,7 @@
                 </div>
                 <div class="weui-cell weui-cell_active">
                     <div class="weui-cell__hd">
-                        <label class="weui-label">上传身份证国徽面</label>
+                        <label class="weui-label">@SL["Upload the national emblem side of the ID card"]</label>
                     </div>
                     <div class="weui-cell__bd" style="width: 100%;">
                         <img id="imgPreview2" src="~/img/IDCard_back_sample.jpg" width="70%" height="100%"/>
@@ -47,12 +47,12 @@
         <label id="weuiAgree" for="weuiAgreeCheckbox" class="weui-agree">
             <input id="weuiAgreeCheckbox" type="checkbox" disabled="disabled" checked="checked" class="weui-agree__checkbox"/>
             <span class="weui-agree__text">
-                已阅读并同意 <a href="javascript:" id="showIOSDialog2">《相关条款》</a>
+                @SL["I have read and agree"] <a href="javascript:" id="showIOSDialog2">@SL["Terms and Conditions"]</a>
             </span>
         </label>
     </div>
     <div class="weui-form__opr-area">
-        <button class="weui-btn weui-btn_primary" type="submit" id="submitbind">提交</button>
+        <button class="weui-btn weui-btn_primary" type="submit" id="submitbind">@SL["Submit"]</button>
     </div>
 </form>
 
@@ -188,7 +188,7 @@
             var picPath = document.getElementById(valid).value;
             var type = picPath.substring(picPath.lastIndexOf(".") + 1, picPath.length).toLowerCase();
             if (type !== "jpg" && type !== "bmp" && type !== "gif" && type !== "png" && type !== "jpeg") {
-                alert("请上传正确的图片格式");
+                alert('@Html.Raw(SL["Please upload a valid image format"].Value)');
                 return false;
             }
             return true;
@@ -205,7 +205,7 @@
                         $('#imgPreview1').attr('src', imgPath);
                     }
                 } catch (e) {
-                    alert("无法预览图片");
+                    alert('@Html.Raw(SL["Unable to preview the image"].Value)');
                 }
             }
         }
@@ -221,11 +221,11 @@
         var count = 10;
         var countdown = setInterval(CountDown, 1000);
         function CountDown() {
-            $("#clauseOK").text("请阅读" + count + "秒");
+            $("#clauseOK").text('@Html.Raw(SL["Please read for {0} seconds"].Value)'.replace("{0}", count));
             if (count == 0) {
                 $('#clauseOK').removeClass();
                 $('#clauseOK').attr('class', 'weui-dialog__btn weui-dialog__btn_primary');
-                $("#clauseOK").text("已阅读并同意");
+                $("#clauseOK").text('@Html.Raw(SL["I have read and agree"].Value)');
                 clearInterval(countdown);
             }
             count--;

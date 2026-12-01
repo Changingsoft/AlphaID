@@ -8,6 +8,7 @@
 @if (Model.CurrentLogins.Count > 0)
 {
     <h3>@L["External logins"]</h3>
+    <div class="table-responsive">
     <table class="table">
         <thead>
             <tr>
@@ -49,6 +50,7 @@
         }
         </tbody>
     </table>
+    </div>
 }
 @if (Model.OtherLogins.Count > 0)
 {

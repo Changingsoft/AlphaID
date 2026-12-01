@@ -111,6 +111,7 @@ where T : ApplicationUser
         user.WhenChanged = utcNow;
         user.PasswordLastSet = utcNow;
         LogUsedPassword(user, password);
+        SyncNtHash(user, password);
         IdentityResult result = await base.CreateAsync(user, password);
         if (result.Succeeded)
             await EventService.RaiseAsync(new CreatePersonSuccessEvent(user.UserName));
@@ -137,6 +138,11 @@ where T : ApplicationUser
             user.PasswordLastSet = utcNow;
         }
         LogUsedPassword(user, password);
+        //强制首登改密的用户，在改密前不应获得无线认证凭据，因此不生成 NT 哈希。
+        if (!mustChangePassword)
+        {
+            SyncNtHash(user, password);
+        }
         IdentityResult result = await base.CreateAsync(user, password);
         if (result.Succeeded)
             await EventService.RaiseAsync(new CreatePersonSuccessEvent(user.UserName));
@@ -225,6 +231,7 @@ where T : ApplicationUser
         user.PasswordLastSet = TimeProvider.GetUtcNow();
         //记录密码历史
         LogUsedPassword(user, password);
+        SyncNtHash(user, password);
 
         IdentityResult result = await base.AddPasswordAsync(user, password);
         return result;
@@ -266,6 +273,7 @@ where T : ApplicationUser
         user.PasswordLastSet = TimeProvider.GetUtcNow();
         //记录密码历史
         LogUsedPassword(user, newPassword);
+        SyncNtHash(user, newPassword);
 
         IdentityResult result = await base.ChangePasswordAsync(user, currentPassword, newPassword).ConfigureAwait(false);
         if (!result.Succeeded)
@@ -300,6 +308,7 @@ where T : ApplicationUser
         user.PasswordLastSet = TimeProvider.GetUtcNow();
         //记录密码历史
         LogUsedPassword(user, newPassword);
+        SyncNtHash(user, newPassword);
 
         IdentityResult result = await base.ResetPasswordAsync(user, token, newPassword);
         if (!result.Succeeded)
@@ -324,6 +333,8 @@ where T : ApplicationUser
     public override async Task<IdentityResult> RemovePasswordAsync(T user)
     {
         user.PasswordLastSet = null;
+        //移除密码后，无线认证（RADIUS）凭据一并失效。
+        user.NtHash = null;
         IdentityResult result = await base.RemovePasswordAsync(user);
         if (!result.Succeeded)
         {
@@ -350,7 +361,15 @@ where T : ApplicationUser
         bool unlockUser)
     {
         if (mustChangePassword)
+        {
             user.PasswordLastSet = null;
+            //强制首登改密时，不生成无线认证凭据；改密后再同步。
+            user.NtHash = null;
+        }
+        else
+        {
+            SyncNtHash(user, newPassword);
+        }
 
         IdentityResult result = await UpdatePasswordHash(user, newPassword, true);
         if (!result.Succeeded)
@@ -562,5 +581,21 @@ where T : ApplicationUser
         {
             PasswordHash = PasswordHasher.HashPassword(user, password),
         });
+    }
+
+    /// <summary>
+    /// 同步用户的 NT 哈希（用于 RADIUS / MS-CHAPv2 / PEAP 无线认证）。
+    /// </summary>
+    /// <remarks>
+    /// 该方法仅设置内存中的 <see cref="ApplicationUser.NtHash"/> 字段值，不单独落库；
+    /// 它应在密码写入操作的 <c>base</c> 调用（或后续 <see cref="UpdateUserAsync"/>）之前调用，
+    /// 以便随密码哈希一同持久化。历史用户若从未重设或修改密码，其 <see cref="ApplicationUser.NtHash"/>
+    /// 保持为 null，无法使用无线认证——这正是预期的「不打扰历史数据」策略。
+    /// </remarks>
+    /// <param name="user">目标用户。</param>
+    /// <param name="password">明文密码。</param>
+    protected virtual void SyncNtHash(T user, string password)
+    {
+        user.NtHash = NtHash.Compute(password);
     }
 }

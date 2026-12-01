@@ -79,6 +79,9 @@ public class ApplicationUserManagerTest(ServiceProviderFixture serviceProvider)
         Assert.Equal(now, user.PasswordLastSet!.Value);
         Assert.Equal(now, user.WhenCreated);
         Assert.Equal(now, user.WhenChanged);
+
+        //创建带密码的用户时，应同步派生 NT 哈希用于 RADIUS 认证。
+        Assert.Equal(NtHash.Compute("Pass123$"), user.NtHash);
     }
 
     [Fact]
@@ -97,6 +100,28 @@ public class ApplicationUserManagerTest(ServiceProviderFixture serviceProvider)
         Assert.False(user.PasswordLastSet.HasValue);
         Assert.Equal(manager.TimeProvider.GetUtcNow(), user.WhenCreated);
         Assert.Equal(manager.TimeProvider.GetUtcNow(), user.WhenChanged);
+
+        //无密码用户不应有 NT 哈希（无法使用 RADIUS 认证）。
+        Assert.Null(user.NtHash);
+    }
+
+    [Fact]
+    public async Task CreateWithPasswordAndMustChange()
+    {
+        using IServiceScope scope = serviceProvider.ServiceScopeFactory.CreateScope();
+        var manager = scope.ServiceProvider.GetRequiredService<ApplicationUserManager<ApplicationUser>>();
+
+        manager.TimeProvider = new FrozenTimeProvider();
+
+        var user = new ApplicationUser("TestUser");
+        IdentityResult result = await manager.CreateAsync(user, "Pass123$", mustChangePassword: true);
+
+        Assert.True(result.Succeeded);
+        Assert.NotNull(user.PasswordHash);
+        Assert.Null(user.PasswordLastSet);
+
+        //强制首登改密的用户，在改密前不应获得无线认证凭据。
+        Assert.Null(user.NtHash);
     }
 
     [Fact]
@@ -114,6 +139,9 @@ public class ApplicationUserManagerTest(ServiceProviderFixture serviceProvider)
 
         Assert.NotNull(user.PasswordHash);
         Assert.Null(user.PasswordLastSet);
+
+        //强制首登改密时，不应生成无线认证凭据。
+        Assert.Null(user.NtHash);
     }
 
     [Fact]

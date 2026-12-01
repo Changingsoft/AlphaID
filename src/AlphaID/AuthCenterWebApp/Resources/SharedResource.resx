@@ -506,4 +506,16 @@
   <data name="N/A" xml:space="preserve">
     <value>N/A</value>
   </data>
+  <data name="Time zone" xml:space="preserve">
+    <value>Time zone</value>
+  </data>
+  <data name="Language and region" xml:space="preserve">
+    <value>Language and region</value>
+  </data>
+  <data name="Your local time zone used to display date and time." xml:space="preserve">
+    <value>Your local time zone used to display date and time.</value>
+  </data>
+  <data name="Your preferred language and region used to display the interface." xml:space="preserve">
+    <value>Your preferred language and region used to display the interface.</value>
+  </data>
 </root>

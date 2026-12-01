@@ -17,7 +17,7 @@ public static class UserTimeZone
 
     /// <summary>
     /// 获取可供用户选择的时区选项列表。值统一为 IANA 时区标识符，
-    /// 显示名称包含 UTC 偏移与友好名称，跨平台（Windows/Linux）结果一致。
+    /// 显示名称包含本地化时区名称与 UTC 偏移，跨平台（Windows/Linux）value 一致。
     /// </summary>
     public static IReadOnlyList<TimeZoneOption> GetTimeZoneOptions()
     {
@@ -32,7 +32,7 @@ public static class UserTimeZone
                     ianaId = iana;
             }
 
-            options.Add(new TimeZoneOption(ianaId, FormatDisplayName(tz, ianaId)));
+            options.Add(new TimeZoneOption(ianaId, FormatDisplayName(tz)));
         }
 
         return options
@@ -41,12 +41,17 @@ public static class UserTimeZone
             .ToList();
     }
 
-    private static string FormatDisplayName(TimeZoneInfo tz, string ianaId)
+    private static string FormatDisplayName(TimeZoneInfo tz)
     {
         string offset = tz.BaseUtcOffset == TimeSpan.Zero
             ? "UTC±00:00"
             : $"UTC{(tz.BaseUtcOffset < TimeSpan.Zero ? "-" : "+")}{tz.BaseUtcOffset:hh\\:mm}";
-        return $"{offset} {ianaId}";
+        // DisplayName 是操作系统提供的本地化时区名称（跟随系统语言）。
+        // Windows 的 DisplayName 已自带 “(UTC+08:00)” 偏移前缀，直接使用即可；
+        // 部分平台（如 Linux 的 tzdata）只给出名称，此时补充 UTC 偏移。
+        return tz.DisplayName.Contains("(UTC", StringComparison.Ordinal)
+            ? tz.DisplayName
+            : $"{tz.DisplayName} ({offset})";
     }
 
     private static TimeSpan GetUtcOffset(string ianaId)

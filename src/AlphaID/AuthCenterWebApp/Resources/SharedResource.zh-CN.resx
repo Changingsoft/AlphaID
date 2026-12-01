@@ -495,4 +495,16 @@
   <data name="N/A" xml:space="preserve">
     <value>不适用</value>
   </data>
+  <data name="Time zone" xml:space="preserve">
+    <value>时区</value>
+  </data>
+  <data name="Language and region" xml:space="preserve">
+    <value>语言和区域</value>
+  </data>
+  <data name="Your local time zone used to display date and time." xml:space="preserve">
+    <value>用于显示时间日期的本地时区。</value>
+  </data>
+  <data name="Your preferred language and region used to display the interface." xml:space="preserve">
+    <value>用于显示和交互的首选语言区域。</value>
+  </data>
 </root>

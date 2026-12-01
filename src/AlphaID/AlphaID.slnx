@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/Applications/">
     <Project Path="AdminWebApp/AdminWebApp.csproj" />
+    <Project Path="AlphaId.RadiusService/AlphaId.RadiusService.csproj" />
     <Project Path="AlphaIdWebAPI/AlphaIdWebAPI.csproj" />
     <Project Path="AspNetWebLib/AspNetWebLib.csproj" />
     <Project Path="AuthCenterWebApp/AuthCenterWebApp.csproj" />

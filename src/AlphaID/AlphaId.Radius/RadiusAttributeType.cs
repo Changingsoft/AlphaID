@@ -50,9 +50,6 @@ public static class RadiusAttributeType
     /// <summary>MS-CHAP 挑战（RFC 2548）。</summary>
     public const byte MsChapChallenge = 60;
 
-    /// <summary>MS-CHAP 响应（RFC 2548）。</summary>
-    public const byte MsChapResponse = 1;
-
     /// <summary>MS-CHAP 2 响应（RFC 2548）。</summary>
     public const byte MsChap2Response = 25;
 

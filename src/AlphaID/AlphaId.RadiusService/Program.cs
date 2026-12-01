@@ -1,0 +1,65 @@
+using AlphaId.EntityFramework;
+using AlphaId.Radius.Authentication;
+using AlphaId.RadiusService;
+using AlphaId.RadiusService.Authentication;
+using AlphaId.RadiusService.Security;
+using AlphaIdPlatform.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Serilog;
+
+var builder = Host.CreateApplicationBuilder(args);
+
+// 日志。
+builder.Services.AddSerilog((services, configuration) =>
+{
+    configuration
+        .ReadFrom.Configuration(builder.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext()
+        .WriteTo.Console();
+});
+
+// 配置。
+builder.Services.Configure<RadiusServerOptions>(builder.Configuration.GetSection(RadiusServerOptions.SectionName));
+builder.Services.Configure<PeapCertificateOptions>(builder.Configuration.GetSection(PeapCertificateOptions.SectionName));
+
+// 共享数据库：连接字符串。
+string connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("未配置连接字符串 ConnectionStrings:DefaultConnection。");
+
+// 注册 Alpha ID 平台服务（含 ApplicationUserManager<NaturalPerson>、DbContext 等）。
+var platform = builder.Services.AddAlphaIdPlatform();
+platform.AddEntityFramework(options => options.UseAlphaIdSqlServer(connectionString));
+
+// RADIUS 认证集成（共享数据库进程内验证）。
+builder.Services.AddScoped<IPasswordAuthenticator, IdentityPasswordAuthenticator>();
+builder.Services.AddScoped<IMacAuthenticator, DeviceMacAuthenticator>();
+
+// 认证主体（按顺序尝试：PAP → MS-CHAPv2 → MAB）。
+builder.Services.AddScoped<IRadiusAuthenticator, PapAuthenticator>();
+builder.Services.AddScoped<IRadiusAuthenticator, MsChapV2Authenticator>();
+builder.Services.AddScoped<IRadiusAuthenticator, MacAuthenticator>();
+
+// NAS 客户端解析器。
+builder.Services.AddScoped<RadiusClientResolver>();
+
+// PEAP 证书策略：根据配置选择自签名（开发）或证书库/PFX（生产）。
+builder.Services.AddSingleton<ICertificateProvider>(sp =>
+{
+    var certOptions = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<PeapCertificateOptions>>().Value;
+    return string.Equals(certOptions.Source, "Store", StringComparison.OrdinalIgnoreCase)
+        ? new StoreCertificateProvider(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<PeapCertificateOptions>>())
+        : new SelfSignedCertificateProvider();
+});
+
+// RADIUS UDP 服务器（常驻后台服务）。
+builder.Services.AddSingleton<RadiusUdpServer>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<RadiusUdpServer>());
+
+// Windows 服务 / systemd 承载。
+builder.Services.AddWindowsService();
+builder.Services.AddSystemd();
+
+IHost host = builder.Build();
+await host.RunAsync();

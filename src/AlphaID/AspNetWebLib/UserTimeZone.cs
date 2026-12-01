@@ -9,6 +9,59 @@ namespace AspNetWebLib;
 public static class UserTimeZone
 {
     /// <summary>
+    /// 表示一个可供用户选择的时区选项。
+    /// </summary>
+    /// <param name="Id">IANA 时区标识符（如 <c>Asia/Shanghai</c>）。</param>
+    /// <param name="DisplayName">面向用户的显示名称。</param>
+    public record TimeZoneOption(string Id, string DisplayName);
+
+    /// <summary>
+    /// 获取可供用户选择的时区选项列表。值统一为 IANA 时区标识符，
+    /// 显示名称包含 UTC 偏移与友好名称，跨平台（Windows/Linux）结果一致。
+    /// </summary>
+    public static IReadOnlyList<TimeZoneOption> GetTimeZoneOptions()
+    {
+        var options = new List<TimeZoneOption>();
+        foreach (TimeZoneInfo tz in TimeZoneInfo.GetSystemTimeZones())
+        {
+            // 统一转换为 IANA 名称，保证 Windows 与 Linux 上 value 一致。
+            string ianaId = tz.Id;
+            if (OperatingSystem.IsWindows() && tz.Id is not "UTC")
+            {
+                if (TimeZoneInfo.TryConvertWindowsIdToIanaId(tz.Id, out string? iana))
+                    ianaId = iana;
+            }
+
+            options.Add(new TimeZoneOption(ianaId, FormatDisplayName(tz, ianaId)));
+        }
+
+        return options
+            .OrderBy(o => GetUtcOffset(o.Id))
+            .ThenBy(o => o.DisplayName, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    private static string FormatDisplayName(TimeZoneInfo tz, string ianaId)
+    {
+        string offset = tz.BaseUtcOffset == TimeSpan.Zero
+            ? "UTC±00:00"
+            : $"UTC{(tz.BaseUtcOffset < TimeSpan.Zero ? "-" : "+")}{tz.BaseUtcOffset:hh\\:mm}";
+        return $"{offset} {ianaId}";
+    }
+
+    private static TimeSpan GetUtcOffset(string ianaId)
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(ianaId).BaseUtcOffset;
+        }
+        catch (Exception)
+        {
+            return TimeSpan.Zero;
+        }
+    }
+
+    /// <summary>
     /// 承载用户时区的声明类型。与 Duende.IdentityModel 的 <c>JwtClaimTypes.ZoneInfo</c> 一致。
     /// </summary>
     public const string ZoneInfoClaimType = "zoneinfo";

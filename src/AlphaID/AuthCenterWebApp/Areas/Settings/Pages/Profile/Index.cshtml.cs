@@ -1,4 +1,5 @@
 using AlphaIdPlatform.Identity;
+using AspNetWebLib;
 using IdSubjects;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -17,6 +18,11 @@ public class IndexModel(ApplicationUserManager<NaturalPerson> personManager, Sig
 
     public IdentityResult? Result { get; set; }
 
+    /// <summary>
+    /// 可供选择的时区列表。
+    /// </summary>
+    public IReadOnlyList<UserTimeZone.TimeZoneOption> TimeZones { get; set; } = UserTimeZone.GetTimeZoneOptions();
+
     public async Task<IActionResult> OnGetAsync()
     {
         NaturalPerson? person = await personManager.GetUserAsync(User);
@@ -25,7 +31,8 @@ public class IndexModel(ApplicationUserManager<NaturalPerson> personManager, Sig
         {
             Bio = person.Bio,
             Gender = person.Gender ?? Gender.Other,
-            DateOfBirth = person.DateOfBirth?.ToDateTime(TimeOnly.MinValue)
+            DateOfBirth = person.DateOfBirth?.ToDateTime(TimeOnly.MinValue),
+            TimeZone = person.TimeZone
         };
         return Page();
     }
@@ -43,6 +50,14 @@ public class IndexModel(ApplicationUserManager<NaturalPerson> personManager, Sig
         person.Gender = Input.Gender;
 
         Result = await naturalPersonService.UpdateAsync(person);
+        if (Result.Succeeded && !string.IsNullOrWhiteSpace(Input.TimeZone))
+        {
+            // 时区变更通过专门的方法保存（会将 Windows 时区名统一转换为 IANA 名称）。
+            IdentityResult tzResult = await personManager.SetTimeZone(person, Input.TimeZone);
+            if (!tzResult.Succeeded)
+                Result = tzResult;
+        }
+
         return Page();
     }
 
@@ -90,5 +105,8 @@ public class IndexModel(ApplicationUserManager<NaturalPerson> personManager, Sig
         [Display(Name = "Date of birth")]
         [DataType(DataType.Date)]
         public DateTime? DateOfBirth { get; set; }
+
+        [Display(Name = "Time zone", Description = "Your local time zone used to display date and time.")]
+        public string? TimeZone { get; set; }
     }
 }

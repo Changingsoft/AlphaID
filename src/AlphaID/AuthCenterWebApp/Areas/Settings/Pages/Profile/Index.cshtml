@@ -88,6 +88,18 @@
                 <select asp-for="Input.Gender" asp-items="EnumHelper.GetSelectListItems<Gender>()" class="form-select"></select>
                 <span asp-description-for="Input.Gender"></span>
             </div>
+            <div class="mb-3">
+                <label asp-for="Input.TimeZone" class="form-label"></label>
+                <select asp-for="Input.TimeZone" class="form-select">
+                    <option value="">@L["Use default time zone"]</option>
+                    @foreach (var tz in Model.TimeZones)
+                    {
+                        <option value="@tz.Id" selected="@(Model.Input.TimeZone == tz.Id)">@tz.DisplayName</option>
+                    }
+                </select>
+                <span asp-description-for="Input.TimeZone"></span>
+                <span asp-validation-for="Input.TimeZone" class="text-danger"></span>
+            </div>
             <div asp-validation-summary="All" class="text-danger"></div>
             <button type="submit" class="btn btn-primary">@L["Update profile"]</button>
         </form>

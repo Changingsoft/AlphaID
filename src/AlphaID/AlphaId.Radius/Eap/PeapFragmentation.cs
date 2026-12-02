@@ -11,13 +11,17 @@ namespace AlphaId.Radius.Eap;
 /// </para>
 /// <para>flags 位定义：</para>
 /// <list type="bullet">
-///   <item><c>0x80</c>（L，Length included）：首个分片，flags 之后紧跟 4 字节总长度。</item>
+///   <item><c>0x80</c>（L，Length included）：首个分片，flags 之后紧跟 4 字节 Message Length。</item>
 ///   <item><c>0x40</c>（M，More fragments）：本分片之后还有后续分片。</item>
 ///   <item><c>0x20</c>（S，PEAP Start）：可忽略。</item>
 /// </list>
 /// <para>
-/// 分片顺序：首片 flags=<c>L|M</c>（含总长度），中间片 flags=<c>M</c>，末片 flags=<c>0</c>。
+/// 分片顺序：首片 flags=<c>L|M</c>（含 Message Length），中间片 flags=<c>M</c>，末片 flags=<c>0</c>。
 /// 接收方按 M 位累积分片，直到 M 位清除，再拼接出完整 TLS 数据。
+/// </para>
+/// <para>
+/// Message Length 语义（RFC 2716 §3.1）：是「未分片原始 EAP 报文的完整长度」，即
+/// EAP 头(4) + Type(1) + Flags(1) + 整个 PEAP 载荷的总字节数，而非仅 TLS 数据长度。
 /// </para>
 /// </remarks>
 public static class PeapFragmentation
@@ -66,14 +70,21 @@ public static class PeapFragmentation
         // 注意：原始报文里 Type 之后的 flags 字节在此被忽略，分片会用新的 flags 重新编码。
         ReadOnlySpan<byte> tlsData = eapMessage.Slice(6);
 
+        // 分片数据总长度（用于 M 位判断与逐片推进）。
+        int payloadLength = tlsData.Length;
+
+        // RFC 2716 §3.1：L 位后的 4 字节 Message Length 是「未分片原始 EAP 报文的完整长度」，
+        // 即 EAP 头(4) + Type(1) + Flags(1) + 整个 PEAP 载荷，而非仅 TLS 数据长度。
+        // 接收方据此校验重组是否完整，第三方 supplicant（如 Windows 原生 PEAP）会按此语义校验。
+        int messageLength = eapMessage.Length;
+
         var fragments = new List<byte[]>();
-        int totalLength = tlsData.Length;
         int offset = 0;
         bool first = true;
 
-        while (offset < totalLength)
+        while (offset < payloadLength)
         {
-            int remaining = totalLength - offset;
+            int remaining = payloadLength - offset;
             bool isLast = remaining <= FragmentPayloadBudget;
 
             int fragmentPayloadLength = isLast ? remaining : FragmentPayloadBudget;
@@ -100,11 +111,11 @@ public static class PeapFragmentation
             int cursor = 6;
             if (first)
             {
-                // 4 字节总长度（网络字节序）。
-                fragment[cursor++] = (byte)(totalLength >> 24);
-                fragment[cursor++] = (byte)(totalLength >> 16);
-                fragment[cursor++] = (byte)(totalLength >> 8);
-                fragment[cursor++] = (byte)(totalLength & 0xFF);
+                // 4 字节 Message Length（网络字节序）：未分片原始 EAP 报文的完整长度。
+                fragment[cursor++] = (byte)(messageLength >> 24);
+                fragment[cursor++] = (byte)(messageLength >> 16);
+                fragment[cursor++] = (byte)(messageLength >> 8);
+                fragment[cursor++] = (byte)(messageLength & 0xFF);
             }
 
             tlsData.Slice(offset, fragmentPayloadLength).CopyTo(fragment.AsSpan(cursor));
@@ -122,14 +133,17 @@ public static class PeapFragmentation
     /// </summary>
     public sealed class Reassembler
     {
+        // 完整 EAP 报文的固定头部长度：EAP头(4) + Type(1) + Flags(1)。
+        private const int PeapHeaderLength = 6;
+
         private byte[]? _buffer;
-        private int _expectedLength = -1;
+        private int _expectedLength = -1;   // 未分片原始 EAP 报文的完整长度（含 6 字节 PEAP 头）。
         private int _filled;
         private byte _code;
         private byte _identifier;
 
         /// <summary>是否已收齐完整 TLS 数据。</summary>
-        public bool IsComplete => _expectedLength >= 0 && _filled == _expectedLength;
+        public bool IsComplete => _expectedLength >= 0 && _filled == _expectedLength - PeapHeaderLength;
 
         /// <summary>
         /// 喂入一个 PEAP 分片报文，返回重组是否完成。
@@ -141,13 +155,14 @@ public static class PeapFragmentation
         {
             assembledEapMessage = [];
 
-            if (eapMessage.Length < 6 || eapMessage[4] != EapMessage.TypePeap)
+            if (eapMessage.Length < PeapHeaderLength || eapMessage[4] != EapMessage.TypePeap)
                 throw new EapFormatException("非 PEAP 报文，无法作为分片处理。");
 
             byte flags = eapMessage[5];
-            int cursor = 6;
+            int cursor = PeapHeaderLength;
 
-            // 首片（L 位）：解析 4 字节总长度，并记录 EAP 头信息（供重组完整报文）。
+            // 首片（L 位）：解析 4 字节 Message Length（未分片原始 EAP 报文的完整长度），
+            // 并记录 EAP 头信息（供重组完整报文）。
             if ((flags & FlagLengthIncluded) != 0)
             {
                 if (eapMessage.Length < 10)
@@ -157,12 +172,12 @@ public static class PeapFragmentation
                                   | (eapMessage[cursor + 2] << 8) | eapMessage[cursor + 3];
                 cursor += 4;
 
-                if (_expectedLength <= 0)
+                if (_expectedLength < PeapHeaderLength)
                     throw new EapFormatException("PEAP 分片总长度非法。");
 
                 _code = eapMessage[0];
                 _identifier = eapMessage[1];
-                _buffer = new byte[_expectedLength];
+                _buffer = new byte[_expectedLength - PeapHeaderLength];
                 _filled = 0;
             }
             else if (_buffer == null)
@@ -177,15 +192,16 @@ public static class PeapFragmentation
             eapMessage.Slice(cursor, fragmentLength).CopyTo(_buffer!.AsSpan(_filled));
             _filled += fragmentLength;
 
-            // 检查是否收齐（M 位清除，或累计长度已达标）。
+            // 检查是否收齐（M 位清除，或累计 TLS 数据长度已达标）。
+            int expectedPayloadLength = _expectedLength - PeapHeaderLength;
             bool more = (flags & FlagMoreFragments) != 0;
-            if (!more || _filled >= _expectedLength)
+            if (!more || _filled >= expectedPayloadLength)
             {
-                if (_filled != _expectedLength)
-                    throw new EapFormatException($"PEAP 分片重组长度不符：期望 {_expectedLength}，实收 {_filled}。");
+                if (_filled != expectedPayloadLength)
+                    throw new EapFormatException($"PEAP 分片重组长度不符：期望 {expectedPayloadLength}，实收 {_filled}。");
 
                 // 重组完整 EAP-Request/Response-PEAP 报文：EAP头(4) + Type(25) + flags(0) + TLS 数据。
-                var full = new byte[6 + _expectedLength];
+                var full = new byte[_expectedLength];
                 full[0] = _code;
                 full[1] = _identifier;
                 int eapLength = full.Length;
@@ -193,7 +209,7 @@ public static class PeapFragmentation
                 full[3] = (byte)(eapLength & 0xFF);
                 full[4] = EapMessage.TypePeap;
                 full[5] = 0x00; // flags：重组后无分片标志。
-                _buffer!.CopyTo(full, 6);
+                _buffer!.CopyTo(full, PeapHeaderLength);
 
                 assembledEapMessage = full;
                 return true;

@@ -57,7 +57,8 @@ public class PeapFragmentationTest
         Assert.Equal(EapMessage.TypePeap, fragments[0][4]);
         Assert.Equal(PeapFragmentation.FlagLengthIncluded | PeapFragmentation.FlagMoreFragments, fragments[0][5]);
         int declaredLength = (fragments[0][6] << 24) | (fragments[0][7] << 16) | (fragments[0][8] << 8) | fragments[0][9];
-        Assert.Equal(total, declaredLength);
+        // RFC 2716：L 位后的 Message Length 是「未分片原始 EAP 报文的完整长度」（含 6 字节 PEAP 头）。
+        Assert.Equal(total + 6, declaredLength);
 
         // 中间片：仅 M 位，无长度字段。
         Assert.Equal(PeapFragmentation.FlagMoreFragments, fragments[1][5]);
@@ -125,14 +126,32 @@ public class PeapFragmentationTest
     }
 
     [Fact]
+    public void Fragment_LengthIncluded_RecordsFullEapMessageLength()
+    {
+        // RFC 2716 §3.1：L 位后的 4 字节 Message Length 必须是「未分片原始 EAP 报文的完整长度」，
+        // 即 EAP 头(4) + Type(1) + Flags(1) + 整个 PEAP 载荷，而非仅 TLS 数据长度。
+        // 第三方 supplicant（如 Windows 原生 PEAP / wpa_supplicant）会严格按此语义校验。
+        int tlsDataLength = PeapFragmentation.FragmentPayloadBudget + 100;
+        var tlsData = new byte[tlsDataLength];
+        byte[] eap = BuildPeapEapMessage(tlsData); // 完整 EAP 报文长度 = tlsDataLength + 6
+
+        IReadOnlyList<byte[]> fragments = PeapFragmentation.Fragment(eap);
+
+        Assert.True(fragments.Count >= 2);
+        int declaredLength = (fragments[0][6] << 24) | (fragments[0][7] << 16) | (fragments[0][8] << 8) | fragments[0][9];
+        Assert.Equal(eap.Length, declaredLength);   // 等于完整报文长度
+        Assert.NotEqual(tlsDataLength, declaredLength); // 而非仅 TLS 数据长度
+    }
+
+    [Fact]
     public void Reassembler_LengthMismatch_Throws()
     {
-        // 手工构造一个非法分片序列：首片声明总长 200 字节（L 位），
-        // 但紧随其后的「末片」（M 位已清除）只携带 100 字节，累计 100 < 声明 200，
+        // 手工构造一个非法分片序列：首片声明 Message Length 200 字节（L 位，完整报文长度），
+        // 但「末片」（M 位已清除）只携带 100 字节 TLS 数据，累计 100 < 期望的 200-6=194，
         // 应在 M 位清除时抛长度不符异常。
         var reassembler = new PeapFragmentation.Reassembler();
 
-        // 首片：L 位 + 声明长度 200 + 100 字节数据（无 M 位，故意让重组在首片后即「收尾」）。
+        // 首片：L 位 + 声明 Message Length 200 + 100 字节数据（无 M 位，故意让重组在首片后即「收尾」）。
         var firstFragment = new byte[4 + 1 + 1 + 4 + 100];
         firstFragment[0] = EapMessage.CodeRequest;
         firstFragment[1] = 1;
@@ -141,12 +160,12 @@ public class PeapFragmentationTest
         firstFragment[3] = (byte)(firstLen & 0xFF);
         firstFragment[4] = EapMessage.TypePeap;
         firstFragment[5] = PeapFragmentation.FlagLengthIncluded; // 仅 L 位，无 M 位
-        firstFragment[6] = 0x00; // 总长度高字节
+        firstFragment[6] = 0x00; // Message Length 高字节
         firstFragment[7] = 0x00;
         firstFragment[8] = 0x00;
-        firstFragment[9] = 200;  // 声明总长 200
+        firstFragment[9] = 200;  // 声明完整报文长度 200（TLS 数据期望 194）
 
-        // 首片后无 M 位 → 立即「收尾」，但实收 100 < 声明 200，应抛异常。
+        // 首片后无 M 位 → 立即「收尾」，但实收 100 < 期望 194，应抛异常。
         Assert.Throws<EapFormatException>(() => reassembler.TryAppend(firstFragment, out _));
     }
 }

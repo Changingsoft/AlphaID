@@ -29,4 +29,20 @@ public class RadiusServerOptions
     /// 接收缓冲区大小（字节）。
     /// </summary>
     public int ReceiveBufferSize { get; set; } = 4096;
+
+    /// <summary>
+    /// EAP 会话 State 令牌的 HMAC-SHA256 签名密钥（防伪造）。
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// 用于对下发给客户端的 State 令牌签名，防止攻击者伪造 State 导致会话串扰/劫持。
+    /// 建议配置为足够随机的字符串（至少 32 字节）。多实例部署时各实例必须共享同一密钥，
+    /// 否则一个实例下发的 State 在另一个实例上无法校验。
+    /// </para>
+    /// <para>
+    /// 若未配置，服务端将在进程启动时生成一次性随机密钥——此时进程重启后旧 State 失效
+    /// （内存会话本就会随重启丢失，通常可接受），但不适用于多实例负载均衡场景。
+    /// </para>
+    /// </remarks>
+    public string? StateSigningKey { get; set; }
 }

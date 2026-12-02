@@ -1,0 +1,116 @@
+using AlphaId.Radius.Eap;
+using AlphaId.RadiusService.Eap;
+using System.Text;
+
+namespace AlphaId.RadiusService.Tests;
+
+/// <summary>
+/// 针对 <see cref="EapSessionStore"/> State 令牌防伪造（HMAC 签名）的单元测试。
+/// </summary>
+public sealed class EapSessionStoreTests
+{
+    private static EapSession NewSession() => new()
+    {
+        UserName = "alice",
+        CallingStationId = "AA-BB-CC-DD-EE-FF",
+        SharedSecret = "testing123",
+        StateMachine = new PeapStateMachine(new NullTlsHandler()),
+    };
+
+    private sealed class NullTlsHandler : IPeapTlsHandler
+    {
+        public byte[] StartHandshake() => [];
+
+        public byte[] ProcessHandshake(ReadOnlySpan<byte> data) => [];
+
+        public bool IsHandshakeComplete => true;
+
+        public byte[] DrainServerOutput() => [];
+
+        public void WriteInner(byte[] plaintext)
+        {
+        }
+
+        public byte[] ReadInner(ReadOnlySpan<byte> ciphertext) => [];
+
+        public void SetInnerAuthenticationResult(bool success)
+        {
+        }
+    }
+
+    [Fact]
+    public void Create_ReturnsSignedState_ThatCanRoundTrip()
+    {
+        var store = new EapSessionStore(signingKey: Encoding.UTF8.GetBytes("test-signing-key"));
+        string state = store.Create(NewSession());
+
+        // State 形如 "32位hex.64位hex签名"（签名十六进制可大写或小写）。
+        Assert.Matches(@"^[0-9a-fA-F]{32}\.[0-9a-fA-F]{64}$", state);
+
+        // 合法令牌可正常取回会话。
+        EapSession? retrieved = store.Get(state);
+        Assert.NotNull(retrieved);
+        Assert.Equal("alice", retrieved!.UserName);
+    }
+
+    [Fact]
+    public void Get_WithForgedState_ReturnsNull()
+    {
+        var store = new EapSessionStore(signingKey: Encoding.UTF8.GetBytes("test-signing-key"));
+
+        // 攻击者伪造一个格式合法但签名错误的 State（会话 ID 随机、签名为全零）。
+        string forged = "00000000000000000000000000000000" + "." + new string('0', 64);
+        Assert.Null(store.Get(forged));
+    }
+
+    [Fact]
+    public void Get_WithTamperedState_ReturnsNull()
+    {
+        var store = new EapSessionStore(signingKey: Encoding.UTF8.GetBytes("test-signing-key"));
+        string state = store.Create(NewSession());
+
+        // 篡改会话 ID（但保留原签名）：签名应不匹配。
+        string tamperedId = "ffffffffffffffffffffffffffffffff" + state[32..];
+        Assert.Null(store.Get(tamperedId));
+    }
+
+    [Fact]
+    public void Get_WithDifferentSigningKey_ReturnsNull()
+    {
+        // 用一个密钥签发，用另一个密钥校验：签名不匹配。
+        var storeA = new EapSessionStore(signingKey: Encoding.UTF8.GetBytes("key-A"));
+        var storeB = new EapSessionStore(signingKey: Encoding.UTF8.GetBytes("key-B"));
+
+        string state = storeA.Create(NewSession());
+        Assert.Null(storeB.Get(state));
+    }
+
+    [Fact]
+    public void Get_WithMalformedState_ReturnsNull()
+    {
+        var store = new EapSessionStore(signingKey: Encoding.UTF8.GetBytes("test-signing-key"));
+
+        // 各种畸形输入都不应抛异常，而是返回 null。
+        Assert.Null(store.Get(null));
+        Assert.Null(store.Get(""));
+        Assert.Null(store.Get("not-a-token"));
+        Assert.Null(store.Get("short.abc"));
+        Assert.Null(store.Get("00000000000000000000000000000000")); // 缺少签名段
+        Assert.Null(store.Get("xyz." + new string('0', 64)));       // 会话 ID 含非十六进制字符
+    }
+
+    [Fact]
+    public void Remove_WithForgedState_DoesNotRemoveAnything()
+    {
+        var store = new EapSessionStore(signingKey: Encoding.UTF8.GetBytes("test-signing-key"));
+        string state = store.Create(NewSession());
+
+        // 伪造令牌移除不应删除真实会话。
+        Assert.Null(store.Remove("00000000000000000000000000000000" + "." + new string('0', 64)));
+        Assert.NotNull(store.Get(state));
+
+        // 合法令牌移除应成功。
+        Assert.NotNull(store.Remove(state));
+        Assert.Null(store.Get(state));
+    }
+}

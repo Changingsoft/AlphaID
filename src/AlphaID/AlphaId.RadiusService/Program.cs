@@ -46,7 +46,14 @@ builder.Services.AddScoped<IRadiusAuthenticator, MacAuthenticator>();
 builder.Services.AddScoped<RadiusClientResolver>();
 
 // EAP/PEAP 多轮认证。
-builder.Services.AddSingleton<EapSessionStore>();
+builder.Services.AddSingleton<EapSessionStore>(sp =>
+{
+    var options = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<RadiusServerOptions>>().Value;
+    byte[]? signingKey = string.IsNullOrEmpty(options.StateSigningKey)
+        ? null
+        : System.Text.Encoding.UTF8.GetBytes(options.StateSigningKey);
+    return new EapSessionStore(signingKey: signingKey);
+});
 builder.Services.AddScoped<EapSessionManager>();
 
 // PEAP 证书策略：根据配置选择自签名（开发）或证书库/PFX（生产）。

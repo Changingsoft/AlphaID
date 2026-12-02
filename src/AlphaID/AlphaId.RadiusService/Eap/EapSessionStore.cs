@@ -1,5 +1,6 @@
 using AlphaId.Radius;
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 
 namespace AlphaId.RadiusService.Eap;
 
@@ -7,27 +8,45 @@ namespace AlphaId.RadiusService.Eap;
 /// EAP/PEAP 认证会话存储。维护跨多轮 UDP 请求的认证会话状态。
 /// </summary>
 /// <remarks>
+/// <para>
 /// EAP 认证是多轮交互：服务器在每轮 Access-Challenge 中下发一个 opaque 的 State 令牌，
 /// 客户端在下一轮 Access-Request 中原样带回。本存储以 State 令牌为键管理会话，
 /// 并支持过期清理，防止内存泄漏。
+/// </para>
+/// <para>
+/// State 令牌采用 <c>会话ID.HMAC-SHA256签名</c> 结构，签名密钥由构造参数提供。这样即使攻击者
+/// 能构造格式合法的 State 字符串，也无法通过签名校验伪造会话，从而杜绝会话串扰/劫持。
+/// </para>
 /// </remarks>
 public sealed class EapSessionStore
 {
     private readonly ConcurrentDictionary<string, EapSession> _sessions = new();
     private readonly TimeSpan _sessionTimeout;
+    private readonly byte[] _signingKey;
 
-    public EapSessionStore(TimeSpan? sessionTimeout = null)
+    /// <summary>
+    /// 创建会话存储。
+    /// </summary>
+    /// <param name="sessionTimeout">会话过期时长，默认 5 分钟。</param>
+    /// <param name="signingKey">
+    /// State 令牌的 HMAC-SHA256 签名密钥（用于防伪造）。为 null 时使用一次性随机密钥——
+    /// 适用于测试或单进程短期运行；生产环境应通过配置 <c>RadiusServer:StateSigningKey</c> 提供稳定密钥，
+    /// 以保证多实例部署或进程重启后已下发 State 仍可校验。
+    /// </param>
+    public EapSessionStore(TimeSpan? sessionTimeout = null, byte[]? signingKey = null)
     {
         _sessionTimeout = sessionTimeout ?? TimeSpan.FromMinutes(5);
+        _signingKey = signingKey ?? GenerateRandomKey();
     }
 
     /// <summary>
-    /// 创建一个新会话，返回其 State 令牌。
+    /// 创建一个新会话，返回其 State 令牌（含 HMAC 签名）。
     /// </summary>
     public string Create(EapSession session)
     {
         CleanupExpired();
-        string state = Guid.NewGuid().ToString("N");
+        string sessionId = Guid.NewGuid().ToString("N");
+        string state = Sign(sessionId);
         session.State = state;
         session.LastActivity = DateTimeOffset.UtcNow;
         _sessions[state] = session;
@@ -35,11 +54,11 @@ public sealed class EapSessionStore
     }
 
     /// <summary>
-    /// 按 State 令牌查找会话；不存在或已过期返回 null。
+    /// 按 State 令牌查找会话；不存在、签名无效或已过期返回 null。
     /// </summary>
     public EapSession? Get(string? state)
     {
-        if (state == null)
+        if (state == null || !TryVerify(state))
             return null;
 
         if (_sessions.TryGetValue(state, out EapSession? session))
@@ -52,15 +71,65 @@ public sealed class EapSessionStore
     }
 
     /// <summary>
-    /// 移除并返回指定会话。
+    /// 移除并返回指定会话；签名无效时返回 null 且不移除任何内容。
     /// </summary>
     public EapSession? Remove(string? state)
     {
-        if (state == null)
+        if (state == null || !TryVerify(state))
             return null;
 
         _sessions.TryRemove(state, out EapSession? session);
         return session;
+    }
+
+    /// <summary>
+    /// 生成 <c>会话ID.签名</c> 形式的 State 令牌。
+    /// </summary>
+    private string Sign(string sessionId)
+    {
+        byte[] signature = HMACSHA256.HashData(_signingKey, System.Text.Encoding.UTF8.GetBytes(sessionId));
+        return $"{sessionId}.{Convert.ToHexString(signature)}";
+    }
+
+    /// <summary>
+    /// 校验 State 令牌签名是否有效（防伪造）。
+    /// </summary>
+    private bool TryVerify(string state)
+    {
+        int dot = state.LastIndexOf('.');
+        if (dot <= 0 || dot == state.Length - 1)
+            return false;
+
+        string sessionId = state[..dot];
+        string signatureHex = state[(dot + 1)..];
+
+        // 会话 ID 必须是 32 位十六进制（Guid.ToString("N")），签名必须是 64 位十六进制（SHA-256 的 32 字节）。
+        if (sessionId.Length != 32 || signatureHex.Length != 64)
+            return false;
+
+        if (!IsHex(sessionId) || !IsHex(signatureHex))
+            return false;
+
+        byte[] expected = HMACSHA256.HashData(_signingKey, System.Text.Encoding.UTF8.GetBytes(sessionId));
+        byte[] actual = Convert.FromHexString(signatureHex);
+        return CryptographicOperations.FixedTimeEquals(expected, actual);
+    }
+
+    private static bool IsHex(string s)
+    {
+        foreach (char c in s)
+        {
+            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+                return false;
+        }
+        return true;
+    }
+
+    private static byte[] GenerateRandomKey()
+    {
+        var key = new byte[32];
+        RandomNumberGenerator.Fill(key);
+        return key;
     }
 
     private void CleanupExpired()

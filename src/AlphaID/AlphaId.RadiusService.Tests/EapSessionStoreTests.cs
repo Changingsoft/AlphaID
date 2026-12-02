@@ -141,4 +141,39 @@ public sealed class EapSessionStoreTests
         Assert.Null(store.Remove(state, IPAddress.Parse("10.0.0.1")));
         Assert.NotNull(store.Get(state, Loopback));
     }
+
+    [Fact]
+    public void Get_ExpiredSession_ReturnsNull()
+    {
+        // 极短超时，便于测试过期语义。
+        var store = new EapSessionStore(sessionTimeout: TimeSpan.FromMilliseconds(20), signingKey: Encoding.UTF8.GetBytes("test-signing-key"));
+        string state = store.Create(NewSession());
+
+        // 会话刚创建时有效。
+        Assert.NotNull(store.Get(state, Loopback));
+
+        // 等待超过超时周期后，命中即检查过期：应返回 null（即使节流清理尚未触发）。
+        Thread.Sleep(60);
+        Assert.Null(store.Get(state, Loopback));
+    }
+
+    [Fact]
+    public void Create_AfterThrottleInterval_RemovesExpiredSessions()
+    {
+        // 极短超时 + 节流间隔 = 超时/2 = 0.5ms，确保每次 Create 都能触发清理扫描。
+        var store = new EapSessionStore(sessionTimeout: TimeSpan.FromMilliseconds(2), signingKey: Encoding.UTF8.GetBytes("test-signing-key"));
+
+        // 创建两个会话。
+        string state1 = store.Create(NewSession());
+        store.Create(NewSession());
+        Assert.Equal(2, store.Count);
+
+        // 等待两个会话都过期（> 2ms），再 Create 一次触发节流清理。
+        Thread.Sleep(20);
+        store.Create(NewSession());
+
+        // 两个过期会话应已被清理，只剩新创建的那个。
+        Assert.Equal(1, store.Count);
+        Assert.Null(store.Get(state1, Loopback));
+    }
 }

@@ -24,6 +24,10 @@ public sealed class EapSessionStore
     private readonly TimeSpan _sessionTimeout;
     private readonly byte[] _signingKey;
 
+    // 上次全表清理的时间戳（Environment.TickCount64）。用于惰性节流清理，避免每次 Create 都全表扫描。
+    // 用 0 表示「尚未清理过」，首次 Create 即触发一次清理。
+    private long _lastCleanupTick;
+
     /// <summary>
     /// 创建会话存储。
     /// </summary>
@@ -38,6 +42,9 @@ public sealed class EapSessionStore
         _sessionTimeout = sessionTimeout ?? TimeSpan.FromMinutes(5);
         _signingKey = signingKey ?? GenerateRandomKey();
     }
+
+    /// <summary>当前存活的会话数（含尚未被节流清理扫到的已过期会话）。可用于监控。</summary>
+    public int Count => _sessions.Count;
 
     /// <summary>
     /// 创建一个新会话，返回其 State 令牌（含 HMAC 签名）。
@@ -67,6 +74,14 @@ public sealed class EapSessionStore
         {
             if (!session.SourceIpAddress.Equals(remoteIp))
                 return null;
+
+            // 命中即检查过期：已过期但尚未被节流清理扫到的会话应视为不存在，
+            // 防止过期会话被继续用于续接（RFC 2865 State 有明确的时效边界）。
+            if (DateTimeOffset.UtcNow - session.LastActivity > _sessionTimeout)
+            {
+                _sessions.TryRemove(state, out _);
+                return null;
+            }
 
             session.LastActivity = DateTimeOffset.UtcNow;
             return session;
@@ -146,6 +161,17 @@ public sealed class EapSessionStore
 
     private void CleanupExpired()
     {
+        // 惰性节流：仅在距上次清理超过半个超时周期时才全表扫描，避免每次 Create 都 O(n)。
+        // 会话建立（Create）是高频路径，逐次全表扫描会导致 O(n²) 退化；节流后为 O(n·m)。
+        long nowTick = Environment.TickCount64;
+        long intervalTicks = (long)_sessionTimeout.TotalMilliseconds / 2;
+
+        // 首次清理（_lastCleanupTick == 0）或距上次已超间隔才执行。
+        if (_lastCleanupTick != 0 && nowTick - _lastCleanupTick < intervalTicks)
+            return;
+
+        _lastCleanupTick = nowTick;
+
         DateTimeOffset now = DateTimeOffset.UtcNow;
         foreach (var kv in _sessions)
         {

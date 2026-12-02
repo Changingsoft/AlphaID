@@ -1,0 +1,87 @@
+using System.Net;
+
+namespace AlphaId.RadiusService.Tests;
+
+/// <summary>
+/// 针对 <see cref="RadiusResponseCache"/> 重传去重（指纹构造、命中、过期）的单元测试。
+/// </summary>
+public sealed class RadiusResponseCacheTests
+{
+    private static readonly IPAddress Ip = IPAddress.Parse("10.0.0.5");
+    private const int Port = 1812;
+    private const byte Identifier = 7;
+    private static readonly byte[] Authenticator = Enumerable.Range(0, 16).Select(i => (byte)i).ToArray();
+
+    [Fact]
+    public void BuildFingerprint_SameInputs_ProduceSameKey()
+    {
+        string a = RadiusResponseCache.BuildFingerprint(Ip, Port, Identifier, Authenticator);
+        string b = RadiusResponseCache.BuildFingerprint(Ip, Port, Identifier, Authenticator);
+
+        Assert.Equal(a, b);
+    }
+
+    [Fact]
+    public void BuildFingerprint_DifferentFields_ProduceDifferentKeys()
+    {
+        string baseline = RadiusResponseCache.BuildFingerprint(Ip, Port, Identifier, Authenticator);
+
+        // 不同来源 IP。
+        Assert.NotEqual(baseline, RadiusResponseCache.BuildFingerprint(IPAddress.Parse("10.0.0.6"), Port, Identifier, Authenticator));
+        // 不同源端口。
+        Assert.NotEqual(baseline, RadiusResponseCache.BuildFingerprint(Ip, 1813, Identifier, Authenticator));
+        // 不同 Identifier。
+        Assert.NotEqual(baseline, RadiusResponseCache.BuildFingerprint(Ip, Port, (byte)8, Authenticator));
+        // 不同 Request Authenticator。
+        byte[] otherAuth = Authenticator.ToArray();
+        otherAuth[0] ^= 0xFF;
+        Assert.NotEqual(baseline, RadiusResponseCache.BuildFingerprint(Ip, Port, Identifier, otherAuth));
+    }
+
+    [Fact]
+    public void Store_ThenTryGet_ReturnsResponse()
+    {
+        var cache = new RadiusResponseCache(ttlSeconds: 10);
+        string fingerprint = RadiusResponseCache.BuildFingerprint(Ip, Port, Identifier, Authenticator);
+        byte[] response = [1, 2, 3, 4];
+
+        cache.Store(fingerprint, response);
+
+        Assert.Equal(response, cache.TryGet(fingerprint));
+    }
+
+    [Fact]
+    public void TryGet_UnknownFingerprint_ReturnsNull()
+    {
+        var cache = new RadiusResponseCache(ttlSeconds: 10);
+        string fingerprint = RadiusResponseCache.BuildFingerprint(Ip, Port, Identifier, Authenticator);
+
+        Assert.Null(cache.TryGet(fingerprint));
+    }
+
+    [Fact]
+    public void TryGet_ExpiredEntry_ReturnsNull()
+    {
+        // 极短 TTL（1ms），配合等待验证过期语义。
+        var cache = new RadiusResponseCache(ttlSeconds: 1);
+        string fingerprint = RadiusResponseCache.BuildFingerprint(Ip, Port, Identifier, Authenticator);
+        cache.Store(fingerprint, [9, 9]);
+
+        // 等待超过 TTL（1 秒）。
+        Thread.Sleep(1100);
+
+        Assert.Null(cache.TryGet(fingerprint));
+    }
+
+    [Fact]
+    public void Store_Overwrite_SameFingerprint_Replaces()
+    {
+        var cache = new RadiusResponseCache(ttlSeconds: 10);
+        string fingerprint = RadiusResponseCache.BuildFingerprint(Ip, Port, Identifier, Authenticator);
+
+        cache.Store(fingerprint, [1, 1]);
+        cache.Store(fingerprint, [2, 2, 2]);
+
+        Assert.Equal([2, 2, 2], cache.TryGet(fingerprint));
+    }
+}

@@ -56,6 +56,13 @@ builder.Services.AddSingleton<EapSessionStore>(sp =>
 });
 builder.Services.AddScoped<EapSessionManager>();
 
+// RADIUS 认证响应缓存（重传去重，RFC 2865 §2.5）。singleton：跨请求共享缓存，无 scoped 依赖。
+builder.Services.AddSingleton<RadiusResponseCache>(sp =>
+{
+    var options = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<RadiusServerOptions>>().Value;
+    return new RadiusResponseCache(options.ResponseCacheTtlSeconds);
+});
+
 // PEAP 证书策略：根据配置选择自签名（开发）或证书库/PFX（生产）。
 builder.Services.AddSingleton<ICertificateProvider>(sp =>
 {

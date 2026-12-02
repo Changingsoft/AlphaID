@@ -68,6 +68,7 @@ public sealed class RadiusUdpServerIntegrationTests
 
         var server = new RadiusUdpServer(
             scopeFactory,
+            new RadiusResponseCache(),
             Options.Create(new RadiusServerOptions()),
             NullLogger<RadiusUdpServer>.Instance)
         {
@@ -132,6 +133,7 @@ public sealed class RadiusUdpServerIntegrationTests
 
         var server = new RadiusUdpServer(
             scopeFactory,
+            new RadiusResponseCache(),
             Options.Create(new RadiusServerOptions()),
             NullLogger<RadiusUdpServer>.Instance)
         {
@@ -172,6 +174,83 @@ public sealed class RadiusUdpServerIntegrationTests
             {
                 // 预期：超时未收到响应，即服务器静默丢弃。
             }
+        }
+        finally
+        {
+            await server.StopAsync(CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// 计数认证器：记录被调用的次数，用于验证重传去重（认证不应被重复执行）。
+    /// </summary>
+    private sealed class CountingPapAuthenticator : IRadiusAuthenticator
+    {
+        private int _invocations;
+        public int Invocations => _invocations;
+
+        public bool CanHandle(RadiusAuthenticationContext context)
+            => !string.IsNullOrEmpty(context.UserName) && context.Password != null;
+
+        public Task<RadiusAuthenticationResult> AuthenticateAsync(RadiusAuthenticationContext context, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _invocations);
+            return Task.FromResult(RadiusAuthenticationResult.Success());
+        }
+    }
+
+    [Fact]
+    public async Task PapRequest_Retransmitted_ReturnsCachedResponse_AndAuthenticatesOnce()
+    {
+        // 构造服务端：计数认证器用于验证「重传不重复认证」。
+        var client = new RadiusClient("simulated-nas", "127.0.0.1", SharedSecret);
+        var countingAuth = new CountingPapAuthenticator();
+        var (scopeFactory, _) = RadiusTestServiceFactory.Build(
+            client, new StubPasswordAuthenticator(), new TestCertificateProvider(),
+            [countingAuth]);
+
+        var server = new RadiusUdpServer(
+            scopeFactory,
+            new RadiusResponseCache(),
+            Options.Create(new RadiusServerOptions()),
+            NullLogger<RadiusUdpServer>.Instance)
+        {
+            ListenEndPoint = new IPEndPoint(IPAddress.Loopback, 0),
+        };
+
+        await server.StartAsync(CancellationToken.None);
+
+        try
+        {
+            IPEndPoint serverEndPoint = server.ActualEndPoint!;
+
+            // 构造一个 PAP Access-Request（固定 Identifier 与 Authenticator，模拟 NAS 重传同一请求）。
+            byte[] requestAuthenticator = RadiusAuthenticator.CreateRequest();
+            byte[] encryptedPassword = RadiusAuthenticator.EncryptPassword("password123", SharedSecret, requestAuthenticator);
+
+            var attributes = new List<RadiusAttribute>
+            {
+                new(RadiusAttributeType.UserName, "alice"),
+                new(RadiusAttributeType.UserPassword, encryptedPassword),
+            };
+            var request = new RadiusPacket(RadiusCode.AccessRequest, 7, requestAuthenticator, attributes);
+            byte[] requestBytes = request.Encode();
+
+            using var udp = new UdpClient(AddressFamily.InterNetwork);
+
+            // 第一次发送。
+            await udp.SendAsync(requestBytes, serverEndPoint);
+            UdpReceiveResult first = await udp.ReceiveAsync();
+            Assert.Equal(RadiusCode.AccessAccept, RadiusPacketParser.Parse(first.Buffer).Code);
+            Assert.Equal(1, countingAuth.Invocations);
+
+            // 重传同一请求（相同 Identifier、Authenticator、源端口）。
+            await udp.SendAsync(requestBytes, serverEndPoint);
+            UdpReceiveResult second = await udp.ReceiveAsync();
+            Assert.Equal(RadiusCode.AccessAccept, RadiusPacketParser.Parse(second.Buffer).Code);
+
+            // 关键断言：重传命中缓存，认证器不应被再次调用。
+            Assert.Equal(1, countingAuth.Invocations);
         }
         finally
         {

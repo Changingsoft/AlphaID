@@ -35,11 +35,13 @@ namespace AlphaId.RadiusService;
 /// </remarks>
 public sealed class RadiusUdpServer(
     IServiceScopeFactory scopeFactory,
+    RadiusResponseCache responseCache,
     IOptions<RadiusServerOptions> options,
     ILogger<RadiusUdpServer> logger) : BackgroundService
 {
     private readonly RadiusServerOptions _options = options.Value;
     private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
+    private readonly RadiusResponseCache _responseCache = responseCache;
     private UdpClient? _udp;
 
     /// <summary>
@@ -141,6 +143,19 @@ public sealed class RadiusUdpServer(
             }
 
             // 单轮认证路径（PAP / MS-CHAPv2 / MAB）。
+            // 请求重传去重（RFC 2865 §2.5）：以 (来源 IP:源端口, Identifier, Request Authenticator)
+            // 为指纹，命中缓存则直接重发首次响应，避免重复执行认证副作用。
+            string fingerprint = RadiusResponseCache.BuildFingerprint(
+                remoteEndPoint.Address, remoteEndPoint.Port, request.Identifier, request.Authenticator);
+
+            byte[]? cachedResponse = _responseCache.TryGet(fingerprint);
+            if (cachedResponse != null)
+            {
+                logger.LogDebug("命中响应缓存，直接重发（去重）来自 {Remote} 的重传请求", remoteEndPoint);
+                await udp.SendAsync(cachedResponse, remoteEndPoint, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
             var context = BuildAuthenticationContext(request, client);
             IRadiusAuthenticator? authenticator = authenticators.FirstOrDefault(a => a.CanHandle(context));
             RadiusAuthenticationResult authResult;
@@ -153,9 +168,10 @@ public sealed class RadiusUdpServer(
                 authResult = await authenticator.AuthenticateAsync(context, cancellationToken);
             }
 
-            // 构造响应。
+            // 构造响应并缓存，供重传请求直接复用。
             RadiusPacket response = BuildResponse(request, client, authResult);
             byte[] responseBytes = response.Encode();
+            _responseCache.Store(fingerprint, responseBytes);
             await udp.SendAsync(responseBytes, remoteEndPoint, cancellationToken).ConfigureAwait(false);
         }
         catch (RadiusFormatException ex)

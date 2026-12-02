@@ -31,6 +31,13 @@ public class RadiusServerOptions
     public int ReceiveBufferSize { get; set; } = 4096;
 
     /// <summary>
+    /// 认证响应缓存 TTL（秒）。用于请求重传去重（RFC 2865 §2.5）：
+    /// 缓存单轮认证的最终响应，重传请求命中时直接重发，避免重复执行认证副作用。
+    /// 默认 10 秒，覆盖 NAS 典型的秒级重传窗口。
+    /// </summary>
+    public int ResponseCacheTtlSeconds { get; set; } = 10;
+
+    /// <summary>
     /// EAP 会话 State 令牌的 HMAC-SHA256 签名密钥（防伪造）。
     /// </summary>
     /// <remarks>

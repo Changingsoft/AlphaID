@@ -19,6 +19,9 @@ public static class RadiusAuthenticator
     /// <summary>认证器长度（字节）。</summary>
     public const int Length = 16;
 
+    /// <summary>User-Password 明文密码的最大长度（字节，RFC 2865 §5.2）。</summary>
+    public const int MaxPasswordLength = 128;
+
     /// <summary>
     /// 生成一个随机的请求认证器。
     /// </summary>
@@ -146,6 +149,13 @@ public static class RadiusAuthenticator
     public static byte[] EncryptPassword(string password, string sharedSecret, ReadOnlySpan<byte> requestAuthenticator)
     {
         byte[] passwordBytes = Encoding.UTF8.GetBytes(password);
+
+        // RFC 2865 §5.2：明文密码最长 128 字节（加密后 String 字段为 16~128 字节）。
+        // 超长密码会产生越界的 User-Password 属性，与真实 NAS 互通时会被拒。
+        if (passwordBytes.Length > MaxPasswordLength)
+            throw new ArgumentOutOfRangeException(nameof(password),
+                $"密码过长：明文 {passwordBytes.Length} 字节，超过 RFC 2865 上限 {MaxPasswordLength} 字节。");
+
         // 补齐到 16 字节的倍数。
         int paddedLength = (passwordBytes.Length / Length + 1) * Length;
         if (passwordBytes.Length % Length == 0)

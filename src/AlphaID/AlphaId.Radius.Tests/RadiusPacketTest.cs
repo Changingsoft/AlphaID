@@ -85,6 +85,29 @@ public class RadiusPacketTest
     }
 
     [Fact]
+    public void Password_Encrypt_AtMaxLength_Succeeds()
+    {
+        // 恰好 128 字节（RFC 2865 §5.2 上限）应被接受，并生成 128 字节密文。
+        byte[] requestAuth = Enumerable.Repeat((byte)0x55, 16).ToArray();
+        string password = new string('a', RadiusAuthenticator.MaxPasswordLength);
+
+        byte[] encrypted = RadiusAuthenticator.EncryptPassword(password, "secret", requestAuth);
+
+        Assert.Equal(RadiusAuthenticator.MaxPasswordLength, encrypted.Length);
+    }
+
+    [Fact]
+    public void Password_Encrypt_OverMaxLength_Throws()
+    {
+        // 超过 128 字节应抛出异常，避免生成越界的 User-Password 属性。
+        byte[] requestAuth = Enumerable.Repeat((byte)0x55, 16).ToArray();
+        string password = new string('a', RadiusAuthenticator.MaxPasswordLength + 1);
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => RadiusAuthenticator.EncryptPassword(password, "secret", requestAuth));
+    }
+
+    [Fact]
     public void MessageAuthenticator_Compute_Verify_RoundTrip()
     {
         byte[] requestAuth = Enumerable.Repeat((byte)0x12, 16).ToArray();

@@ -77,6 +77,7 @@ public sealed class PeapFragmentationOverUdpTests
 
         var server = new RadiusUdpServer(
             scopeFactory,
+            new RadiusResponseCache(),
             Options.Create(new RadiusServerOptions()),
             NullLogger<RadiusUdpServer>.Instance)
         {

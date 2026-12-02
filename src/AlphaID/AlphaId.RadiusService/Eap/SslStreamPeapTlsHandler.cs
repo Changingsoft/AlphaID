@@ -39,7 +39,11 @@ public sealed class SslStreamPeapTlsHandler : IPeapTlsHandler, IDisposable
     private SslStream? _sslStream;
     private Task? _handshakeTask;
     private bool _handshakeStarted;
-    private bool _handshakeComplete;
+
+    // volatile：握手完成标志由 ProcessHandshake 所在线程写入，由 IsHandshakeComplete 在
+    // 状态机驱动的其他线程上读取。跨线程读写必须保证内存可见性，否则读取侧可能看不到
+    // 已写入的 true（.NET 内存模型下非 volatile 字段的跨线程可见性无保证）。
+    private volatile bool _handshakeComplete;
     private bool _disposed;
 
     public SslStreamPeapTlsHandler(ICertificateProvider certificateProvider)

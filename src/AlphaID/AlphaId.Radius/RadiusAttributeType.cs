@@ -47,15 +47,6 @@ public static class RadiusAttributeType
     /// <summary>消息认证器（RFC 3579，EAP 报文的 HMAC-MD5）。</summary>
     public const byte MessageAuthenticator = 80;
 
-    /// <summary>MS-CHAP 挑战（RFC 2548）。</summary>
-    public const byte MsChapChallenge = 60;
-
-    /// <summary>MS-CHAP 2 响应（RFC 2548）。</summary>
-    public const byte MsChap2Response = 25;
-
-    /// <summary>MS-CHAP 成功（RFC 2548）。</summary>
-    public const byte MsChapSuccess = 26;
-
-    /// <summary>MS-CHAP 错误（RFC 2548）。</summary>
-    public const byte MsChapError = 27;
+    /// <summary>厂商自定义属性（RFC 2865 §5.26，Vendor-Specific）。承载各厂商扩展（如 MS-CHAP）。</summary>
+    public const byte VendorSpecific = 26;
 }

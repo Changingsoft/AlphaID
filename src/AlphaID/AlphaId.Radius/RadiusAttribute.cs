@@ -9,14 +9,20 @@ namespace AlphaId.Radius;
 public sealed class RadiusAttribute
 {
     /// <summary>
+    /// 属性值的最大长度（字节）。RFC 2865 §5 规定属性 Length 字段为 1 字节，
+    /// 最大 255，扣去 Type(1) + Length(1) 头后为 253 字节。
+    /// </summary>
+    public const int MaxValueLength = 253;
+
+    /// <summary>
     /// 使用类型与值创建一个属性。
     /// </summary>
     /// <param name="type">属性类型。</param>
     /// <param name="value">属性值（原始字节）。</param>
     public RadiusAttribute(byte type, ReadOnlySpan<byte> value)
     {
-        if (value.Length > 253)
-            throw new ArgumentOutOfRangeException(nameof(value), "属性值长度不能超过 253 字节。");
+        if (value.Length > MaxValueLength)
+            throw new ArgumentOutOfRangeException(nameof(value), $"属性值长度不能超过 {MaxValueLength} 字节。");
 
         Type = type;
         Value = value.ToArray();

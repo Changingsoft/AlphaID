@@ -249,9 +249,9 @@ public sealed class RadiusUdpServer(
             password = RadiusAuthenticator.DecryptPassword(userPassword.Value, client.SharedSecret, request.Authenticator);
         }
 
-        // MS-CHAPv2。
-        byte[]? msChapChallenge = request.GetAttribute(RadiusAttributeType.MsChapChallenge)?.Value;
-        byte[]? msChap2Response = request.GetAttribute(RadiusAttributeType.MsChap2Response)?.Value;
+        // MS-CHAPv2：MS-CHAP 属性经 Vendor-Specific（type 26，Vendor-Id=311）承载，需从 VSA 中提取。
+        byte[]? msChapChallenge = ExtractMsChapVendorValue(request, MsChapVendorTypes.MsChapChallenge);
+        byte[]? msChap2Response = ExtractMsChapVendorValue(request, MsChapVendorTypes.MsChap2Response);
 
         return new RadiusAuthenticationContext
         {
@@ -275,11 +275,9 @@ public sealed class RadiusUdpServer(
         if (authResult.ReplyMessage != null)
             attributes.Add(new RadiusAttribute(RadiusAttributeType.ReplyMessage, authResult.ReplyMessage));
 
-        // MS-CHAPv2 成功/错误载荷。
+        // MS-CHAPv2 成功/错误载荷（经 Vendor-Specific，Vendor-Id=311 承载）。
         if (authResult.MsChapSuccess != null)
-            attributes.Add(new RadiusAttribute(RadiusAttributeType.MsChapSuccess, authResult.MsChapSuccess));
-        if (authResult.MsChapError != null)
-            attributes.Add(new RadiusAttribute(RadiusAttributeType.MsChapError, authResult.MsChapError));
+            attributes.Add(BuildMsChapVendorAttribute(MsChapVendorTypes.MsChapSuccess, authResult.MsChapSuccess));
 
         // 计算响应认证器。
         byte[] responseAuthenticator = RadiusAuthenticator.ComputeResponse(
@@ -287,6 +285,33 @@ public sealed class RadiusUdpServer(
 
         return new RadiusPacket(code, request.Identifier, responseAuthenticator, attributes);
     }
+
+    /// <summary>
+    /// 从报文中提取 Microsoft Vendor-Specific 属性的指定 Vendor-Type 子属性值。
+    /// </summary>
+    /// <remarks>
+    /// 遍历报文所有 Type=26 属性，解析其 Vendor-Id（须为 311）与子属性，返回首个匹配的 Vendor-Type 值。
+    /// </remarks>
+    private static byte[]? ExtractMsChapVendorValue(RadiusPacket request, byte vendorType)
+    {
+        foreach (RadiusAttribute attribute in request.GetAttributes(RadiusAttributeType.VendorSpecific))
+        {
+            VendorSpecificAttribute vsa = VendorSpecificAttribute.Parse(attribute.Value);
+            if (vsa.VendorId != VendorSpecificAttribute.MicrosoftVendorId)
+                continue;
+
+            byte[]? value = vsa.Get(vendorType);
+            if (value != null)
+                return value;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// 构建一个承载 MS-CHAP 子属性的 Vendor-Specific 属性（Type=26，Vendor-Id=311）。
+    /// </summary>
+    private static RadiusAttribute BuildMsChapVendorAttribute(byte vendorType, byte[] value)
+        => VendorSpecificAttribute.Create(VendorSpecificAttribute.MicrosoftVendorId, vendorType, value).ToRadiusAttribute();
 
     public override void Dispose()
     {

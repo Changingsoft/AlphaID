@@ -28,18 +28,42 @@ public sealed class RadiusUdpServer(
     private readonly RadiusServerOptions _options = options.Value;
     private readonly List<IRadiusAuthenticator> _authenticators = authenticators.ToList();
     private readonly EapSessionManager _eapSessionManager = eapSessionManager;
+    private UdpClient? _udp;
 
     /// <summary>
     /// 实际监听端点。默认取配置，测试可注入随机端口；在 <see cref="StartAsync"/> 前设置生效。
     /// </summary>
     public IPEndPoint? ListenEndPoint { get; set; }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    /// <summary>
+    /// 服务器实际绑定的监听端点（绑定完成后回读）。
+    /// </summary>
+    /// <remarks>
+    /// 当 <see cref="ListenEndPoint"/> 端口为 0 时，由操作系统分配空闲端口，绑定后通过本属性回读实际端口，
+    /// 避免调用方自行抢占端口导致的竞争（详见测试中多实例并行场景）。
+    /// </remarks>
+    public IPEndPoint? ActualEndPoint { get; private set; }
+
+    /// <summary>
+    /// 在启动时同步完成 UDP 绑定并回读实际监听端口，确保 <see cref="StartAsync"/> 返回后
+    /// <see cref="ActualEndPoint"/> 已可用，调用方可立即基于该端口发起请求。
+    /// </summary>
+    public override async Task StartAsync(CancellationToken cancellationToken)
     {
         IPEndPoint endPoint = ListenEndPoint ?? new IPEndPoint(IPAddress.Parse(_options.ListenAddress), _options.AuthenticationPort);
-        using var udp = new UdpClient(endPoint);
+        _udp = new UdpClient(endPoint);
+
+        // 端口为 0 时由系统分配，绑定后回读实际端口供调用方使用。
+        ActualEndPoint = (IPEndPoint)_udp.Client.LocalEndPoint!;
         logger.LogInformation("RADIUS 服务器已启动，监听 {Address}:{Port}（认证）",
-            endPoint.Address, endPoint.Port);
+            ActualEndPoint.Address, ActualEndPoint.Port);
+
+        await base.StartAsync(cancellationToken);
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        var udp = _udp ?? throw new InvalidOperationException("服务器尚未启动，UDP 客户端未初始化。");
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -262,5 +286,12 @@ public sealed class RadiusUdpServer(
             code, request.Identifier, request.Authenticator, attributes, client.SharedSecret);
 
         return new RadiusPacket(code, request.Identifier, responseAuthenticator, attributes);
+    }
+
+    public override void Dispose()
+    {
+        _udp?.Dispose();
+        _udp = null;
+        base.Dispose();
     }
 }

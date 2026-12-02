@@ -68,10 +68,7 @@ public sealed class RadiusUdpServerIntegrationTests
     [Fact]
     public async Task PeapOverUdp_CompletesFullAuthentication_AndAccepts()
     {
-        // 1. 找一个空闲回环端口。
-        int port = FindFreeUdpPort();
-        var serverEndPoint = new IPEndPoint(IPAddress.Loopback, port);
-
+        // 1. 端口 0：由操作系统分配空闲端口，避免多实例并行时的端口竞争。
         // 2. 构造服务端：内存 NAS 解析器 + 空认证器集合（EAP 路径不参与）+ EAP 会话管理器。
         var client = new RadiusClient("simulated-nas", "127.0.0.1", SharedSecret);
         var sessionManager = new EapSessionManager(
@@ -84,7 +81,7 @@ public sealed class RadiusUdpServerIntegrationTests
             Options.Create(new RadiusServerOptions()),
             NullLogger<RadiusUdpServer>.Instance)
         {
-            ListenEndPoint = serverEndPoint,
+            ListenEndPoint = new IPEndPoint(IPAddress.Loopback, 0),
         };
 
         // 3. 启动服务器（BackgroundService.StartAsync 会执行 ExecuteAsync）。
@@ -92,6 +89,9 @@ public sealed class RadiusUdpServerIntegrationTests
 
         try
         {
+            // 回读系统分配的实际端口。
+            IPEndPoint serverEndPoint = server.ActualEndPoint!;
+
             // 4. 用真实 UDP 传输驱动模拟 NAS 完成完整 PEAP 认证。
             using var transport = new UdpRadiusTransport(serverEndPoint, SharedSecret);
             using var driver = new PeapNasTlsDriver(transport)
@@ -129,18 +129,5 @@ public sealed class RadiusUdpServerIntegrationTests
         {
             await server.StopAsync(CancellationToken.None);
         }
-    }
-
-    /// <summary>
-    /// 绑定端口 0 获取一个由系统分配的空闲回环 UDP 端口，随后释放，返回该端口号。
-    /// </summary>
-    /// <remarks>
-    /// 释放后端口可能被其他进程占用，属极小概率；对测试场景足够可靠。
-    /// </remarks>
-    private static int FindFreeUdpPort()
-    {
-        using var udp = new UdpClient(AddressFamily.InterNetwork);
-        udp.Client.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-        return ((IPEndPoint)udp.Client.LocalEndPoint!).Port;
     }
 }

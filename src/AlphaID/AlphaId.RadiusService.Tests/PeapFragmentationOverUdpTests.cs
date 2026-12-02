@@ -74,10 +74,7 @@ public sealed class PeapFragmentationOverUdpTests
     [Fact]
     public async Task PeapOverUdp_WithOversizedCertificate_FragmentsAndCompletes()
     {
-        // 1. 空闲回环端口。
-        int port = FindFreeUdpPort();
-        var serverEndPoint = new IPEndPoint(IPAddress.Loopback, port);
-
+        // 1. 端口 0：由操作系统分配空闲端口，避免多实例并行时的端口竞争。
         // 2. 构造服务端（大证书 → 触发 PEAP 分片）。
         var client = new RadiusClient("simulated-nas", "127.0.0.1", SharedSecret);
         var sessionManager = new EapSessionManager(
@@ -90,13 +87,16 @@ public sealed class PeapFragmentationOverUdpTests
             Options.Create(new RadiusServerOptions()),
             NullLogger<RadiusUdpServer>.Instance)
         {
-            ListenEndPoint = serverEndPoint,
+            ListenEndPoint = new IPEndPoint(IPAddress.Loopback, 0),
         };
 
         await server.StartAsync(CancellationToken.None);
 
         try
         {
+            // 回读系统分配的实际端口。
+            IPEndPoint serverEndPoint = server.ActualEndPoint!;
+
             using var transport = new UdpRadiusTransport(serverEndPoint, SharedSecret);
             using var driver = new PeapNasTlsDriver(transport)
             {
@@ -129,12 +129,5 @@ public sealed class PeapFragmentationOverUdpTests
         {
             await server.StopAsync(CancellationToken.None);
         }
-    }
-
-    private static int FindFreeUdpPort()
-    {
-        using var udp = new UdpClient(AddressFamily.InterNetwork);
-        udp.Client.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-        return ((IPEndPoint)udp.Client.LocalEndPoint!).Port;
     }
 }

@@ -29,6 +29,9 @@ public static class RadiusAttributeType
     /// <summary>状态（RFC 2865）。</summary>
     public const byte State = 24;
 
+    /// <summary>厂商自定义属性（RFC 2865 §5.26，Vendor-Specific）。承载各厂商扩展（如 MS-CHAP）。</summary>
+    public const byte VendorSpecific = 26;
+
     /// <summary>会话超时（RFC 2865）。</summary>
     public const byte SessionTimeout = 27;
 
@@ -41,12 +44,12 @@ public static class RadiusAttributeType
     /// <summary>NAS 标识符（RFC 2865）。</summary>
     public const byte NasIdentifier = 32;
 
+    /// <summary>CHAP 挑战值（RFC 2865 §5.7）。若报文缺此属性，挑战值取自 Request Authenticator。</summary>
+    public const byte ChapChallenge = 60;
+
     /// <summary>EAP 消息（RFC 3579，用于 EAP/PEAP）。</summary>
     public const byte EapMessage = 79;
 
     /// <summary>消息认证器（RFC 3579，EAP 报文的 HMAC-MD5）。</summary>
     public const byte MessageAuthenticator = 80;
-
-    /// <summary>厂商自定义属性（RFC 2865 §5.26，Vendor-Specific）。承载各厂商扩展（如 MS-CHAP）。</summary>
-    public const byte VendorSpecific = 26;
 }

@@ -91,6 +91,70 @@ public class PeapStateMachineTest
     }
 
     [Fact]
+    public void ProcessPeapVersion_WithV1_ReturnsFailureAndTerminates()
+    {
+        var machine = new PeapStateMachine(new StubTlsHandler());
+        machine.Start();
+        machine.ProcessResponse(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u']));
+
+        // 客户端提出 PEAP v1（flags 低 2 位 = 0b01）。
+        byte[] versionResponse = EapMessage.Build(EapMessage.CodeResponse, 1,
+            [EapMessage.TypePeap, 0x01]);
+
+        byte[] next = machine.ProcessResponse(versionResponse)!;
+
+        Assert.Equal(EapMessage.CodeFailure, next[0]);
+        Assert.Equal(PeapState.Failure, machine.State);
+    }
+
+    [Fact]
+    public void ProcessPeapVersion_WithHigherVersion_ReturnsFailure()
+    {
+        var machine = new PeapStateMachine(new StubTlsHandler());
+        machine.Start();
+        machine.ProcessResponse(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u']));
+
+        // 客户端提出未知更高版本（flags 低 2 位 = 0b10）。
+        byte[] versionResponse = EapMessage.Build(EapMessage.CodeResponse, 1,
+            [EapMessage.TypePeap, 0x02]);
+
+        byte[] next = machine.ProcessResponse(versionResponse)!;
+
+        Assert.Equal(EapMessage.CodeFailure, next[0]);
+        Assert.Equal(PeapState.Failure, machine.State);
+    }
+
+    [Fact]
+    public void ProcessPeapVersion_WithEmptyData_ReturnsFailure()
+    {
+        var machine = new PeapStateMachine(new StubTlsHandler());
+        machine.Start();
+        machine.ProcessResponse(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u']));
+
+        // 客户端回应 PEAP 类型但无 flags 字节（数据为空）。
+        byte[] versionResponse = EapMessage.Build(EapMessage.CodeResponse, 1, [EapMessage.TypePeap]);
+
+        byte[] next = machine.ProcessResponse(versionResponse)!;
+
+        Assert.Equal(EapMessage.CodeFailure, next[0]);
+    }
+
+    [Fact]
+    public void ProcessPeapVersion_WithNonPeapType_ReturnsFailure()
+    {
+        var machine = new PeapStateMachine(new StubTlsHandler());
+        machine.Start();
+        machine.ProcessResponse(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u']));
+
+        // 客户端在版本协商阶段回了一个非 PEAP 类型。
+        byte[] versionResponse = EapMessage.Build(EapMessage.CodeResponse, 1, [EapMessage.TypeIdentity]);
+
+        byte[] next = machine.ProcessResponse(versionResponse)!;
+
+        Assert.Equal(EapMessage.CodeFailure, next[0]);
+    }
+
+    [Fact]
     public void ProcessTlsHandshake_WhenComplete_AdvancesToInnerIdentity()
     {
         var handler = new StubTlsHandler();

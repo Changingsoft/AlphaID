@@ -23,6 +23,16 @@ namespace AlphaId.Radius.Eap;
 /// </remarks>
 public sealed class PeapStateMachine
 {
+    /// <summary>PEAP flags 字节中版本号的位掩码（低 2 位，v0=0 / v1=1）。</summary>
+    /// <remarks>
+    /// 本实现的 PEAP flags 采用单字节布局：高 3 位为 L(0x80)/M(0x40)/S(0x20) 标志，
+    /// 低 2 位承载版本号。这与 <see cref="PeapFragmentation"/> 的位约定一致。
+    /// </remarks>
+    private const byte PeapVersionMask = 0x03;
+
+    /// <summary>服务器支持的 PEAP 版本（仅 v0）。</summary>
+    private const byte PeapVersionV0 = 0x00;
+
     private readonly IPeapTlsHandler _tlsHandler;
     private byte _currentIdentifier;
     private byte _lastSentIdentifier;
@@ -88,6 +98,20 @@ public sealed class PeapStateMachine
             case PeapState.PeapVersion:
                 if (eapType != EapMessage.TypePeap)
                     return EapMessage.Build(EapMessage.CodeFailure, header.Identifier);
+
+                // PEAP 版本协商（RFC 2716 草案 §1.2 / [MS-PEAP] §3.1.5.3）：
+                // 服务器首个 PEAP 请求的版本为 v0，客户端回应其偏好版本。版本号编码在
+                // PEAP flags 字节的低 2 位（本实现的 L/M/S 标志占用高 3 位 0x80/0x40/0x20）。
+                // 服务器仅支持 v0；客户端提出更高版本时，按规范必须终止会话（EAP-Failure）。
+                if (data.IsEmpty)
+                    return EapMessage.Build(EapMessage.CodeFailure, header.Identifier);
+
+                byte clientVersion = (byte)(data[0] & PeapVersionMask);
+                if (clientVersion != PeapVersionV0)
+                {
+                    State = PeapState.Failure;
+                    return EapMessage.Build(EapMessage.CodeFailure, header.Identifier);
+                }
 
                 State = PeapState.TlsHandshake;
                 byte[] firstHandshake = _tlsHandler.StartHandshake();

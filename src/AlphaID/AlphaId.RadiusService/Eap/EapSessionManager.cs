@@ -72,13 +72,14 @@ public sealed class EapSessionManager(
     /// </summary>
     /// <param name="request">Access-Request。</param>
     /// <param name="client">NAS 客户端。</param>
+    /// <param name="remoteIp">请求来源 IP（用于会话绑定，防止 State 令牌泄露后被跨 IP 续接）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>本轮结果。</returns>
-    public async Task<EapRoundResult> ProcessAsync(RadiusPacket request, RadiusClient client, CancellationToken cancellationToken)
+    public async Task<EapRoundResult> ProcessAsync(RadiusPacket request, RadiusClient client, System.Net.IPAddress remoteIp, CancellationToken cancellationToken)
     {
         // 提取 State 属性（若有，说明是会话的后续轮次）。
         string? state = request.GetString(RadiusAttributeType.State);
-        EapSession? session = _sessionStore.Get(state);
+        EapSession? session = _sessionStore.Get(state, remoteIp);
 
         // 提取 EAP 消息（RFC 3579：EAP-Message 属性可多次出现，需拼接）。
         byte[] eapMessage = EapMessage.JoinFromAttributes(request);
@@ -92,6 +93,7 @@ public sealed class EapSessionManager(
             {
                 CallingStationId = request.GetString(RadiusAttributeType.CallingStationId),
                 SharedSecret = client.SharedSecret,
+                SourceIpAddress = remoteIp,
                 StateMachine = stateMachine,
             };
             string newState = _sessionStore.Create(session);
@@ -122,7 +124,7 @@ public sealed class EapSessionManager(
 
         // 状态机返回 null，说明已进入待验证状态，需完成内层 MS-CHAPv2 校验。
         RadiusAuthenticationResult result = await VerifyInnerMsChapV2Async(session, cancellationToken);
-        _sessionStore.Remove(session.State);
+        _sessionStore.Remove(session.State, remoteIp);
         return EapRoundResult.Final(result);
     }
 

@@ -2,6 +2,7 @@ using AlphaId.Radius;
 using AlphaId.Radius.Authentication;
 using AlphaId.Radius.Eap;
 using AlphaId.RadiusService.Eap;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using System.Net;
 using System.Net.Sockets;
@@ -18,16 +19,27 @@ namespace AlphaId.RadiusService;
 /// 3. 若含 EAP-Message 属性，走 EAP 多轮认证路径；否则分发到 <see cref="IRadiusAuthenticator"/> 单轮认证。
 /// 4. 根据结果构造 Access-Accept / Access-Reject / Access-Challenge 并回发。
 /// </remarks>
+/// <remarks>
+/// <para>
+/// 认证依赖（<see cref="IRadiusClientResolver"/>、<see cref="IRadiusAuthenticator"/>、
+/// <see cref="EapSessionManager"/>）为 scoped 生命周期，最终依赖 <c>DbContext</c>（非线程安全）。
+/// 本服务为 singleton 常驻后台，且每报文以 <see cref="Task.Run"/> 并发处理，故不能直接注入这些
+/// scoped 服务（否则并发请求会共享同一个 DbContext，触发「同一上下文上并发操作」异常）。
+/// 正确做法：每个报文处理时通过 <see cref="IServiceScopeFactory"/> 创建独立 scope 解析依赖。
+/// </para>
+/// <para>
+/// EAP 多轮认证的会话状态存于 singleton 的 <see cref="EapSessionStore"/>，其中的
+/// <see cref="AlphaId.Radius.Eap.PeapStateMachine"/> 不依赖任何 scoped 服务，可跨 scope 安全复用；
+/// 仅内层认证校验（末轮）使用 scoped 的 <see cref="IPasswordAuthenticator"/>，发生在当轮 scope 内，安全。
+/// </para>
+/// </remarks>
 public sealed class RadiusUdpServer(
-    IRadiusClientResolver clientResolver,
-    IEnumerable<IRadiusAuthenticator> authenticators,
-    EapSessionManager eapSessionManager,
+    IServiceScopeFactory scopeFactory,
     IOptions<RadiusServerOptions> options,
     ILogger<RadiusUdpServer> logger) : BackgroundService
 {
     private readonly RadiusServerOptions _options = options.Value;
-    private readonly List<IRadiusAuthenticator> _authenticators = authenticators.ToList();
-    private readonly EapSessionManager _eapSessionManager = eapSessionManager;
+    private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
     private UdpClient? _udp;
 
     /// <summary>
@@ -89,6 +101,14 @@ public sealed class RadiusUdpServer(
     private async Task HandlePacketAsync(UdpClient udp, UdpReceiveResult receiveResult, CancellationToken cancellationToken)
     {
         IPEndPoint remoteEndPoint = receiveResult.RemoteEndPoint;
+
+        // 每个报文创建独立 DI scope，解析 scoped 认证依赖（含 DbContext），处理完毕即释放，
+        // 避免并发请求共享同一个 scoped DbContext 导致线程安全问题。
+        await using AsyncServiceScope scope = _scopeFactory.CreateAsyncScope();
+        var clientResolver = scope.ServiceProvider.GetRequiredService<IRadiusClientResolver>();
+        var authenticators = scope.ServiceProvider.GetServices<IRadiusAuthenticator>().ToList();
+        var eapSessionManager = scope.ServiceProvider.GetRequiredService<EapSessionManager>();
+
         try
         {
             RadiusPacket request = RadiusPacketParser.Parse(receiveResult.Buffer);
@@ -116,13 +136,13 @@ public sealed class RadiusUdpServer(
                     logger.LogWarning("来自 {Remote} 的 EAP 报文 Message-Authenticator 校验失败，已丢弃", remoteEndPoint);
                     return;
                 }
-                await HandleEapPacketAsync(udp, request, client, remoteEndPoint, cancellationToken);
+                await HandleEapPacketAsync(udp, request, client, remoteEndPoint, eapSessionManager, cancellationToken);
                 return;
             }
 
             // 单轮认证路径（PAP / MS-CHAPv2 / MAB）。
             var context = BuildAuthenticationContext(request, client);
-            IRadiusAuthenticator? authenticator = _authenticators.FirstOrDefault(a => a.CanHandle(context));
+            IRadiusAuthenticator? authenticator = authenticators.FirstOrDefault(a => a.CanHandle(context));
             RadiusAuthenticationResult authResult;
             if (authenticator == null)
             {
@@ -148,9 +168,9 @@ public sealed class RadiusUdpServer(
         }
     }
 
-    private async Task HandleEapPacketAsync(UdpClient udp, RadiusPacket request, RadiusClient client, IPEndPoint remoteEndPoint, CancellationToken cancellationToken)
+    private async Task HandleEapPacketAsync(UdpClient udp, RadiusPacket request, RadiusClient client, IPEndPoint remoteEndPoint, EapSessionManager eapSessionManager, CancellationToken cancellationToken)
     {
-        EapRoundResult result = await _eapSessionManager.ProcessAsync(request, client, cancellationToken);
+        EapRoundResult result = await eapSessionManager.ProcessAsync(request, client, remoteEndPoint.Address, cancellationToken);
 
         if (result.Kind == EapRoundKind.Challenge)
         {
@@ -191,18 +211,18 @@ public sealed class RadiusUdpServer(
     }
 
     /// <summary>
-    /// 校验 EAP Access-Request 中的 Message-Authenticator（RFC 3579 要求）。
+    /// 校验 EAP Access-Request 中的 Message-Authenticator（RFC 3579 §3.3）。
     /// </summary>
     /// <remarks>
-    /// 首个 Access-Request 可能不含 Message-Authenticator（某些客户端在发起 EAP-Identity 时不附带），
-    /// 后续轮次必须附带。这里对缺失的报文容忍首个请求，后续由状态机/Session 逻辑兜底。
-    /// 为简洁与安全，此处采用：若请求携带了 Message-Authenticator 则必须校验通过，否则按未携带处理。
+    /// RFC 3579 §3.3 规定：任何包含 EAP-Message 属性的 RADIUS 报文（Access-Request/Accept/Reject/Challenge）
+    /// 都必须携带 Message-Authenticator 属性，接收方必须校验其正确性，校验失败必须静默丢弃。
+    /// 因此这里对缺失 Message-Authenticator 的 EAP 请求一律拒绝，不再对首轮放宽。
     /// </remarks>
     private static bool VerifyRequestMessageAuthenticator(RadiusPacket request, RadiusClient client)
     {
         RadiusAttribute? messageAuth = request.GetAttribute(RadiusAttributeType.MessageAuthenticator);
         if (messageAuth == null)
-            return true; // 首轮可无，后续由状态机保证；严格场景可改为拒绝。
+            return false; // RFC 3579 §3.3：含 EAP-Message 的报文必须带 Message-Authenticator。
 
         return RadiusAuthenticator.VerifyMessageAuthenticator(
             request.Code,

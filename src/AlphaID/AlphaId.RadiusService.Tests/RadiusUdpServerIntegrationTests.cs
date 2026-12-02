@@ -56,28 +56,18 @@ public sealed class RadiusUdpServerIntegrationTests
             => Task.FromResult<string?>("000102030405060708090A0B0C0D0E0F");
     }
 
-    /// <summary>
-    /// 内存 NAS 客户端解析器：仅识别回环地址，返回固定共享密钥的客户端。
-    /// </summary>
-    private sealed class InMemoryClientResolver(RadiusClient client) : IRadiusClientResolver
-    {
-        public Task<RadiusClient?> ResolveAsync(IPAddress remoteIp, CancellationToken cancellationToken = default)
-            => Task.FromResult<RadiusClient?>(client.Matches(remoteIp) ? client : null);
-    }
-
     [Fact]
     public async Task PeapOverUdp_CompletesFullAuthentication_AndAccepts()
     {
         // 1. 端口 0：由操作系统分配空闲端口，避免多实例并行时的端口竞争。
         // 2. 构造服务端：内存 NAS 解析器 + 空认证器集合（EAP 路径不参与）+ EAP 会话管理器。
         var client = new RadiusClient("simulated-nas", "127.0.0.1", SharedSecret);
-        var sessionManager = new EapSessionManager(
-            new EapSessionStore(), new StubPasswordAuthenticator(), new TestCertificateProvider());
+        var (scopeFactory, _) = RadiusTestServiceFactory.Build(
+            client, new StubPasswordAuthenticator(), new TestCertificateProvider(),
+            Array.Empty<IRadiusAuthenticator>());
 
         var server = new RadiusUdpServer(
-            new InMemoryClientResolver(client),
-            Array.Empty<IRadiusAuthenticator>(),
-            sessionManager,
+            scopeFactory,
             Options.Create(new RadiusServerOptions()),
             NullLogger<RadiusUdpServer>.Instance)
         {
@@ -124,6 +114,64 @@ public sealed class RadiusUdpServerIntegrationTests
             Assert.Null(nextInner);
             Assert.NotNull(driver.LastFinalResult);
             Assert.True(driver.LastFinalResult!.Succeeded, "经真实 UDP 传输的 PEAP/MS-CHAPv2 认证应成功");
+        }
+        finally
+        {
+            await server.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task EapRequest_WithoutMessageAuthenticator_IsSilentlyDropped()
+    {
+        // 构造服务端。
+        var client = new RadiusClient("simulated-nas", "127.0.0.1", SharedSecret);
+        var (scopeFactory, _) = RadiusTestServiceFactory.Build(
+            client, new StubPasswordAuthenticator(), new TestCertificateProvider(),
+            Array.Empty<IRadiusAuthenticator>());
+
+        var server = new RadiusUdpServer(
+            scopeFactory,
+            Options.Create(new RadiusServerOptions()),
+            NullLogger<RadiusUdpServer>.Instance)
+        {
+            ListenEndPoint = new IPEndPoint(IPAddress.Loopback, 0),
+        };
+
+        await server.StartAsync(CancellationToken.None);
+
+        try
+        {
+            IPEndPoint serverEndPoint = server.ActualEndPoint!;
+
+            // 构造一个含 EAP-Message 但缺 Message-Authenticator 的 Access-Request（违反 RFC 3579 §3.3）。
+            byte[] eapIdentityResponse = AlphaId.Radius.Eap.EapMessage.Build(
+                AlphaId.Radius.Eap.EapMessage.CodeResponse, 0,
+                [AlphaId.Radius.Eap.EapMessage.TypeIdentity, (byte)'a']);
+
+            var attributes = new List<RadiusAttribute>
+            {
+                new(RadiusAttributeType.EapMessage, eapIdentityResponse),
+                new(RadiusAttributeType.UserName, "alice"),
+            };
+            var request = new RadiusPacket(
+                RadiusCode.AccessRequest, 1, RadiusAuthenticator.CreateRequest(), attributes);
+
+            using var udp = new UdpClient(AddressFamily.InterNetwork);
+            byte[] requestBytes = request.Encode();
+            await udp.SendAsync(requestBytes, serverEndPoint);
+
+            // 服务器应静默丢弃（不响应）。在短超时内不应收到任何报文。
+            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
+            try
+            {
+                await udp.ReceiveAsync(timeoutCts.Token);
+                Assert.Fail("缺少 Message-Authenticator 的 EAP 请求应被静默丢弃，不应收到响应。");
+            }
+            catch (OperationCanceledException)
+            {
+                // 预期：超时未收到响应，即服务器静默丢弃。
+            }
         }
         finally
         {

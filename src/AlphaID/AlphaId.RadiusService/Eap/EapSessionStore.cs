@@ -54,15 +54,20 @@ public sealed class EapSessionStore
     }
 
     /// <summary>
-    /// 按 State 令牌查找会话；不存在、签名无效或已过期返回 null。
+    /// 按 State 令牌查找会话；不存在、签名无效、来源 IP 不符或已过期返回 null。
     /// </summary>
-    public EapSession? Get(string? state)
+    /// <param name="state">State 令牌。</param>
+    /// <param name="remoteIp">当前请求的来源 IP，须与创建会话时的来源一致，防止令牌泄露后被跨 IP 续接。</param>
+    public EapSession? Get(string? state, System.Net.IPAddress remoteIp)
     {
         if (state == null || !TryVerify(state))
             return null;
 
         if (_sessions.TryGetValue(state, out EapSession? session))
         {
+            if (!session.SourceIpAddress.Equals(remoteIp))
+                return null;
+
             session.LastActivity = DateTimeOffset.UtcNow;
             return session;
         }
@@ -71,15 +76,22 @@ public sealed class EapSessionStore
     }
 
     /// <summary>
-    /// 移除并返回指定会话；签名无效时返回 null 且不移除任何内容。
+    /// 移除并返回指定会话；签名无效或来源 IP 不符时返回 null 且不移除任何内容。
     /// </summary>
-    public EapSession? Remove(string? state)
+    /// <param name="state">State 令牌。</param>
+    /// <param name="remoteIp">当前请求的来源 IP，须与创建会话时的来源一致。</param>
+    public EapSession? Remove(string? state, System.Net.IPAddress remoteIp)
     {
         if (state == null || !TryVerify(state))
             return null;
 
-        _sessions.TryRemove(state, out EapSession? session);
-        return session;
+        if (_sessions.TryGetValue(state, out EapSession? session) && session.SourceIpAddress.Equals(remoteIp))
+        {
+            _sessions.TryRemove(state, out _);
+            return session;
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -156,6 +168,9 @@ public sealed class EapSession
 
     /// <summary>主叫站标识（客户端 MAC）。</summary>
     public string? CallingStationId { get; set; }
+
+    /// <summary>会话创建时请求的来源 IP 地址。用于防止 State 令牌泄露后被跨 IP 续接/劫持会话。</summary>
+    public System.Net.IPAddress SourceIpAddress { get; set; } = System.Net.IPAddress.None;
 
     /// <summary>NAS 客户端共享密钥（响应报文认证器计算需要）。</summary>
     public string SharedSecret { get; set; } = string.Empty;

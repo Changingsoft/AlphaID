@@ -65,25 +65,18 @@ public sealed class PeapFragmentationOverUdpTests
             => Task.FromResult<string?>("000102030405060708090A0B0C0D0E0F");
     }
 
-    private sealed class InMemoryClientResolver(RadiusClient client) : IRadiusClientResolver
-    {
-        public Task<RadiusClient?> ResolveAsync(IPAddress remoteIp, CancellationToken cancellationToken = default)
-            => Task.FromResult<RadiusClient?>(client.Matches(remoteIp) ? client : null);
-    }
-
     [Fact]
     public async Task PeapOverUdp_WithOversizedCertificate_FragmentsAndCompletes()
     {
         // 1. 端口 0：由操作系统分配空闲端口，避免多实例并行时的端口竞争。
         // 2. 构造服务端（大证书 → 触发 PEAP 分片）。
         var client = new RadiusClient("simulated-nas", "127.0.0.1", SharedSecret);
-        var sessionManager = new EapSessionManager(
-            new EapSessionStore(), new StubPasswordAuthenticator(), new LargeCertificateProvider());
+        var (scopeFactory, _) = RadiusTestServiceFactory.Build(
+            client, new StubPasswordAuthenticator(), new LargeCertificateProvider(),
+            Array.Empty<IRadiusAuthenticator>());
 
         var server = new RadiusUdpServer(
-            new InMemoryClientResolver(client),
-            Array.Empty<IRadiusAuthenticator>(),
-            sessionManager,
+            scopeFactory,
             Options.Create(new RadiusServerOptions()),
             NullLogger<RadiusUdpServer>.Instance)
         {

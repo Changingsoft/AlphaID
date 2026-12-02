@@ -1,19 +1,23 @@
 using AlphaId.Radius.Eap;
 using AlphaId.RadiusService.Eap;
+using System.Net;
 using System.Text;
 
 namespace AlphaId.RadiusService.Tests;
 
 /// <summary>
-/// 针对 <see cref="EapSessionStore"/> State 令牌防伪造（HMAC 签名）的单元测试。
+/// 针对 <see cref="EapSessionStore"/> State 令牌防伪造（HMAC 签名）与来源 IP 绑定的单元测试。
 /// </summary>
 public sealed class EapSessionStoreTests
 {
+    private static readonly IPAddress Loopback = IPAddress.Loopback;
+
     private static EapSession NewSession() => new()
     {
         UserName = "alice",
         CallingStationId = "AA-BB-CC-DD-EE-FF",
         SharedSecret = "testing123",
+        SourceIpAddress = Loopback,
         StateMachine = new PeapStateMachine(new NullTlsHandler()),
     };
 
@@ -47,8 +51,8 @@ public sealed class EapSessionStoreTests
         // State 形如 "32位hex.64位hex签名"（签名十六进制可大写或小写）。
         Assert.Matches(@"^[0-9a-fA-F]{32}\.[0-9a-fA-F]{64}$", state);
 
-        // 合法令牌可正常取回会话。
-        EapSession? retrieved = store.Get(state);
+        // 合法令牌 + 正确来源 IP 可正常取回会话。
+        EapSession? retrieved = store.Get(state, Loopback);
         Assert.NotNull(retrieved);
         Assert.Equal("alice", retrieved!.UserName);
     }
@@ -60,7 +64,7 @@ public sealed class EapSessionStoreTests
 
         // 攻击者伪造一个格式合法但签名错误的 State（会话 ID 随机、签名为全零）。
         string forged = "00000000000000000000000000000000" + "." + new string('0', 64);
-        Assert.Null(store.Get(forged));
+        Assert.Null(store.Get(forged, Loopback));
     }
 
     [Fact]
@@ -71,7 +75,7 @@ public sealed class EapSessionStoreTests
 
         // 篡改会话 ID（但保留原签名）：签名应不匹配。
         string tamperedId = "ffffffffffffffffffffffffffffffff" + state[32..];
-        Assert.Null(store.Get(tamperedId));
+        Assert.Null(store.Get(tamperedId, Loopback));
     }
 
     [Fact]
@@ -82,7 +86,7 @@ public sealed class EapSessionStoreTests
         var storeB = new EapSessionStore(signingKey: Encoding.UTF8.GetBytes("key-B"));
 
         string state = storeA.Create(NewSession());
-        Assert.Null(storeB.Get(state));
+        Assert.Null(storeB.Get(state, Loopback));
     }
 
     [Fact]
@@ -91,12 +95,12 @@ public sealed class EapSessionStoreTests
         var store = new EapSessionStore(signingKey: Encoding.UTF8.GetBytes("test-signing-key"));
 
         // 各种畸形输入都不应抛异常，而是返回 null。
-        Assert.Null(store.Get(null));
-        Assert.Null(store.Get(""));
-        Assert.Null(store.Get("not-a-token"));
-        Assert.Null(store.Get("short.abc"));
-        Assert.Null(store.Get("00000000000000000000000000000000")); // 缺少签名段
-        Assert.Null(store.Get("xyz." + new string('0', 64)));       // 会话 ID 含非十六进制字符
+        Assert.Null(store.Get(null, Loopback));
+        Assert.Null(store.Get("", Loopback));
+        Assert.Null(store.Get("not-a-token", Loopback));
+        Assert.Null(store.Get("short.abc", Loopback));
+        Assert.Null(store.Get("00000000000000000000000000000000", Loopback)); // 缺少签名段
+        Assert.Null(store.Get("xyz." + new string('0', 64), Loopback));       // 会话 ID 含非十六进制字符
     }
 
     [Fact]
@@ -106,11 +110,35 @@ public sealed class EapSessionStoreTests
         string state = store.Create(NewSession());
 
         // 伪造令牌移除不应删除真实会话。
-        Assert.Null(store.Remove("00000000000000000000000000000000" + "." + new string('0', 64)));
-        Assert.NotNull(store.Get(state));
+        Assert.Null(store.Remove("00000000000000000000000000000000" + "." + new string('0', 64), Loopback));
+        Assert.NotNull(store.Get(state, Loopback));
 
         // 合法令牌移除应成功。
-        Assert.NotNull(store.Remove(state));
-        Assert.Null(store.Get(state));
+        Assert.NotNull(store.Remove(state, Loopback));
+        Assert.Null(store.Get(state, Loopback));
+    }
+
+    [Fact]
+    public void Get_WithDifferentSourceIp_ReturnsNull()
+    {
+        var store = new EapSessionStore(signingKey: Encoding.UTF8.GetBytes("test-signing-key"));
+        string state = store.Create(NewSession());
+
+        // 正确来源 IP 可取回。
+        Assert.NotNull(store.Get(state, Loopback));
+
+        // 不同来源 IP（即使令牌合法）应返回 null，防止跨 IP 续接/劫持会话。
+        Assert.Null(store.Get(state, IPAddress.Parse("10.0.0.1")));
+    }
+
+    [Fact]
+    public void Remove_WithDifferentSourceIp_DoesNotRemove()
+    {
+        var store = new EapSessionStore(signingKey: Encoding.UTF8.GetBytes("test-signing-key"));
+        string state = store.Create(NewSession());
+
+        // 不同来源 IP 移除不应删除真实会话。
+        Assert.Null(store.Remove(state, IPAddress.Parse("10.0.0.1")));
+        Assert.NotNull(store.Get(state, Loopback));
     }
 }

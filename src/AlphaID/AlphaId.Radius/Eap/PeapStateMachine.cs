@@ -125,10 +125,10 @@ public sealed class PeapStateMachine
                     return EapMessage.Build(EapMessage.CodeFailure, header.Identifier);
 
                 // 内层用户名（通常与外部一致）。
-                InnerMsChapChallenge = MsChapV2Support.GenerateChallenge();
+                InnerMsChapChallenge = MsChapV2.GenerateChallenge();
                 State = PeapState.InnerMsChapV2;
                 byte innerMsChapId = NextIdentifier();
-                byte[] innerChallenge = MsChapV2Support.BuildInnerChallenge(innerMsChapId, InnerMsChapChallenge);
+                byte[] innerChallenge = MsChapV2.BuildInnerChallenge(innerMsChapId, InnerMsChapChallenge);
                 _tlsHandler.WriteInner(innerChallenge);
                 return WrapPeapRequest(_lastSentIdentifier, _tlsHandler.DrainServerOutput());
 
@@ -136,7 +136,7 @@ public sealed class PeapStateMachine
                 byte[] innerResponse = _tlsHandler.ReadInner(data.Slice(1));
                 if (innerResponse.Length >= 5 && innerResponse[4] == EapMessage.TypeMsChapV2)
                 {
-                    InnerMsChap2Response = MsChapV2Support.ExtractResponse(innerResponse);
+                    InnerMsChap2Response = MsChapV2.ExtractResponse(innerResponse);
                     State = PeapState.AwaitingInnerVerification;
                 }
                 else
@@ -260,74 +260,4 @@ public interface IPeapTlsHandler
 
     /// <summary>设置内层认证结果（影响隧道关闭时的 EAP 结果）。</summary>
     void SetInnerAuthenticationResult(bool success);
-}
-
-/// <summary>
-/// MS-CHAPv2 内层认证的辅助方法。
-/// </summary>
-internal static class MsChapV2Support
-{
-    /// <summary>
-    /// 生成 16 字节 MS-CHAPv2 认证器挑战。
-    /// </summary>
-    public static byte[] GenerateChallenge()
-    {
-        var challenge = new byte[16];
-        System.Security.Cryptography.RandomNumberGenerator.Fill(challenge);
-        return challenge;
-    }
-
-    /// <summary>
-    /// 构建隧道内 EAP-MSCHAPv2 挑战请求。
-    /// </summary>
-    public static byte[] BuildInnerChallenge(byte identifier, byte[] challenge)
-    {
-        // EAP-MSCHAPv2 挑战：type(1) + opcode(1=Challenge) + id(1) + length(2) + value-size(1) + challenge(16)。
-        var result = new byte[6 + challenge.Length];
-        int offset = 0;
-        result[offset++] = EapMessage.TypeMsChapV2;
-        result[offset++] = 0x01; // OpCode = Challenge
-        result[offset++] = identifier;
-        result[offset++] = 0x00; // MS-CHAPv2 length 高字节
-        result[offset++] = (byte)(1 + challenge.Length); // 低字节
-        result[offset++] = (byte)challenge.Length; // Value-Size
-        challenge.CopyTo(result, offset);
-        return EapMessage.Build(EapMessage.CodeRequest, identifier, result);
-    }
-
-    /// <summary>
-    /// 从隧道内 EAP-MSCHAPv2 响应中提取 50 字节的标准 Ms-Chap2-Response（与 RADIUS 单轮侧对齐）。
-    /// </summary>
-    /// <remarks>
-    /// <para>内层 EAP-MSCHAPv2 响应报文布局（RFC 2759 附录 A，隧道内）：</para>
-    /// <code>
-    ///   Code(1) + Identifier(1) + Length(2)
-    ///   + Type(1=26) + OpCode(1=2 Response) + MSCHAPv2-ID(1) + MS-Length(2) + Value-Size(1) + Value(49)
-    /// </code>
-    /// <para>
-    /// 其中 Value = Flags(1) + Peer-Challenge(16) + Reserved(8) + NT-Response(24) = 49 字节（不含 Ident）。
-    /// 标准 Ms-Chap2-Response 属性（RFC 2548）则是 Ident(1) + Flags(1) + PeerChallenge(16) + Reserved(8) + NTResponse(24) = 50 字节。
-    /// 故这里用独立的 MSCHAPv2-ID 字段补齐 Ident，与 Value 拼成 50 字节，供 <see cref="MsChapV2.ParseResponse"/> 统一解析。
-    /// </para>
-    /// </remarks>
-    public static byte[] ExtractResponse(byte[] innerResponse)
-    {
-        const int eapHeaderLen = 4;      // Code + Identifier + Length(2)
-        const int msChapHeaderLen = 5;   // Type + OpCode + MSCHAPv2-ID + MS-Length(2)
-        const int valueSizeLen = 1;
-        int headerLen = eapHeaderLen + msChapHeaderLen + valueSizeLen; // = 10
-
-        if (innerResponse.Length < headerLen + 49)
-            throw new EapFormatException("内层 MS-CHAPv2 响应长度不足。");
-
-        // Ident 取自 MSCHAPv2-ID 字段（eapHeaderLen + 2），Value(49) 紧随其后。
-        byte ident = innerResponse[eapHeaderLen + 2];
-        ReadOnlySpan<byte> value = innerResponse.AsSpan(headerLen, 49);
-
-        // 组装标准 50 字节 Ms-Chap2-Response：Ident + Value。
-        var response = new byte[49 + 1];
-        response[0] = ident;
-        value.CopyTo(response.AsSpan(1));
-        return response;
-    }
 }

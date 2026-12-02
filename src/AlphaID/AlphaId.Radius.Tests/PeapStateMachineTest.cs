@@ -187,7 +187,7 @@ public class PeapStateMachineTest
 
         byte[] innerResponse = EapMessage.Build(EapMessage.CodeResponse, 1, payload);
 
-        byte[] extracted = MsChapV2Support.ExtractResponse(innerResponse);
+        byte[] extracted = MsChapV2.ExtractResponse(innerResponse);
 
         // 应产出 50 字节标准 Ms-Chap2-Response：Ident + Value。
         Assert.Equal(50, extracted.Length);
@@ -221,7 +221,7 @@ public class PeapStateMachineTest
         value.CopyTo(payload, 6);
 
         byte[] innerResponse = EapMessage.Build(EapMessage.CodeResponse, 1, payload);
-        byte[] extracted = MsChapV2Support.ExtractResponse(innerResponse);
+        byte[] extracted = MsChapV2.ExtractResponse(innerResponse);
 
         // 公共解析。
         (byte[] parsedPeerChallenge, byte[] parsedNtResponse) = MsChapV2.ParseResponse(extracted);

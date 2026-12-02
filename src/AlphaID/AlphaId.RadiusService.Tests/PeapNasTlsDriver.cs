@@ -342,7 +342,7 @@ public sealed class PeapNasTlsDriver : IDisposable
         byte identifier = NextIdentifier();
 
         // EAP-Message：按 253 字节分片（RFC 3579）。
-        AddEapMessageAttributes(attributes, eapMessage);
+        attributes.AddRange(EapMessage.SplitIntoAttributes(eapMessage));
 
         // State：回带服务端上一轮下发的令牌。
         if (_state != null)
@@ -443,18 +443,6 @@ public sealed class PeapNasTlsDriver : IDisposable
             total += n;
         }
         return total;
-    }
-
-    private static void AddEapMessageAttributes(List<RadiusAttribute> attributes, byte[] eapMessage)
-    {
-        const int maxAttributeValueLength = 253;
-        int offset = 0;
-        while (offset < eapMessage.Length)
-        {
-            int count = Math.Min(maxAttributeValueLength, eapMessage.Length - offset);
-            attributes.Add(new RadiusAttribute(RadiusAttributeType.EapMessage, eapMessage.AsSpan(offset, count)));
-            offset += count;
-        }
     }
 
     public void Dispose()

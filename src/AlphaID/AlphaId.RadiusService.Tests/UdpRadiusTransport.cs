@@ -135,18 +135,7 @@ public sealed class UdpRadiusTransport : IRadiusTransport, IDisposable
     /// 重组 EAP-Message 属性（RFC 3579：EAP-Message 可能按 253 字节拆分为多个属性，按顺序拼接）。
     /// </summary>
     private static byte[] ReassembleEapMessage(RadiusPacket packet)
-    {
-        var parts = packet.GetAttributes(RadiusAttributeType.EapMessage).ToList();
-        int total = parts.Sum(a => a.Value.Length);
-        var buffer = new byte[total];
-        int offset = 0;
-        foreach (var part in parts)
-        {
-            part.Value.CopyTo(buffer, offset);
-            offset += part.Value.Length;
-        }
-        return buffer;
-    }
+        => AlphaId.Radius.Eap.EapMessage.JoinFromAttributes(packet);
 
     public void Dispose() => _udp.Dispose();
 }

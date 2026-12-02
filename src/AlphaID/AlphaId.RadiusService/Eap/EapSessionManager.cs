@@ -81,7 +81,7 @@ public sealed class EapSessionManager(
         EapSession? session = _sessionStore.Get(state);
 
         // 提取 EAP 消息（RFC 3579：EAP-Message 属性可多次出现，需拼接）。
-        byte[] eapMessage = GetEapMessage(request);
+        byte[] eapMessage = EapMessage.JoinFromAttributes(request);
 
         if (session == null)
         {
@@ -153,23 +153,5 @@ public sealed class EapSessionManager(
         return success
             ? RadiusAuthenticationResult.Success()
             : RadiusAuthenticationResult.Fail("PEAP/MS-CHAPv2 认证失败");
-    }
-
-    private static byte[] GetEapMessage(RadiusPacket request)
-    {
-        // RFC 3579：EAP-Message 属性可能分段，需按出现顺序拼接。
-        var eapAttributes = request.GetAttributes(RadiusAttributeType.EapMessage).ToList();
-        if (eapAttributes.Count == 0)
-            return [];
-
-        int totalLength = eapAttributes.Sum(a => a.Value.Length);
-        var result = new byte[totalLength];
-        int offset = 0;
-        foreach (var attr in eapAttributes)
-        {
-            attr.Value.CopyTo(result, offset);
-            offset += attr.Value.Length;
-        }
-        return result;
     }
 }

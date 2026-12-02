@@ -143,23 +143,28 @@ public sealed class PeapNasTlsDriver : IDisposable
         AssertPeapType(nextEapRequest);
 
         // 多轮：把服务端下发的密文喂给客户端 SslStream，取出客户端新密文回送服务端。
+        // 注意：服务端数据「喂入」是一次性的——喂入后即清空，只有拿到新的 nextEapRequest 才重新填充，
+        // 避免客户端暂时无输出时反复喂入同一批数据导致死循环。
         var deadline = DateTime.UtcNow.AddSeconds(30);
         int rounds = 0;
+        byte[] pendingServerData = ExtractPeapPayload(nextEapRequest);
         while (DateTime.UtcNow < deadline && rounds < 500)
         {
             rounds++;
 
-            // 服务端 → 客户端：把 EAP-Request/PEAP 中的 TLS 数据喂给客户端 SslStream。
-            byte[] serverTlsData = ExtractPeapPayload(nextEapRequest);
-            if (serverTlsData.Length > 0)
-                _s2c!.Write(serverTlsData, 0, serverTlsData.Length);
+            // 服务端 → 客户端：把待喂入的 TLS 数据写入客户端 SslStream 管道（一次性）。
+            if (pendingServerData.Length > 0)
+            {
+                _s2c!.Write(pendingServerData, 0, pendingServerData.Length);
+                pendingServerData = [];
+            }
 
             // 客户端 → 服务器：取出客户端新产出的握手数据。
             byte[] clientTlsData = await DrainClientOutputAsync(cancellationToken);
 
             if (clientTlsData.Length == 0)
             {
-                // 客户端暂无输出；若双方均已握手完成则退出。
+                // 客户端暂无输出。若双方均已握手完成则退出，否则等待并继续尝试取客户端输出。
                 if (IsTlsEstablished && _clientHandshakeTask!.IsCompleted)
                     break;
 
@@ -170,6 +175,7 @@ public sealed class PeapNasTlsDriver : IDisposable
             eapResponse = WrapPeapResponse(nextEapRequest[1], clientTlsData);
             nextEapRequest = await RoundTripAsync(eapResponse, cancellationToken);
             AssertPeapType(nextEapRequest);
+            pendingServerData = ExtractPeapPayload(nextEapRequest);
 
             if (IsTlsEstablished && _clientHandshakeTask!.IsCompleted)
                 break;
@@ -182,12 +188,11 @@ public sealed class PeapNasTlsDriver : IDisposable
         if (!IsTlsEstablished)
             throw new InvalidOperationException($"TLS 隧道未能在 {rounds} 轮内建立。");
 
-        // 握手完成那轮，服务端已经隧道下发内层 EAP-Identity 请求密文（在 nextEapRequest 中）。
-        // 将最后一轮密文喂给客户端 SslStream，读回内层请求明文。
-        byte[] trailingTlsData = ExtractPeapPayload(nextEapRequest);
-        if (trailingTlsData.Length > 0)
+        // 握手完成那轮，服务端经隧道下发的收尾密文（服务器 Finished + 内层 EAP-Identity 请求密文）
+        // 若尚未喂给客户端 SslStream，则在此喂入并读回内层请求明文。
+        if (pendingServerData.Length > 0)
         {
-            _s2c!.Write(trailingTlsData, 0, trailingTlsData.Length);
+            _s2c!.Write(pendingServerData, 0, pendingServerData.Length);
             PendingInnerRequest = ReadPlaintextAsync(_clientSsl!);
         }
     }
@@ -485,27 +490,27 @@ public sealed class PeapNasTlsDriver : IDisposable
     /// <summary>
     /// 线程安全的字节管道，支持阻塞读与非阻塞的可用量检查。
     /// </summary>
+    /// <remarks>
+    /// 使用分离的读/写游标（基于 <see cref="Queue{T}"/> 与独立的读缓冲），避免 <see cref="MemoryStream"/>
+    /// 单一 Position 游标在「读未清空即继续写」时造成的读写游标错乱（大证书多 TLS 记录场景下会丢失/错位数据）。
+    /// </remarks>
     private sealed class DuplexPipe : IDisposable
     {
         private readonly object _lock = new();
-        private readonly MemoryStream _buffer = new();
+        private readonly Queue<byte> _buffer = new();
         private bool _closed;
 
         public int ReadAvailable(byte[] buffer)
         {
             lock (_lock)
             {
-                long available = _buffer.Length - _buffer.Position;
-                if (available <= 0)
+                if (_buffer.Count == 0)
                     return 0;
-                int toRead = (int)Math.Min(available, buffer.Length);
-                int n = _buffer.Read(buffer, 0, toRead);
-                if (_buffer.Position == _buffer.Length)
-                {
-                    _buffer.SetLength(0);
-                    _buffer.Position = 0;
-                }
-                return n;
+
+                int toRead = Math.Min(buffer.Length, _buffer.Count);
+                for (int i = 0; i < toRead; i++)
+                    buffer[i] = _buffer.Dequeue();
+                return toRead;
             }
         }
 
@@ -513,20 +518,17 @@ public sealed class PeapNasTlsDriver : IDisposable
         {
             lock (_lock)
             {
-                while (_buffer.Length - _buffer.Position <= 0)
+                while (_buffer.Count == 0)
                 {
                     if (_closed)
                         return 0;
                     Monitor.Wait(_lock);
                 }
-                int toRead = (int)Math.Min(_buffer.Length - _buffer.Position, count);
-                int n = _buffer.Read(buffer, offset, toRead);
-                if (_buffer.Position == _buffer.Length)
-                {
-                    _buffer.SetLength(0);
-                    _buffer.Position = 0;
-                }
-                return n;
+
+                int toRead = Math.Min(count, _buffer.Count);
+                for (int i = 0; i < toRead; i++)
+                    buffer[offset + i] = _buffer.Dequeue();
+                return toRead;
             }
         }
 
@@ -534,10 +536,8 @@ public sealed class PeapNasTlsDriver : IDisposable
         {
             lock (_lock)
             {
-                long pos = _buffer.Position;
-                _buffer.Seek(0, SeekOrigin.End);
-                _buffer.Write(buffer, offset, count);
-                _buffer.Position = pos;
+                for (int i = 0; i < count; i++)
+                    _buffer.Enqueue(buffer[offset + i]);
                 Monitor.PulseAll(_lock);
             }
         }

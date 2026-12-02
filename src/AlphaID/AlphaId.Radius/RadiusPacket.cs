@@ -59,12 +59,22 @@ public sealed class RadiusPacket
     public string? GetString(byte type) => GetAttribute(type)?.GetString();
 
     /// <summary>
+    /// RADIUS 报文（RFC 2865 §3）长度字段为 2 字节，故单报文最大长度为 4096 字节。
+    /// </summary>
+    public const int MaxPacketLength = 4096;
+
+    /// <summary>
     /// 编码为字节序列。
     /// </summary>
+    /// <exception cref="InvalidOperationException">报文长度超过 4096 字节（RADIUS 单报文上限）。</exception>
     public byte[] Encode()
     {
         int attributesLength = Attributes.Sum(a => a.Value.Length + 2);
         int packetLength = 20 + attributesLength;
+
+        if (packetLength > MaxPacketLength)
+            throw new InvalidOperationException(
+                $"RADIUS 报文长度 {packetLength} 超过上限 {MaxPacketLength} 字节，需在上层做 EAP 分片。");
 
         var result = new byte[packetLength];
         result[0] = (byte)Code;

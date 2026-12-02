@@ -127,14 +127,23 @@ public sealed class RadiusUdpServer(
     {
         EapRoundResult result = await _eapSessionManager.ProcessAsync(request, client, cancellationToken);
 
-        RadiusPacket response;
         if (result.Kind == EapRoundKind.Challenge)
         {
-            // Access-Challenge + EAP-Message（可能分片）+ State。
-            var attributes = new List<RadiusAttribute>();
-            AddEapMessageAttributes(attributes, result.EapMessage!);
-            attributes.Add(new RadiusAttribute(RadiusAttributeType.State, result.State!));
-            response = BuildEapResponse(RadiusCode.AccessChallenge, request, attributes, client.SharedSecret);
+            // Access-Challenge + EAP-Message + State。
+            // 当 PEAP TLS 数据超过单报文承载能力时，按 RFC 2716 拆成多个 Access-Challenge 分片逐个发送。
+            byte[] eapMessage = result.EapMessage!;
+            IReadOnlyList<byte[]> fragments = AlphaId.Radius.Eap.PeapFragmentation.Fragment(eapMessage);
+
+            foreach (byte[] fragment in fragments)
+            {
+                var attributes = new List<RadiusAttribute>();
+                AddEapMessageAttributes(attributes, fragment);
+                attributes.Add(new RadiusAttribute(RadiusAttributeType.State, result.State!));
+                RadiusPacket response = BuildEapResponse(RadiusCode.AccessChallenge, request, attributes, client.SharedSecret);
+
+                byte[] responseBytes = response.Encode();
+                await udp.SendAsync(responseBytes, remoteEndPoint, cancellationToken).ConfigureAwait(false);
+            }
         }
         else
         {
@@ -149,11 +158,11 @@ public sealed class RadiusUdpServer(
             AddEapMessageAttributes(attributes, eapFinal);
 
             RadiusCode code = authResult.Succeeded ? RadiusCode.AccessAccept : RadiusCode.AccessReject;
-            response = BuildEapResponse(code, request, attributes, client.SharedSecret);
-        }
+            RadiusPacket response = BuildEapResponse(code, request, attributes, client.SharedSecret);
 
-        byte[] responseBytes = response.Encode();
-        await udp.SendAsync(responseBytes, remoteEndPoint, cancellationToken).ConfigureAwait(false);
+            byte[] responseBytes = response.Encode();
+            await udp.SendAsync(responseBytes, remoteEndPoint, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>

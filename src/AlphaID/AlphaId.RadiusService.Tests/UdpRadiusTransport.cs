@@ -36,7 +36,35 @@ public sealed class UdpRadiusTransport : IRadiusTransport, IDisposable
         await _udp.SendAsync(requestBytes, _serverEndPoint, cancellationToken).ConfigureAwait(false);
 
         // 等待响应。Access-Challenge / Accept / Reject 均为单播回发。
-        // 加超时保护，避免服务器静默丢弃报文时客户端永久阻塞。
+        RadiusPacket response = await ReceiveResponseAsync(request, cancellationToken).ConfigureAwait(false);
+
+        if (response.Code == RadiusCode.AccessChallenge)
+        {
+            // 重组 RADIUS 属性层分片（253 字节 EAP-Message 属性拼接）。
+            byte[] eapMessage = ReassembleEapMessage(response);
+
+            // 若为 PEAP 协议层分片（RFC 2716 flags 的 M 位），继续接收后续 Access-Challenge 分片，
+            // 直到收齐完整 TLS 数据。
+            if (AlphaId.Radius.Eap.PeapFragmentation.NeedsFragmentation(eapMessage)
+                || IsPeapFragment(eapMessage))
+            {
+                eapMessage = await ReassemblePeapFragmentsAsync(request, response, eapMessage, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            byte[]? state = response.GetAttribute(RadiusAttributeType.State)?.Value;
+            return TransportResult.Challenge(eapMessage, state);
+        }
+
+        bool succeeded = response.Code == RadiusCode.AccessAccept;
+        return TransportResult.Final(response.Code, succeeded);
+    }
+
+    /// <summary>
+    /// 接收并校验一个响应报文（Response Authenticator）。
+    /// </summary>
+    private async Task<RadiusPacket> ReceiveResponseAsync(RadiusPacket request, CancellationToken cancellationToken)
+    {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
         UdpReceiveResult receive;
@@ -50,19 +78,45 @@ public sealed class UdpRadiusTransport : IRadiusTransport, IDisposable
         }
 
         RadiusPacket response = RadiusPacketParser.Parse(receive.Buffer);
-
-        // 校验响应认证器（Response Authenticator），确保报文来自持有共享密钥的服务器。
         VerifyResponseAuthenticator(response, request);
+        return response;
+    }
 
-        if (response.Code == RadiusCode.AccessChallenge)
+    /// <summary>
+    /// 判断一个 EAP 报文是否为 PEAP 分片（含 L 或 M 标志位）。
+    /// </summary>
+    private static bool IsPeapFragment(byte[] eapMessage)
+    {
+        if (eapMessage.Length < 6 || eapMessage[4] != AlphaId.Radius.Eap.EapMessage.TypePeap)
+            return false;
+
+        byte flags = eapMessage[5];
+        const byte lengthIncluded = 0x80;
+        const byte moreFragments = 0x40;
+        return (flags & (lengthIncluded | moreFragments)) != 0;
+    }
+
+    /// <summary>
+    /// 重组 PEAP 协议层分片：持续接收 Access-Challenge 分片，直到收齐完整 TLS 数据。
+    /// </summary>
+    private async Task<byte[]> ReassemblePeapFragmentsAsync(
+        RadiusPacket request, RadiusPacket firstResponse, byte[] firstEapMessage, CancellationToken cancellationToken)
+    {
+        var reassembler = new AlphaId.Radius.Eap.PeapFragmentation.Reassembler();
+
+        // 喂入首片。
+        RadiusPacket current = firstResponse;
+        byte[] currentEap = firstEapMessage;
+
+        while (true)
         {
-            byte[] eapMessage = ReassembleEapMessage(response);
-            byte[]? state = response.GetAttribute(RadiusAttributeType.State)?.Value;
-            return TransportResult.Challenge(eapMessage, state);
-        }
+            if (reassembler.TryAppend(currentEap, out byte[] assembled))
+                return assembled;
 
-        bool succeeded = response.Code == RadiusCode.AccessAccept;
-        return TransportResult.Final(response.Code, succeeded);
+            // 继续接收下一个分片。
+            current = await ReceiveResponseAsync(request, cancellationToken).ConfigureAwait(false);
+            currentEap = ReassembleEapMessage(current);
+        }
     }
 
     /// <summary>

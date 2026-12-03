@@ -63,7 +63,7 @@ public sealed class SslStreamPeapTlsHandlerTests
             // 与协调流逻辑无关，固定协议可消除该偶发。
             EnabledSslProtocols = SslProtocols.Tls12,
             RemoteCertificateValidationCallback = (_, _, _, _) => true,
-        });
+        }, TestContext.Current.CancellationToken);
 
         var buf = new byte[8192];
         var deadline = DateTime.UtcNow.AddSeconds(15);
@@ -76,7 +76,7 @@ public sealed class SslStreamPeapTlsHandlerTests
         {
             initial = c2s.ReadAvailable(buf);
             if (initial == 0)
-                await Task.Delay(10);
+                await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
         Assert.True(initial > 0, "客户端未产出 ClientHello");
@@ -106,7 +106,7 @@ public sealed class SslStreamPeapTlsHandlerTests
             if (serverOutput.Length > 0)
                 s2c.Write(serverOutput, 0, serverOutput.Length);
 
-            await Task.Delay(10);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
         if (!clientHandshake.IsCompleted)
@@ -114,7 +114,7 @@ public sealed class SslStreamPeapTlsHandlerTests
             byte[] serverOutput = handler.DrainServerOutput();
             if (serverOutput.Length > 0)
                 s2c.Write(serverOutput, 0, serverOutput.Length);
-            await Task.WhenAny(clientHandshake, Task.Delay(3000));
+            await Task.WhenAny(clientHandshake, Task.Delay(3000, TestContext.Current.CancellationToken));
         }
 
         Assert.True(handler.IsHandshakeComplete, $"服务器握手未完成（{rounds} 轮）");

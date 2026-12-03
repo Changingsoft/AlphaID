@@ -23,7 +23,7 @@ namespace AlphaId.RadiusService;
 /// <para>
 /// 认证依赖（<see cref="IRadiusClientResolver"/>、<see cref="IRadiusAuthenticator"/>、
 /// <see cref="EapSessionManager"/>）为 scoped 生命周期，最终依赖 <c>DbContext</c>（非线程安全）。
-/// 本服务为 singleton 常驻后台，且每报文以 <see cref="Task.Run"/> 并发处理，故不能直接注入这些
+/// 本服务为 singleton 常驻后台，且每报文以 <c>Task.Run</c> 并发处理，故不能直接注入这些
 /// scoped 服务（否则并发请求会共享同一个 DbContext，触发「同一上下文上并发操作」异常）。
 /// 正确做法：每个报文处理时通过 <see cref="IServiceScopeFactory"/> 创建独立 scope 解析依赖。
 /// </para>

@@ -20,14 +20,14 @@ namespace AlphaId.RadiusService.Eap;
 /// <list type="number">
 ///   <item>服务器发出 TLS Start 信号（空负载的 EAP-Request/PEAP）。</item>
 ///   <item>客户端回 ClientHello。</item>
-///   <item>服务器此时启动 <see cref="SslStream.AuthenticateAsServerAsync"/>，产出 ServerHello + 证书等。</item>
+///   <item>服务器此时启动 <c>SslStream.AuthenticateAsServerAsync</c>，产出 ServerHello + 证书等。</item>
 ///   <item>多轮交换握手数据，直至握手完成。</item>
 /// </list>
 /// 之所以在收到 ClientHello 后才启动服务器握手，是因为 .NET <see cref="SslStream"/> 服务器端
 /// 握手是「先读 ClientHello，再写 ServerHello」，必须由客户端先发起。
 /// </para>
 /// <para>
-/// 握手完成后，内层 EAP 通过同步的 <see cref="SslStream.Read"/> / <see cref="SslStream.Write"/>
+/// 握手完成后，内层 EAP 通过同步的 <c>SslStream.Read</c> / <c>SslStream.Write</c>
 /// 在协调流上读写明文。
 /// </para>
 /// </remarks>
@@ -170,7 +170,7 @@ public sealed class SslStreamPeapTlsHandler : IPeapTlsHandler, IDisposable
     ///   <item>SslStream 读取（Read）：从客户端数据队列取数据；若为空则阻塞等待下一轮。</item>
     ///   <item>SslStream 写入（Write）：进入服务器输出队列，由 <see cref="DrainServerOutput"/> 取出。</item>
     /// </list>
-    /// 信号统一使用 <see cref="Monitor.Wait"/> / <see cref="Monitor.PulseAll"/>，保证读写两侧同步。
+    /// 信号统一使用 <c>Monitor.Wait</c> / <c>Monitor.PulseAll</c>，保证读写两侧同步。
     /// </remarks>
     private sealed class CoordinationStream : Stream
     {

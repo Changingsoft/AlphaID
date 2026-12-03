@@ -60,7 +60,7 @@ public sealed class PeapNasTlsDriverTests
         };
 
         // 驱动 PEAP：Identity → 版本协商 → TLS 握手 → 隧道建立。
-        await driver.DriveTlsEstablishmentAsync();
+        await driver.DriveTlsEstablishmentAsync(TestContext.Current.CancellationToken);
 
         Assert.True(driver.IsTlsEstablished, "TLS 隧道未建立");
 
@@ -76,7 +76,7 @@ public sealed class PeapNasTlsDriverTests
             innerIdentityRequest[1],
             [AlphaId.Radius.Eap.EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
 
-        byte[]? innerMsChapChallenge = await driver.SendInnerResponseAsync(innerIdentityResponse);
+        byte[]? innerMsChapChallenge = await driver.SendInnerResponseAsync(innerIdentityResponse, TestContext.Current.CancellationToken);
 
         Assert.NotNull(innerMsChapChallenge);
         Assert.Equal(AlphaId.Radius.Eap.EapMessage.CodeRequest, innerMsChapChallenge![0]);
@@ -100,7 +100,7 @@ public sealed class PeapNasTlsDriverTests
         };
 
         // 完整 PEAP 流程直至隧道建立。
-        await driver.DriveTlsEstablishmentAsync();
+        await driver.DriveTlsEstablishmentAsync(TestContext.Current.CancellationToken);
 
         // 提交内层 EAP-Identity 响应，获得内层 EAP-MSCHAPv2 挑战。
         byte[] innerIdentityRequest = driver.PendingInnerRequest!;
@@ -109,13 +109,13 @@ public sealed class PeapNasTlsDriverTests
             innerIdentityRequest[1],
             [AlphaId.Radius.Eap.EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
 
-        byte[]? innerMsChapChallenge = await driver.SendInnerResponseAsync(innerIdentityResponse);
+        byte[]? innerMsChapChallenge = await driver.SendInnerResponseAsync(innerIdentityResponse, TestContext.Current.CancellationToken);
         Assert.NotNull(innerMsChapChallenge);
         Assert.Equal(AlphaId.Radius.Eap.EapMessage.TypeMsChapV2, innerMsChapChallenge![4]);
 
         // 构造内层 EAP-MSCHAPv2 响应（计算 NT-Response）并提交，服务端应校验通过并最终 Accept。
         byte[] innerMsChapResponse = driver.BuildInnerMsChap2Response(innerMsChapChallenge!);
-        byte[]? nextInner = await driver.SendInnerResponseAsync(innerMsChapResponse);
+        byte[]? nextInner = await driver.SendInnerResponseAsync(innerMsChapResponse, TestContext.Current.CancellationToken);
 
         // 内层 MS-CHAPv2 响应提交后，服务端进入最终验证阶段，应返回 Access-Accept（认证成功）。
         Assert.Null(nextInner);

@@ -61,8 +61,8 @@ public sealed class RadiusAccountingServerIntegrationTests
             byte[] requestBytes = BuildAccountingRequest(1, AccountingStatusType.Start, "sess-001", SharedSecret);
 
             using var udp = new UdpClient(AddressFamily.InterNetwork);
-            await udp.SendAsync(requestBytes, serverEndPoint);
-            UdpReceiveResult response = await udp.ReceiveAsync();
+            await udp.SendAsync(requestBytes, serverEndPoint, TestContext.Current.CancellationToken);
+            UdpReceiveResult response = await udp.ReceiveAsync(TestContext.Current.CancellationToken);
 
             RadiusPacket parsed = RadiusPacketParser.Parse(response.Buffer);
             Assert.Equal(RadiusCode.AccountingResponse, parsed.Code);
@@ -113,14 +113,14 @@ public sealed class RadiusAccountingServerIntegrationTests
             using var udp = new UdpClient(AddressFamily.InterNetwork);
 
             // 首次发送。
-            await udp.SendAsync(requestBytes, serverEndPoint);
-            UdpReceiveResult first = await udp.ReceiveAsync();
+            await udp.SendAsync(requestBytes, serverEndPoint, TestContext.Current.CancellationToken);
+            UdpReceiveResult first = await udp.ReceiveAsync(TestContext.Current.CancellationToken);
             Assert.Equal(RadiusCode.AccountingResponse, RadiusPacketParser.Parse(first.Buffer).Code);
             Assert.Single(accountingStore.Records);
 
             // 重传同一请求（相同 Identifier、Authenticator、源端口）。
-            await udp.SendAsync(requestBytes, serverEndPoint);
-            UdpReceiveResult second = await udp.ReceiveAsync();
+            await udp.SendAsync(requestBytes, serverEndPoint, TestContext.Current.CancellationToken);
+            UdpReceiveResult second = await udp.ReceiveAsync(TestContext.Current.CancellationToken);
             Assert.Equal(RadiusCode.AccountingResponse, RadiusPacketParser.Parse(second.Buffer).Code);
 
             // 关键断言：重传命中缓存，计费存储不应被再次调用。
@@ -168,7 +168,7 @@ public sealed class RadiusAccountingServerIntegrationTests
                 RadiusCode.AccountingRequest, 1, wrongAuthenticator, attributes).Encode();
 
             using var udp = new UdpClient(AddressFamily.InterNetwork);
-            await udp.SendAsync(requestBytes, serverEndPoint);
+            await udp.SendAsync(requestBytes, serverEndPoint, TestContext.Current.CancellationToken);
 
             // 认证器校验失败应静默丢弃，不响应、不记账。
             using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));

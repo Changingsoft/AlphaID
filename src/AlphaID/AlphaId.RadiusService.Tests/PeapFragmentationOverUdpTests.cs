@@ -100,7 +100,7 @@ public sealed class PeapFragmentationOverUdpTests
             };
 
             // 完整 PEAP 认证（TLS 握手经 UDP 多轮 + PEAP 分片重组）。
-            await driver.DriveTlsEstablishmentAsync();
+            await driver.DriveTlsEstablishmentAsync(TestContext.Current.CancellationToken);
             Assert.True(driver.IsTlsEstablished, "超大证书链下 TLS 隧道应建立");
 
             // 内层 EAP-Identity → MS-CHAPv2 挑战。
@@ -109,12 +109,12 @@ public sealed class PeapFragmentationOverUdpTests
                 AlphaId.Radius.Eap.EapMessage.CodeResponse, innerIdentityRequest[1],
                 [AlphaId.Radius.Eap.EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
 
-            byte[]? innerMsChapChallenge = await driver.SendInnerResponseAsync(innerIdentityResponse);
+            byte[]? innerMsChapChallenge = await driver.SendInnerResponseAsync(innerIdentityResponse, TestContext.Current.CancellationToken);
             Assert.NotNull(innerMsChapChallenge);
 
             // 内层 MS-CHAPv2 响应 → Access-Accept。
             byte[] innerMsChapResponse = driver.BuildInnerMsChap2Response(innerMsChapChallenge!);
-            byte[]? nextInner = await driver.SendInnerResponseAsync(innerMsChapResponse);
+            byte[]? nextInner = await driver.SendInnerResponseAsync(innerMsChapResponse, TestContext.Current.CancellationToken);
 
             Assert.Null(nextInner);
             Assert.NotNull(driver.LastFinalResult);

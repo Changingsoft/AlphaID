@@ -77,9 +77,9 @@ public sealed class EfRadiusAccountingStoreTests
                 AccountingStatusType.Start, "sess-001", framedIp: IPAddress.Parse("192.168.1.50"),
                 sessionClass: "auth-0123456789abcdef0123456789abcdef");
 
-            await store.RecordAsync(request, IPAddress.Parse("10.0.0.1"));
+            await store.RecordAsync(request, IPAddress.Parse("10.0.0.1"), TestContext.Current.CancellationToken);
 
-            AccountingSession? saved = await context.AccountingSessions.SingleAsync();
+            AccountingSession? saved = await context.AccountingSessions.SingleAsync(TestContext.Current.CancellationToken);
             Assert.Equal(AccountingStatusType.Start, saved.StatusType);
             Assert.Equal("sess-001", saved.AcctSessionId);
             Assert.Equal("alice", saved.UserName);
@@ -112,9 +112,9 @@ public sealed class EfRadiusAccountingStoreTests
             var packet = new RadiusPacket(RadiusCode.AccountingRequest, 1, new byte[16], attributes);
             RadiusAccountingRequest request = RadiusAccountingRequest.Parse(packet);
 
-            await store.RecordAsync(request, IPAddress.Parse("10.0.0.2"));
+            await store.RecordAsync(request, IPAddress.Parse("10.0.0.2"), TestContext.Current.CancellationToken);
 
-            AccountingSession? saved = await context.AccountingSessions.SingleAsync();
+            AccountingSession? saved = await context.AccountingSessions.SingleAsync(TestContext.Current.CancellationToken);
             Assert.Equal(AccountingStatusType.Stop, saved.StatusType);
             Assert.Equal(300L, saved.SessionTime);
             Assert.Equal(256L, saved.InputOctets);
@@ -133,13 +133,13 @@ public sealed class EfRadiusAccountingStoreTests
             var store = new EfRadiusAccountingStore(context);
 
             // 同一会话依次上报 Start → InterimUpdate → Stop，应各落一条记录。
-            await store.RecordAsync(BuildRequest(AccountingStatusType.Start, "sess-003"), IPAddress.Parse("10.0.0.3"));
-            await store.RecordAsync(BuildRequest(AccountingStatusType.InterimUpdate, "sess-003"), IPAddress.Parse("10.0.0.3"));
-            await store.RecordAsync(BuildRequest(AccountingStatusType.Stop, "sess-003"), IPAddress.Parse("10.0.0.3"));
+            await store.RecordAsync(BuildRequest(AccountingStatusType.Start, "sess-003"), IPAddress.Parse("10.0.0.3"), TestContext.Current.CancellationToken);
+            await store.RecordAsync(BuildRequest(AccountingStatusType.InterimUpdate, "sess-003"), IPAddress.Parse("10.0.0.3"), TestContext.Current.CancellationToken);
+            await store.RecordAsync(BuildRequest(AccountingStatusType.Stop, "sess-003"), IPAddress.Parse("10.0.0.3"), TestContext.Current.CancellationToken);
 
             List<AccountingSession> saved = await context.AccountingSessions
                 .OrderBy(s => s.StatusType)
-                .ToListAsync();
+                .ToListAsync(TestContext.Current.CancellationToken);
 
             Assert.Equal(3, saved.Count);
             Assert.Equal(

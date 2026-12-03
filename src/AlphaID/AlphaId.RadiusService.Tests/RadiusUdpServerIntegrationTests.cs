@@ -94,7 +94,7 @@ public sealed class RadiusUdpServerIntegrationTests
             };
 
             // PEAP：Identity → 版本协商 → TLS 握手（经 UDP 多轮往返）→ 隧道建立。
-            await driver.DriveTlsEstablishmentAsync();
+            await driver.DriveTlsEstablishmentAsync(TestContext.Current.CancellationToken);
             Assert.True(driver.IsTlsEstablished, "TLS 隧道未建立");
 
             // 内层 EAP-Identity 响应 → 内层 EAP-MSCHAPv2 挑战。
@@ -105,13 +105,13 @@ public sealed class RadiusUdpServerIntegrationTests
                 AlphaId.Radius.Eap.EapMessage.CodeResponse, innerIdentityRequest[1],
                 [AlphaId.Radius.Eap.EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
 
-            byte[]? innerMsChapChallenge = await driver.SendInnerResponseAsync(innerIdentityResponse);
+            byte[]? innerMsChapChallenge = await driver.SendInnerResponseAsync(innerIdentityResponse, TestContext.Current.CancellationToken);
             Assert.NotNull(innerMsChapChallenge);
             Assert.Equal(AlphaId.Radius.Eap.EapMessage.TypeMsChapV2, innerMsChapChallenge![4]);
 
             // 内层 EAP-MSCHAPv2 响应（计算 NT-Response）→ 服务端校验 → Access-Accept。
             byte[] innerMsChapResponse = driver.BuildInnerMsChap2Response(innerMsChapChallenge);
-            byte[]? nextInner = await driver.SendInnerResponseAsync(innerMsChapResponse);
+            byte[]? nextInner = await driver.SendInnerResponseAsync(innerMsChapResponse, TestContext.Current.CancellationToken);
 
             Assert.Null(nextInner);
             Assert.NotNull(driver.LastFinalResult);
@@ -162,7 +162,7 @@ public sealed class RadiusUdpServerIntegrationTests
 
             using var udp = new UdpClient(AddressFamily.InterNetwork);
             byte[] requestBytes = request.Encode();
-            await udp.SendAsync(requestBytes, serverEndPoint);
+            await udp.SendAsync(requestBytes, serverEndPoint, TestContext.Current.CancellationToken);
 
             // 服务器应静默丢弃（不响应）。在短超时内不应收到任何报文。
             using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
@@ -240,14 +240,14 @@ public sealed class RadiusUdpServerIntegrationTests
             using var udp = new UdpClient(AddressFamily.InterNetwork);
 
             // 第一次发送。
-            await udp.SendAsync(requestBytes, serverEndPoint);
-            UdpReceiveResult first = await udp.ReceiveAsync();
+            await udp.SendAsync(requestBytes, serverEndPoint, TestContext.Current.CancellationToken);
+            UdpReceiveResult first = await udp.ReceiveAsync(TestContext.Current.CancellationToken);
             Assert.Equal(RadiusCode.AccessAccept, RadiusPacketParser.Parse(first.Buffer).Code);
             Assert.Equal(1, countingAuth.Invocations);
 
             // 重传同一请求（相同 Identifier、Authenticator、源端口）。
-            await udp.SendAsync(requestBytes, serverEndPoint);
-            UdpReceiveResult second = await udp.ReceiveAsync();
+            await udp.SendAsync(requestBytes, serverEndPoint, TestContext.Current.CancellationToken);
+            UdpReceiveResult second = await udp.ReceiveAsync(TestContext.Current.CancellationToken);
             Assert.Equal(RadiusCode.AccessAccept, RadiusPacketParser.Parse(second.Buffer).Code);
 
             // 关键断言：重传命中缓存，认证器不应被再次调用。
@@ -295,8 +295,8 @@ public sealed class RadiusUdpServerIntegrationTests
             var request = new RadiusPacket(RadiusCode.AccessRequest, 1, requestAuthenticator, attributes);
 
             using var udp = new UdpClient(AddressFamily.InterNetwork);
-            await udp.SendAsync(request.Encode(), serverEndPoint);
-            UdpReceiveResult response = await udp.ReceiveAsync();
+            await udp.SendAsync(request.Encode(), serverEndPoint, TestContext.Current.CancellationToken);
+            UdpReceiveResult response = await udp.ReceiveAsync(TestContext.Current.CancellationToken);
 
             RadiusPacket parsed = RadiusPacketParser.Parse(response.Buffer);
             Assert.Equal(RadiusCode.AccessAccept, parsed.Code);
@@ -353,8 +353,8 @@ public sealed class RadiusUdpServerIntegrationTests
             var request = new RadiusPacket(RadiusCode.AccessRequest, 1, requestAuthenticator, attributes);
 
             using var udp = new UdpClient(AddressFamily.InterNetwork);
-            await udp.SendAsync(request.Encode(), serverEndPoint);
-            UdpReceiveResult response = await udp.ReceiveAsync();
+            await udp.SendAsync(request.Encode(), serverEndPoint, TestContext.Current.CancellationToken);
+            UdpReceiveResult response = await udp.ReceiveAsync(TestContext.Current.CancellationToken);
 
             RadiusPacket parsed = RadiusPacketParser.Parse(response.Buffer);
             Assert.Equal(RadiusCode.AccessAccept, parsed.Code);
@@ -428,14 +428,14 @@ public sealed class RadiusUdpServerIntegrationTests
 
             // 首轮请求（Identifier=1）。
             byte[] firstRequest = BuildRequest(1);
-            await udp.SendAsync(firstRequest, serverEndPoint);
-            UdpReceiveResult first = await udp.ReceiveAsync();
+            await udp.SendAsync(firstRequest, serverEndPoint, TestContext.Current.CancellationToken);
+            UdpReceiveResult first = await udp.ReceiveAsync(TestContext.Current.CancellationToken);
             RadiusPacket firstResponse = RadiusPacketParser.Parse(first.Buffer);
             Assert.Equal(RadiusCode.AccessChallenge, firstResponse.Code);
 
             // 重传完全相同的首轮请求（相同 Identifier=1、Authenticator、源端口）。
-            await udp.SendAsync(firstRequest, serverEndPoint);
-            UdpReceiveResult retransmit = await udp.ReceiveAsync();
+            await udp.SendAsync(firstRequest, serverEndPoint, TestContext.Current.CancellationToken);
+            UdpReceiveResult retransmit = await udp.ReceiveAsync(TestContext.Current.CancellationToken);
             RadiusPacket retransmitResponse = RadiusPacketParser.Parse(retransmit.Buffer);
             Assert.Equal(RadiusCode.AccessChallenge, retransmitResponse.Code);
 
@@ -445,8 +445,8 @@ public sealed class RadiusUdpServerIntegrationTests
 
             // 不同 Identifier 的新请求（Identifier=2，其余相同）应视为新轮次，不得命中首轮缓存。
             byte[] nextRequest = BuildRequest(2);
-            await udp.SendAsync(nextRequest, serverEndPoint);
-            UdpReceiveResult differentRound = await udp.ReceiveAsync();
+            await udp.SendAsync(nextRequest, serverEndPoint, TestContext.Current.CancellationToken);
+            UdpReceiveResult differentRound = await udp.ReceiveAsync(TestContext.Current.CancellationToken);
             RadiusPacket differentResponse = RadiusPacketParser.Parse(differentRound.Buffer);
             Assert.Equal(RadiusCode.AccessChallenge, differentResponse.Code);
 
@@ -507,7 +507,7 @@ public sealed class RadiusUdpServerIntegrationTests
                 TransportResult original = originalNullable!.Value;
                 Assert.True(original.IsChallenge);
 
-                TransportResult retransmit = await driver.RetransmitLastAsync();
+                TransportResult retransmit = await driver.RetransmitLastAsync(TestContext.Current.CancellationToken);
 
                 // 关键断言：重传命中缓存，返回与首次完全一致的 EAP-Message 与 State。
                 responsesMatched =
@@ -519,7 +519,7 @@ public sealed class RadiusUdpServerIntegrationTests
                      retransmit.State != null && original.State != null && retransmit.State.SequenceEqual(original.State));
 
                 retransmittedRound = round;
-            });
+            }, TestContext.Current.CancellationToken);
 
             Assert.Equal(2, retransmittedRound);
             Assert.True(responsesMatched, "TLS 握手轮次重传应命中缓存并返回与首次一致的响应。");

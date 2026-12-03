@@ -32,7 +32,7 @@ public class AuthenticatorTest
 
         Assert.True(auth.CanHandle(new RadiusAuthenticationContext { UserName = "alice", Password = "secret" }));
 
-        var result = await auth.AuthenticateAsync(new RadiusAuthenticationContext { UserName = "alice", Password = "secret" });
+        var result = await auth.AuthenticateAsync(new RadiusAuthenticationContext { UserName = "alice", Password = "secret" }, TestContext.Current.CancellationToken);
         Assert.True(result.Succeeded);
     }
 
@@ -42,7 +42,7 @@ public class AuthenticatorTest
         var stub = new StubPasswordAuthenticator { VerifyResult = false };
         var auth = new PapAuthenticator(stub);
 
-        var result = await auth.AuthenticateAsync(new RadiusAuthenticationContext { UserName = "alice", Password = "wrong" });
+        var result = await auth.AuthenticateAsync(new RadiusAuthenticationContext { UserName = "alice", Password = "wrong" }, TestContext.Current.CancellationToken);
         Assert.False(result.Succeeded);
     }
 
@@ -83,7 +83,7 @@ public class AuthenticatorTest
         };
 
         Assert.True(auth.CanHandle(context));
-        var result = await auth.AuthenticateAsync(context);
+        var result = await auth.AuthenticateAsync(context, TestContext.Current.CancellationToken);
         Assert.True(result.Succeeded);
         Assert.NotNull(result.MsChapSuccess);
     }
@@ -103,7 +103,7 @@ public class AuthenticatorTest
             MsChap2Response = response,
         };
 
-        var result = await auth.AuthenticateAsync(context);
+        var result = await auth.AuthenticateAsync(context, TestContext.Current.CancellationToken);
         Assert.False(result.Succeeded);
     }
 
@@ -116,7 +116,7 @@ public class AuthenticatorTest
         var context = new RadiusAuthenticationContext { CallingStationId = "AA:BB:CC:DD:EE:FF" };
         Assert.True(auth.CanHandle(context));
 
-        var result = await auth.AuthenticateAsync(context);
+        var result = await auth.AuthenticateAsync(context, TestContext.Current.CancellationToken);
         Assert.True(result.Succeeded);
     }
 
@@ -129,7 +129,7 @@ public class AuthenticatorTest
         var context = new RadiusAuthenticationContext { UserName = "aabbccddeeff" };
         Assert.True(auth.CanHandle(context));
 
-        var result = await auth.AuthenticateAsync(context);
+        var result = await auth.AuthenticateAsync(context, TestContext.Current.CancellationToken);
         Assert.False(result.Succeeded);
     }
 

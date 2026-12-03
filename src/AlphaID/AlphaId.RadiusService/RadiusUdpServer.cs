@@ -186,6 +186,21 @@ public sealed class RadiusUdpServer(
 
     private async Task HandleEapPacketAsync(UdpClient udp, RadiusPacket request, RadiusClient client, IPEndPoint remoteEndPoint, EapSessionManager eapSessionManager, CancellationToken cancellationToken)
     {
+        // 请求重传去重（RFC 2865 §2.5）：EAP 状态机对重复驱动是非幂等的（TLS 有状态、
+        // 内层 MS-CHAPv2 每次随机生成新挑战），故须在驱动状态机之前先查响应缓存，
+        // 命中则原样重发首次响应序列，避免重复推进状态机破坏会话一致性。
+        string fingerprint = RadiusResponseCache.BuildFingerprint(
+            remoteEndPoint.Address, remoteEndPoint.Port, request.Identifier, request.Authenticator);
+
+        IReadOnlyList<byte[]>? cachedResponses = _responseCache.TryGetSequence(fingerprint);
+        if (cachedResponses != null)
+        {
+            logger.LogDebug("命中响应缓存，直接重发 EAP 响应序列（去重）来自 {Remote} 的重传请求", remoteEndPoint);
+            foreach (byte[] cachedResponse in cachedResponses)
+                await udp.SendAsync(cachedResponse, remoteEndPoint, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         EapRoundResult result = await eapSessionManager.ProcessAsync(request, client, remoteEndPoint.Address, cancellationToken);
 
         if (result.Kind == EapRoundKind.Challenge)
@@ -195,6 +210,7 @@ public sealed class RadiusUdpServer(
             byte[] eapMessage = result.EapMessage!;
             IReadOnlyList<byte[]> fragments = AlphaId.Radius.Eap.PeapFragmentation.Fragment(eapMessage);
 
+            var responseBytesList = new List<byte[]>(fragments.Count);
             foreach (byte[] fragment in fragments)
             {
                 var attributes = new List<RadiusAttribute>();
@@ -203,8 +219,12 @@ public sealed class RadiusUdpServer(
                 RadiusPacket response = BuildEapResponse(RadiusCode.AccessChallenge, request, attributes, client.SharedSecret);
 
                 byte[] responseBytes = response.Encode();
+                responseBytesList.Add(responseBytes);
                 await udp.SendAsync(responseBytes, remoteEndPoint, cancellationToken).ConfigureAwait(false);
             }
+
+            // 缓存完整分片序列，供重传请求原样重发。
+            _responseCache.Store(fingerprint, responseBytesList);
         }
         else
         {
@@ -222,6 +242,8 @@ public sealed class RadiusUdpServer(
             RadiusPacket response = BuildEapResponse(code, request, attributes, client.SharedSecret);
 
             byte[] responseBytes = response.Encode();
+            // 最终轮同样缓存，供重传请求重发（避免重复执行内层认证副作用）。
+            _responseCache.Store(fingerprint, responseBytes);
             await udp.SendAsync(responseBytes, remoteEndPoint, cancellationToken).ConfigureAwait(false);
         }
     }

@@ -61,7 +61,24 @@ public sealed class RadiusResponseCache
     /// <summary>
     /// 尝试获取已缓存的响应字节；未命中或已过期返回 null。
     /// </summary>
+    /// <remarks>
+    /// 仅当缓存条目为单响应（通过 <see cref="Store(string, byte[])"/> 写入）时返回该响应；
+    /// 若条目为分片序列（通过 <see cref="Store(string, IReadOnlyList{byte[]})"/> 写入），返回 null，
+    /// 应改调 <see cref="TryGetSequence"/> 取完整序列。
+    /// </remarks>
     public byte[]? TryGet(string fingerprint)
+    {
+        return TryGetSequence(fingerprint) is { Count: 1 } single ? single[0] : null;
+    }
+
+    /// <summary>
+    /// 尝试获取已缓存的响应序列；未命中或已过期返回 null。
+    /// </summary>
+    /// <remarks>
+    /// 返回序列即为首次处理该请求时下发的完整响应序列（单响应为单元素序列，分片响应为多元素序列）。
+    /// 调用方应原样重发整个序列，保证重传响应与首次完全一致。
+    /// </remarks>
+    public IReadOnlyList<byte[]>? TryGetSequence(string fingerprint)
     {
         CleanupExpired();
 
@@ -72,7 +89,7 @@ public sealed class RadiusResponseCache
                 _entries.TryRemove(fingerprint, out _);
                 return null;
             }
-            return entry.Response;
+            return entry.Responses;
         }
 
         return null;
@@ -81,9 +98,25 @@ public sealed class RadiusResponseCache
     /// <summary>
     /// 缓存一个请求的响应字节。
     /// </summary>
+    /// <remarks>等价于缓存一个单元素响应序列，见 <see cref="Store(string, IReadOnlyList{byte[]})"/>。</remarks>
     public void Store(string fingerprint, byte[] response)
     {
-        _entries[fingerprint] = new CacheEntry(response, DateTimeOffset.UtcNow);
+        Store(fingerprint, [response]);
+    }
+
+    /// <summary>
+    /// 缓存一个请求的响应序列（一个或多个响应字节，按发送顺序）。
+    /// </summary>
+    /// <remarks>
+    /// EAP 挑战轮的一个逻辑响应可能因 PEAP TLS 数据过大被拆成多个 Access-Challenge 分片，
+    /// 需把完整分片序列作为整体缓存；重传命中后按原顺序重发全部片段，保证与首次响应一致。
+    /// </remarks>
+    public void Store(string fingerprint, IReadOnlyList<byte[]> responses)
+    {
+        if (responses.Count == 0)
+            throw new ArgumentException("响应序列不能为空。", nameof(responses));
+
+        _entries[fingerprint] = new CacheEntry(responses, DateTimeOffset.UtcNow);
     }
 
     private void CleanupExpired()
@@ -105,5 +138,5 @@ public sealed class RadiusResponseCache
         }
     }
 
-    private sealed record CacheEntry(byte[] Response, DateTimeOffset CreatedAt);
+    private sealed record CacheEntry(IReadOnlyList<byte[]> Responses, DateTimeOffset CreatedAt);
 }

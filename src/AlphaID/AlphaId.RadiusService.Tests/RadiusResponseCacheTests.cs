@@ -84,4 +84,66 @@ public sealed class RadiusResponseCacheTests
 
         Assert.Equal([2, 2, 2], cache.TryGet(fingerprint));
     }
+
+    [Fact]
+    public void StoreSequence_TryGetSequence_ReturnsSequence()
+    {
+        var cache = new RadiusResponseCache(ttlSeconds: 10);
+        string fingerprint = RadiusResponseCache.BuildFingerprint(Ip, Port, Identifier, Authenticator);
+        IReadOnlyList<byte[]> fragments = [[1, 2], [3, 4, 5], [6]];
+
+        cache.Store(fingerprint, fragments);
+
+        IReadOnlyList<byte[]>? result = cache.TryGetSequence(fingerprint);
+        Assert.NotNull(result);
+        Assert.Equal(3, result!.Count);
+        Assert.Equal([1, 2], result[0]);
+        Assert.Equal([3, 4, 5], result[1]);
+        Assert.Equal([6], result[2]);
+    }
+
+    [Fact]
+    public void StoreSequence_SingleElement_TryGet_ReturnsSingleResponse()
+    {
+        var cache = new RadiusResponseCache(ttlSeconds: 10);
+        string fingerprint = RadiusResponseCache.BuildFingerprint(Ip, Port, Identifier, Authenticator);
+
+        cache.Store(fingerprint, new List<byte[]> { new byte[] { 7, 8 } });
+
+        // 单元素序列视为单响应，TryGet 应返回该响应。
+        Assert.Equal(new byte[] { 7, 8 }, cache.TryGet(fingerprint));
+    }
+
+    [Fact]
+    public void StoreSequence_MultiElement_TryGet_ReturnsNull()
+    {
+        var cache = new RadiusResponseCache(ttlSeconds: 10);
+        string fingerprint = RadiusResponseCache.BuildFingerprint(Ip, Port, Identifier, Authenticator);
+
+        cache.Store(fingerprint, new List<byte[]> { new byte[] { 1 }, new byte[] { 2 } });
+
+        // 多元素序列非单响应，TryGet 应返回 null，须用 TryGetSequence。
+        Assert.Null(cache.TryGet(fingerprint));
+    }
+
+    [Fact]
+    public void StoreSequence_EmptySequence_Throws()
+    {
+        var cache = new RadiusResponseCache(ttlSeconds: 10);
+        string fingerprint = RadiusResponseCache.BuildFingerprint(Ip, Port, Identifier, Authenticator);
+
+        Assert.Throws<ArgumentException>(() => cache.Store(fingerprint, new List<byte[]>()));
+    }
+
+    [Fact]
+    public void TryGetSequence_ExpiredEntry_ReturnsNull()
+    {
+        var cache = new RadiusResponseCache(ttlSeconds: 1);
+        string fingerprint = RadiusResponseCache.BuildFingerprint(Ip, Port, Identifier, Authenticator);
+        cache.Store(fingerprint, new List<byte[]> { new byte[] { 1 }, new byte[] { 2 } });
+
+        Thread.Sleep(1100);
+
+        Assert.Null(cache.TryGetSequence(fingerprint));
+    }
 }

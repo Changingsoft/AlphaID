@@ -94,6 +94,23 @@ public sealed class PeapNasTlsDriver : IDisposable
     /// </remarks>
     public async Task DriveTlsEstablishmentAsync(CancellationToken cancellationToken = default)
     {
+        await DriveTlsEstablishmentAsync(onRoundCompleted: null, cancellationToken);
+    }
+
+    /// <summary>
+    /// 发起 PEAP 认证：完成 Identity → PEAP 版本 → TLS 握手，直至隧道建立。
+    /// </summary>
+    /// <param name="onRoundCompleted">
+    /// 可选回调，在 TLS 握手每一轮 <see cref="RoundTripAsync"/> 完成后调用，参数为已完成的轮次序号（从 1 开始）。
+    /// 用于测试在握手过程中插入重传验证等操作。
+    /// </param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <remarks>
+    /// 服务端由 <see cref="EapSessionManager.ProcessAsync"/> 逐轮驱动；驱动侧每轮构造 Access-Request，
+    /// 解析 Access-Challenge，提取 EAP-Message（含分片重组），用真实 SslStream 客户端与服务端 TLS handler 对握。
+    /// </remarks>
+    public async Task DriveTlsEstablishmentAsync(Func<int, Task>? onRoundCompleted, CancellationToken cancellationToken = default)
+    {
         // 第一轮：直接提交 EAP-Response/Identity（真实 supplicant 主动发起，标识符回显 0）。
         // 服务器据此进入 Identity 分支，下发 PEAP 版本协商请求。
         var identityResponse = EapMessage.Build(
@@ -112,7 +129,7 @@ public sealed class PeapNasTlsDriver : IDisposable
         AssertPeapType(eapRequest);
 
         // 现在启动客户端 SslStream 握手，与服务端 TLS handler 多轮对握。
-        await DriveTlsHandshakeAsync(eapRequest, cancellationToken);
+        await DriveTlsHandshakeAsync(eapRequest, onRoundCompleted, cancellationToken);
     }
 
     /// <summary>
@@ -120,7 +137,7 @@ public sealed class PeapNasTlsDriver : IDisposable
     /// 握手完成后，服务端会经隧道主动下发内层 EAP-Identity 请求（密文），本方法将其喂给客户端 SslStream
     /// 并读回内层明文，存入 <see cref="PendingInnerRequest"/> 供 <see cref="SendInnerResponseAsync"/> 使用。
     /// </summary>
-    private async Task DriveTlsHandshakeAsync(byte[] tlsStartRequest, CancellationToken cancellationToken)
+    private async Task DriveTlsHandshakeAsync(byte[] tlsStartRequest, Func<int, Task>? onRoundCompleted, CancellationToken cancellationToken)
     {
         // 服务端已发出 TLS Start（空负载），客户端据此启动 SslStream 客户端。
         _c2s = new DuplexPipe();
@@ -141,6 +158,10 @@ public sealed class PeapNasTlsDriver : IDisposable
 
         byte[] nextEapRequest = await RoundTripAsync(eapResponse, cancellationToken);
         AssertPeapType(nextEapRequest);
+
+        int roundIndex = 1;
+        if (onRoundCompleted != null)
+            await onRoundCompleted(roundIndex);
 
         // 多轮：把服务端下发的密文喂给客户端 SslStream，取出客户端新密文回送服务端。
         // 注意：服务端数据「喂入」是一次性的——喂入后即清空，只有拿到新的 nextEapRequest 才重新填充，
@@ -176,6 +197,10 @@ public sealed class PeapNasTlsDriver : IDisposable
             nextEapRequest = await RoundTripAsync(eapResponse, cancellationToken);
             AssertPeapType(nextEapRequest);
             pendingServerData = ExtractPeapPayload(nextEapRequest);
+
+            roundIndex++;
+            if (onRoundCompleted != null)
+                await onRoundCompleted(roundIndex);
 
             if (IsTlsEstablished && _clientHandshakeTask!.IsCompleted)
                 break;
@@ -318,8 +343,10 @@ public sealed class PeapNasTlsDriver : IDisposable
     private async Task<byte[]> RoundTripAsync(byte[] eapMessage, CancellationToken cancellationToken)
     {
         RadiusPacket request = BuildAccessRequest(eapMessage);
+        _lastRequest = request;
 
         TransportResult result = await _transport.SendAsync(request, cancellationToken);
+        _lastResult = result;
 
         if (!result.IsChallenge || result.EapMessage == null)
             throw new InvalidOperationException($"期望 Access-Challenge，实际 Code={result.Code}（Succeeded={result.Succeeded}）。");
@@ -329,6 +356,34 @@ public sealed class PeapNasTlsDriver : IDisposable
         _lastEapRequestId = result.EapMessage[1];
         return result.EapMessage;
     }
+
+    /// <summary>最近一次经 <see cref="RoundTripAsync"/> 发送的 Access-Request（用于重传去重测试）。</summary>
+    private RadiusPacket? _lastRequest;
+
+    /// <summary>最近一次 <see cref="RoundTripAsync"/> 收到的响应结果（用于与重传响应比对一致性）。</summary>
+    private TransportResult? _lastResult;
+
+    /// <summary>
+    /// 重传最近一次发送的 Access-Request（相同 Identifier、Authenticator、源端口，不递增 Identifier），
+    /// 返回服务端对重传请求的响应。用于验证服务端响应缓存对 TLS 握手轮次的重传去重。
+    /// </summary>
+    /// <remarks>
+    /// 服务端命中响应缓存时应返回与首次完全一致的响应（<see cref="TransportResult.EapMessage"/> 与
+    /// <see cref="TransportResult.State"/> 均相同），而非重新驱动 PEAP 状态机。
+    /// </remarks>
+    public async Task<TransportResult> RetransmitLastAsync(CancellationToken cancellationToken = default)
+    {
+        if (_lastRequest == null)
+            throw new InvalidOperationException("尚无已发送的请求可重传。");
+
+        return await _transport.SendAsync(_lastRequest, cancellationToken);
+    }
+
+    /// <summary>
+    /// 获取最近一次 <see cref="RoundTripAsync"/> 的响应结果，用于与 <see cref="RetransmitLastAsync"/>
+    /// 的重传响应比对一致性。
+    /// </summary>
+    public TransportResult? LastRoundResult => _lastResult;
 
     /// <summary>服务端最近一次外层 EAP-Request 的标识符（客户端响应必须回显）。</summary>
     private byte _lastEapRequestId;

@@ -54,6 +54,12 @@ public sealed class RadiusAccountingRequest
     public IPAddress? NasIpAddress { get; init; }
 
     /// <summary>
+    /// 认证时下发的 Class 属性（RFC 2865 §5.25），由 NAS 在计费报文中原样回传，
+    /// 用于把计费记录关联到对应的认证会话。
+    /// </summary>
+    public string? SessionClass { get; init; }
+
+    /// <summary>
     /// 从 Accounting-Request 报文解析计费上下文。
     /// </summary>
     /// <param name="packet">Accounting-Request 报文。</param>
@@ -86,6 +92,7 @@ public sealed class RadiusAccountingRequest
                             ?? packet.GetString(RadiusAttributeType.NasPortId),
             FramedIpAddress = GetIpAddress(packet, RadiusAttributeType.FramedIpAddress),
             NasIpAddress = GetIpAddress(packet, RadiusAttributeType.NasIpAddress),
+            SessionClass = packet.GetString(RadiusAttributeType.Class),
         };
     }
 

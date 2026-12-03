@@ -40,7 +40,8 @@ public sealed class EfRadiusAccountingStoreTests
         AccountingStatusType statusType,
         string sessionId,
         string? userName = "alice",
-        IPAddress? framedIp = null)
+        IPAddress? framedIp = null,
+        string? sessionClass = null)
     {
         var packet = new RadiusPacket(
             RadiusCode.AccountingRequest,
@@ -58,6 +59,9 @@ public sealed class EfRadiusAccountingStoreTests
         if (framedIp != null)
             packet.Attributes.Add(new RadiusAttribute(RadiusAttributeType.FramedIpAddress, framedIp.GetAddressBytes()));
 
+        if (sessionClass != null)
+            packet.Attributes.Add(new RadiusAttribute(RadiusAttributeType.Class, sessionClass));
+
         return RadiusAccountingRequest.Parse(packet);
     }
 
@@ -70,7 +74,8 @@ public sealed class EfRadiusAccountingStoreTests
         {
             var store = new EfRadiusAccountingStore(context);
             RadiusAccountingRequest request = BuildRequest(
-                AccountingStatusType.Start, "sess-001", framedIp: IPAddress.Parse("192.168.1.50"));
+                AccountingStatusType.Start, "sess-001", framedIp: IPAddress.Parse("192.168.1.50"),
+                sessionClass: "auth-0123456789abcdef0123456789abcdef");
 
             await store.RecordAsync(request, IPAddress.Parse("10.0.0.1"));
 
@@ -80,6 +85,7 @@ public sealed class EfRadiusAccountingStoreTests
             Assert.Equal("alice", saved.UserName);
             Assert.Equal(IPAddress.Parse("192.168.1.50"), saved.FramedIpAddress);
             Assert.Equal(IPAddress.Parse("10.0.0.1"), saved.NasSourceIpAddress);
+            Assert.Equal("auth-0123456789abcdef0123456789abcdef", saved.SessionClass);
         }
     }
 

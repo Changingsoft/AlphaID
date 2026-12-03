@@ -259,6 +259,127 @@ public sealed class RadiusUdpServerIntegrationTests
     }
 
     [Fact]
+    public async Task PapRequest_Success_ReturnsClassAttribute_ForAccountingCorrelation()
+    {
+        // 认证成功时 Access-Accept 应下发 Class 属性（认证会话标识），供 NAS 在后续
+        // Accounting-Request 中回传以关联计费记录（RFC 2865 §5.25）。
+        var client = new RadiusClient("simulated-nas", "127.0.0.1", SharedSecret);
+        var (scopeFactory, _) = RadiusTestServiceFactory.Build(
+            client, new StubPasswordAuthenticator(), new TestCertificateProvider(),
+            [new CountingPapAuthenticator()]);
+
+        var server = new RadiusUdpServer(
+            scopeFactory,
+            new RadiusResponseCache(),
+            Options.Create(new RadiusServerOptions()),
+            NullLogger<RadiusUdpServer>.Instance)
+        {
+            ListenEndPoint = new IPEndPoint(IPAddress.Loopback, 0),
+        };
+
+        await server.StartAsync(CancellationToken.None);
+
+        try
+        {
+            IPEndPoint serverEndPoint = server.ActualEndPoint!;
+
+            byte[] requestAuthenticator = RadiusAuthenticator.CreateRequest();
+            byte[] encryptedPassword = RadiusAuthenticator.EncryptPassword("password123", SharedSecret, requestAuthenticator);
+
+            var attributes = new List<RadiusAttribute>
+            {
+                new(RadiusAttributeType.UserName, "alice"),
+                new(RadiusAttributeType.UserPassword, encryptedPassword),
+            };
+            var request = new RadiusPacket(RadiusCode.AccessRequest, 1, requestAuthenticator, attributes);
+
+            using var udp = new UdpClient(AddressFamily.InterNetwork);
+            await udp.SendAsync(request.Encode(), serverEndPoint);
+            UdpReceiveResult response = await udp.ReceiveAsync();
+
+            RadiusPacket parsed = RadiusPacketParser.Parse(response.Buffer);
+            Assert.Equal(RadiusCode.AccessAccept, parsed.Code);
+
+            // 断言：Access-Accept 携带 Class 属性，值为「auth-」前缀 + 32 位十六进制 GUID。
+            RadiusAttribute? classAttr = parsed.GetAttribute(RadiusAttributeType.Class);
+            Assert.NotNull(classAttr);
+            string classValue = classAttr!.GetString();
+            Assert.StartsWith("auth-", classValue);
+            Assert.Equal(37, classValue.Length); // "auth-" (5) + 32 hex
+        }
+        finally
+        {
+            await server.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Theory]
+    [InlineData(0, false)]    // 默认 0：不下发 Acct-Interim-Interval。
+    [InlineData(300, true)]   // 配置 300 秒：下发且值正确编码为 4 字节大端。
+    [InlineData(86400, true)] // 大值（> 65535）验证 4 字节大端编码正确性。
+    public async Task PapRequest_Success_IssuesAcctInterimInterval_WhenConfigured(int intervalSeconds, bool shouldIssue)
+    {
+        // 认证成功时，若配置了计费更新间隔，Access-Accept 应下发 Acct-Interim-Interval（RFC 2869 §5.28）。
+        var client = new RadiusClient("simulated-nas", "127.0.0.1", SharedSecret);
+        var (scopeFactory, _) = RadiusTestServiceFactory.Build(
+            client, new StubPasswordAuthenticator(), new TestCertificateProvider(),
+            [new CountingPapAuthenticator()]);
+
+        var options = new RadiusServerOptions { AccountingInterimIntervalSeconds = intervalSeconds };
+        var server = new RadiusUdpServer(
+            scopeFactory,
+            new RadiusResponseCache(),
+            Options.Create(options),
+            NullLogger<RadiusUdpServer>.Instance)
+        {
+            ListenEndPoint = new IPEndPoint(IPAddress.Loopback, 0),
+        };
+
+        await server.StartAsync(CancellationToken.None);
+
+        try
+        {
+            IPEndPoint serverEndPoint = server.ActualEndPoint!;
+
+            byte[] requestAuthenticator = RadiusAuthenticator.CreateRequest();
+            byte[] encryptedPassword = RadiusAuthenticator.EncryptPassword("password123", SharedSecret, requestAuthenticator);
+
+            var attributes = new List<RadiusAttribute>
+            {
+                new(RadiusAttributeType.UserName, "alice"),
+                new(RadiusAttributeType.UserPassword, encryptedPassword),
+            };
+            var request = new RadiusPacket(RadiusCode.AccessRequest, 1, requestAuthenticator, attributes);
+
+            using var udp = new UdpClient(AddressFamily.InterNetwork);
+            await udp.SendAsync(request.Encode(), serverEndPoint);
+            UdpReceiveResult response = await udp.ReceiveAsync();
+
+            RadiusPacket parsed = RadiusPacketParser.Parse(response.Buffer);
+            Assert.Equal(RadiusCode.AccessAccept, parsed.Code);
+
+            RadiusAttribute? intervalAttr = parsed.GetAttribute(RadiusAttributeType.AcctInterimInterval);
+            if (shouldIssue)
+            {
+                Assert.NotNull(intervalAttr);
+                byte[] value = intervalAttr!.Value;
+                Assert.Equal(4, value.Length);
+                // 4 字节大端解码。
+                int actual = (value[0] << 24) | (value[1] << 16) | (value[2] << 8) | value[3];
+                Assert.Equal(intervalSeconds, actual);
+            }
+            else
+            {
+                Assert.Null(intervalAttr);
+            }
+        }
+        finally
+        {
+            await server.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
     public async Task EapRequest_Retransmitted_ReturnsIdenticalResponse_AndDifferentIdentifier_DoesNotCollide()
     {
         // 构造服务端（EAP 路径）。

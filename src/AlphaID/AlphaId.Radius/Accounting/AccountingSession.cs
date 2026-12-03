@@ -55,6 +55,7 @@ public class AccountingSession
         FramedIpAddress = request.FramedIpAddress;
         NasIpAddress = request.NasIpAddress ?? nasIpAddress;
         NasSourceIpAddress = nasIpAddress;
+        SessionClass = request.SessionClass;
         WhenRecorded = DateTimeOffset.UtcNow;
     }
 
@@ -108,6 +109,9 @@ public class AccountingSession
 
     /// <summary>发起报文的 NAS 套接字源 IP。</summary>
     public IPAddress? NasSourceIpAddress { get; protected set; }
+
+    /// <summary>认证时下发的 Class 属性值，用于关联认证会话（RFC 2865 §5.25）。</summary>
+    public string? SessionClass { get; protected set; }
 
     /// <summary>记录写入时间（UTC）。</summary>
     public DateTimeOffset WhenRecorded { get; protected set; }

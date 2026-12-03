@@ -238,6 +238,13 @@ public sealed class RadiusUdpServer(
                 : AlphaId.Radius.Eap.EapMessage.Build(AlphaId.Radius.Eap.EapMessage.CodeFailure, 0);
             attributes.AddRange(EapMessage.SplitIntoAttributes(eapFinal));
 
+            // 认证成功时下发 Class，供后续计费报文回传关联（RFC 2865 §5.25）。
+            if (authResult.Succeeded)
+            {
+                attributes.Add(new RadiusAttribute(RadiusAttributeType.Class, BuildAuthenticationClass()));
+                AddAcctInterimInterval(attributes);
+            }
+
             RadiusCode code = authResult.Succeeded ? RadiusCode.AccessAccept : RadiusCode.AccessReject;
             RadiusPacket response = BuildEapResponse(code, request, attributes, client.SharedSecret);
 
@@ -323,11 +330,19 @@ public sealed class RadiusUdpServer(
         };
     }
 
-    private static RadiusPacket BuildResponse(RadiusPacket request, RadiusClient client, RadiusAuthenticationResult authResult)
+    private RadiusPacket BuildResponse(RadiusPacket request, RadiusClient client, RadiusAuthenticationResult authResult)
     {
         RadiusCode code = authResult.Succeeded ? RadiusCode.AccessAccept : RadiusCode.AccessReject;
 
         var attributes = new List<RadiusAttribute>();
+
+        // 认证成功时下发 Class 属性，承载本次认证的会话标识；NAS 会在后续 Accounting-Request
+        // 中按 RFC 2865 §5.25 原样回传该 Class，从而把计费记录关联到本次认证。
+        if (authResult.Succeeded)
+        {
+            attributes.Add(new RadiusAttribute(RadiusAttributeType.Class, BuildAuthenticationClass()));
+            AddAcctInterimInterval(attributes);
+        }
 
         // 回复消息。
         if (authResult.ReplyMessage != null)
@@ -342,6 +357,35 @@ public sealed class RadiusUdpServer(
             code, request.Identifier, request.Authenticator, attributes, client.SharedSecret);
 
         return new RadiusPacket(code, request.Identifier, responseAuthenticator, attributes);
+    }
+
+    /// <summary>
+    /// 生成一个认证会话标识（Class 属性值），用于在认证成功时下发、并在计费报文中回传关联。
+    /// </summary>
+    /// <remarks>
+    /// 采用带前缀的 GUID（无连字符小写十六进制），保证全局唯一且可辨识来源。
+    /// 该标识同时是未来「认证会话表」的潜在关联键。
+    /// </remarks>
+    private static string BuildAuthenticationClass() => $"auth-{Guid.NewGuid():N}";
+
+    /// <summary>
+    /// 认证成功时，若配置了计费更新间隔，则下发 Acct-Interim-Interval 属性（RFC 2869 §5.28），
+    /// 指示 NAS 按该周期（秒）上报 Interim-Update 计费报文。
+    /// </summary>
+    private void AddAcctInterimInterval(List<RadiusAttribute> attributes)
+    {
+        int interval = _options.AccountingInterimIntervalSeconds;
+        if (interval <= 0)
+            return;
+
+        // Acct-Interim-Interval 为 4 字节大端无符号整数（RFC 2869 §5.28）。
+        attributes.Add(new RadiusAttribute(RadiusAttributeType.AcctInterimInterval,
+        [
+            (byte)(interval >> 24),
+            (byte)(interval >> 16),
+            (byte)(interval >> 8),
+            (byte)interval,
+        ]));
     }
 
     /// <summary>

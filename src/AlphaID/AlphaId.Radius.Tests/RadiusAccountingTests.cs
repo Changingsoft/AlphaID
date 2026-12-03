@@ -96,6 +96,7 @@ public class RadiusAccountingTests
                 new RadiusAttribute(RadiusAttributeType.AcctOutputPackets, new byte[] { 0, 0, 0, 20 }),
                 new RadiusAttribute(RadiusAttributeType.CallingStationId, "AA:BB:CC:DD:EE:FF"),
                 new RadiusAttribute(RadiusAttributeType.FramedIpAddress, new byte[] { 192, 168, 1, 100 }),
+                new RadiusAttribute(RadiusAttributeType.Class, "auth-abc123def456"),
             ]);
 
         RadiusAccountingRequest result = RadiusAccountingRequest.Parse(packet);
@@ -111,6 +112,7 @@ public class RadiusAccountingTests
         Assert.Null(result.TerminateCause);
         Assert.Equal("AA:BB:CC:DD:EE:FF", result.CallingStationId);
         Assert.Equal(System.Net.IPAddress.Parse("192.168.1.100"), result.FramedIpAddress);
+        Assert.Equal("auth-abc123def456", result.SessionClass);
     }
 
     [Fact]

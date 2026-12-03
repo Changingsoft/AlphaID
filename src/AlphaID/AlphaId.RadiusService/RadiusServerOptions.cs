@@ -38,6 +38,13 @@ public class RadiusServerOptions
     public int ResponseCacheTtlSeconds { get; set; } = 10;
 
     /// <summary>
+    /// 计费更新间隔（秒）。认证成功（Access-Accept）时下发给 NAS 的
+    /// Acct-Interim-Interval 属性（RFC 2869 §5.28），指示 NAS 每隔该周期上报一次
+    /// Interim-Update 计费报文。默认 0 表示不下发该属性（由 NAS 自行决定或采用其默认值）。
+    /// </summary>
+    public int AccountingInterimIntervalSeconds { get; set; } = 0;
+
+    /// <summary>
     /// EAP 会话 State 令牌的 HMAC-SHA256 签名密钥（防伪造）。
     /// </summary>
     /// <remarks>

@@ -62,6 +62,7 @@ public class RadiusDbContext(DbContextOptions<RadiusDbContext> options) : DbCont
 
             e.Property(p => p.AcctSessionId).HasMaxLength(128).IsUnicode(false);
             e.Property(p => p.UserName).HasMaxLength(256).IsUnicode(false);
+            e.Property(p => p.SessionClass).HasMaxLength(64).IsUnicode(false);
             e.Property(p => p.CallingStationId).HasMaxLength(128).IsUnicode(false);
             e.Property(p => p.CalledStationId).HasMaxLength(128).IsUnicode(false);
             e.Property(p => p.NasIdentifier).HasMaxLength(256).IsUnicode(false);
@@ -82,6 +83,7 @@ public class RadiusDbContext(DbContextOptions<RadiusDbContext> options) : DbCont
 
             // 常用查询路径：按会话、按用户名、按时间、按状态、按主叫站。
             e.HasIndex(p => p.AcctSessionId);
+            e.HasIndex(p => p.SessionClass);
             e.HasIndex(p => p.UserName);
             e.HasIndex(p => p.WhenRecorded);
             e.HasIndex(p => p.StatusType);

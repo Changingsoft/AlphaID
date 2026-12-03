@@ -83,6 +83,11 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
                     b.Property<long?>("OutputPackets")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("SessionClass")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<long?>("SessionTime")
                         .HasColumnType("bigint");
 
@@ -105,6 +110,8 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
                     b.HasIndex("AcctSessionId");
 
                     b.HasIndex("CallingStationId");
+
+                    b.HasIndex("SessionClass");
 
                     b.HasIndex("StatusType");
 

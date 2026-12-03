@@ -70,6 +70,81 @@ public static class RadiusAuthenticator
     }
 
     /// <summary>
+    /// 计算 Accounting-Request 报文的认证器（RFC 2866 §3）。
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Accounting-Request 的认证器与 Access-Request 不同：它不是随机数，而是
+    /// <c>MD5(Code + Identifier + Length + 16 字节零 + Attributes + SharedSecret)</c>，
+    /// 其中「16 字节零」对应报文头中认证器字段的位置（计算时置零）。
+    /// </para>
+    /// <para>
+    /// Accounting-Response 的认证器则是请求认证器的原样回显（见
+    /// <see cref="ComputeAccountingResponse"/>），因此这里无需为响应单独计算。
+    /// </para>
+    /// </remarks>
+    /// <param name="identifier">报文标识。</param>
+    /// <param name="attributes">Accounting-Request 携带的全部属性。</param>
+    /// <param name="sharedSecret">共享密钥。</param>
+    /// <returns>16 字节的 Accounting-Request 认证器。</returns>
+    public static byte[] ComputeAccountingRequest(byte identifier,
+        IReadOnlyList<RadiusAttribute> attributes,
+        string sharedSecret)
+    {
+        int attributesLength = attributes.Sum(a => a.Value.Length + 2);
+        int packetLength = 20 + attributesLength;
+
+        var buffer = new byte[packetLength + Encoding.UTF8.GetByteCount(sharedSecret)];
+        int offset = 0;
+
+        buffer[offset++] = (byte)RadiusCode.AccountingRequest;
+        buffer[offset++] = identifier;
+        buffer[offset++] = (byte)(packetLength >> 8);
+        buffer[offset++] = (byte)(packetLength & 0xFF);
+
+        // 认证器字段（16 字节）在计算时置零。
+        Array.Clear(buffer, offset, Length);
+        offset += Length;
+
+        foreach (var attribute in attributes)
+        {
+            byte[] encoded = attribute.Encode();
+            encoded.CopyTo(buffer, offset);
+            offset += encoded.Length;
+        }
+
+        offset += Encoding.UTF8.GetBytes(sharedSecret, 0, sharedSecret.Length, buffer, offset);
+        return MD5.HashData(buffer.AsSpan(0, offset));
+    }
+
+    /// <summary>
+    /// 校验 Accounting-Request 的认证器是否正确（RFC 2866 §3）。
+    /// </summary>
+    public static bool VerifyAccountingRequest(byte identifier,
+        IReadOnlyList<RadiusAttribute> attributes,
+        string sharedSecret,
+        ReadOnlySpan<byte> expected)
+    {
+        if (expected.Length != Length)
+            return false;
+
+        byte[] computed = ComputeAccountingRequest(identifier, attributes, sharedSecret);
+        return CryptographicOperations.FixedTimeEquals(computed, expected);
+    }
+
+    /// <summary>
+    /// 计算 Accounting-Response 的认证器（RFC 2866 §4.1：请求认证器的原样回显）。
+    /// </summary>
+    /// <remarks>
+    /// Accounting-Response 的 Authenticator 字段直接复制自对应 Accounting-Request 的 Authenticator，
+    /// 无需重新计算 MD5。本方法提供语义明确的封装，便于调用方理解。
+    /// </remarks>
+    /// <param name="requestAuthenticator">Accounting-Request 的 16 字节认证器。</param>
+    /// <returns>Accounting-Response 的认证器（与请求认证器相同）。</returns>
+    public static byte[] ComputeAccountingResponse(ReadOnlySpan<byte> requestAuthenticator)
+        => requestAuthenticator.ToArray();
+
+    /// <summary>
     /// 计算 EAP 报文要求的 Message-Authenticator（RFC 3579）。
     /// </summary>
     /// <remarks>

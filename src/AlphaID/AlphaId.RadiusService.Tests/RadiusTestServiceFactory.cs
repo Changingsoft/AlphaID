@@ -1,5 +1,6 @@
 using AlphaId.Radius;
 using AlphaId.Radius.Authentication;
+using AlphaId.RadiusService.Accounting;
 using AlphaId.RadiusService.Eap;
 using AlphaId.RadiusService.Security;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,7 +22,8 @@ internal static class RadiusTestServiceFactory
         RadiusClient client,
         IPasswordAuthenticator passwordAuthenticator,
         ICertificateProvider certificateProvider,
-        IRadiusAuthenticator[] authenticators)
+        IRadiusAuthenticator[] authenticators,
+        IRadiusAccountingStore? accountingStore = null)
     {
         var services = new ServiceCollection();
 
@@ -31,6 +33,9 @@ internal static class RadiusTestServiceFactory
         // 认证主体（scoped）。
         foreach (IRadiusAuthenticator authenticator in authenticators)
             services.AddScoped<IRadiusAuthenticator>(_ => authenticator);
+
+        // 计费存储（scoped）。默认内存桩，测试可注入自定义实例以断言。
+        services.AddScoped<IRadiusAccountingStore>(_ => accountingStore ?? new InMemoryRadiusAccountingStore());
 
         // EAP 会话存储（singleton，跨多轮报文共享会话状态）。
         var sessionStore = new EapSessionStore();

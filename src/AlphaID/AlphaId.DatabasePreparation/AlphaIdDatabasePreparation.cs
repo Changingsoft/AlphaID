@@ -91,6 +91,8 @@ public static class AlphaIdDatabasePreparation
         //其余上下文只参与删库与迁移，不持有任何数据。
         services.AddScoped<IDatabaseInitializer>(sp => new DbContextInitializer<PersistedGrantDbContext>(
             sp.GetRequiredService<PersistedGrantDbContext>(), name: "IdentityServer授权库"));
+        services.AddScoped<IDatabaseInitializer>(sp => new DbContextInitializer<RadiusDbContext>(
+            sp.GetRequiredService<RadiusDbContext>(), name: "RADIUS库"));
         services.AddScoped<IDatabaseInitializer>(sp => new DbContextInitializer<DirectoryLogonDbContext>(
             sp.GetRequiredService<DirectoryLogonDbContext>(), name: "目录登录库"));
         services.AddScoped<IDatabaseInitializer>(sp => new DbContextInitializer<RealNameDbContext>(
@@ -119,6 +121,7 @@ public static class AlphaIdDatabasePreparation
         typeof(OperationalDbContext),
         typeof(LoggingDbContext),
         typeof(AlphaIdDbContext),
+        typeof(RadiusDbContext),
     ];
 
     private static async Task EnsureInitDataAsync(

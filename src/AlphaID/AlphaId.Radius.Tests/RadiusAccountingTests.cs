@@ -90,8 +90,8 @@ public class RadiusAccountingTests
                 new RadiusAttribute(RadiusAttributeType.AcctSessionId, "sess-001"),
                 new RadiusAttribute(RadiusAttributeType.UserName, "alice"),
                 new RadiusAttribute(RadiusAttributeType.AcctSessionTime, new byte[] { 0, 0, 0, 120 }),
-                new RadiusAttribute(RadiusAttributeType.AcctInputOctets, new byte[] { 0, 0, 0, 0, 0, 0, 1, 0 }),
-                new RadiusAttribute(RadiusAttributeType.AcctOutputOctets, new byte[] { 0, 0, 0, 0, 0, 0, 2, 0 }),
+                new RadiusAttribute(RadiusAttributeType.AcctInputOctets, new byte[] { 0, 0, 1, 0 }),
+                new RadiusAttribute(RadiusAttributeType.AcctOutputOctets, new byte[] { 0, 0, 2, 0 }),
                 new RadiusAttribute(RadiusAttributeType.AcctInputPackets, new byte[] { 0, 0, 0, 10 }),
                 new RadiusAttribute(RadiusAttributeType.AcctOutputPackets, new byte[] { 0, 0, 0, 20 }),
                 new RadiusAttribute(RadiusAttributeType.CallingStationId, "AA:BB:CC:DD:EE:FF"),
@@ -104,8 +104,8 @@ public class RadiusAccountingTests
         Assert.Equal("sess-001", result.SessionId);
         Assert.Equal("alice", result.UserName);
         Assert.Equal(120u, result.SessionTime);
-        Assert.Equal(256ul, result.InputOctets);
-        Assert.Equal(512ul, result.OutputOctets);
+        Assert.Equal(256u, result.InputOctets);
+        Assert.Equal(512u, result.OutputOctets);
         Assert.Equal(10u, result.InputPackets);
         Assert.Equal(20u, result.OutputPackets);
         Assert.Null(result.TerminateCause);

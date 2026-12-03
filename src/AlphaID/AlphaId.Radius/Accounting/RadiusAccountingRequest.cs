@@ -20,11 +20,11 @@ public sealed class RadiusAccountingRequest
     /// <summary>会话时长（Acct-Session-Time，RFC 2866 §5.7，秒）。</summary>
     public uint? SessionTime { get; init; }
 
-    /// <summary>输入字节数（Acct-Input-Octets，RFC 2866 §5.3）。</summary>
-    public ulong? InputOctets { get; init; }
+    /// <summary>输入字节数（Acct-Input-Octets，RFC 2866 §5.3，4 字节无符号整数）。</summary>
+    public uint? InputOctets { get; init; }
 
-    /// <summary>输出字节数（Acct-Output-Octets，RFC 2866 §5.4）。</summary>
-    public ulong? OutputOctets { get; init; }
+    /// <summary>输出字节数（Acct-Output-Octets，RFC 2866 §5.4，4 字节无符号整数）。</summary>
+    public uint? OutputOctets { get; init; }
 
     /// <summary>输入包数（Acct-Input-Packets，RFC 2866 §5.8）。</summary>
     public uint? InputPackets { get; init; }
@@ -74,8 +74,8 @@ public sealed class RadiusAccountingRequest
             SessionId = packet.GetString(RadiusAttributeType.AcctSessionId),
             UserName = packet.GetString(RadiusAttributeType.UserName),
             SessionTime = GetUInt32(packet, RadiusAttributeType.AcctSessionTime),
-            InputOctets = GetUInt64(packet, RadiusAttributeType.AcctInputOctets),
-            OutputOctets = GetUInt64(packet, RadiusAttributeType.AcctOutputOctets),
+            InputOctets = GetUInt32(packet, RadiusAttributeType.AcctInputOctets),
+            OutputOctets = GetUInt32(packet, RadiusAttributeType.AcctOutputOctets),
             InputPackets = GetUInt32(packet, RadiusAttributeType.AcctInputPackets),
             OutputPackets = GetUInt32(packet, RadiusAttributeType.AcctOutputPackets),
             TerminateCause = GetTerminateCause(packet),
@@ -93,15 +93,6 @@ public sealed class RadiusAccountingRequest
     {
         byte[]? value = packet.GetAttribute(type)?.Value;
         return value is { Length: 4 } ? (uint)((value[0] << 24) | (value[1] << 16) | (value[2] << 8) | value[3]) : null;
-    }
-
-    private static ulong? GetUInt64(RadiusPacket packet, byte type)
-    {
-        byte[]? value = packet.GetAttribute(type)?.Value;
-        return value is { Length: 8 }
-            ? ((ulong)value[0] << 56) | ((ulong)value[1] << 48) | ((ulong)value[2] << 40) | ((ulong)value[3] << 32)
-              | ((ulong)value[4] << 24) | ((ulong)value[5] << 16) | ((ulong)value[6] << 8) | value[7]
-            : null;
     }
 
     private static AccountingTerminateCause? GetTerminateCause(RadiusPacket packet)

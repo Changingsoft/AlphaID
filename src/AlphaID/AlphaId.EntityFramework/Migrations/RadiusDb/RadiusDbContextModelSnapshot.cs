@@ -17,13 +17,103 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.18")
+                .HasAnnotation("ProductVersion", "10.0.7")
                 .HasAnnotation("Proxies:ChangeTracking", false)
                 .HasAnnotation("Proxies:CheckEquality", false)
                 .HasAnnotation("Proxies:LazyLoading", true)
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+            modelBuilder.Entity("AlphaId.Radius.Accounting.AccountingSession", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AcctSessionId")
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("CalledStationId")
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("CallingStationId")
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<long?>("DelayTime")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("FramedIpAddress")
+                        .HasMaxLength(45)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(45)");
+
+                    b.Property<long?>("InputOctets")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("InputPackets")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("NasIdentifier")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("NasIpAddress")
+                        .HasMaxLength(45)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(45)");
+
+                    b.Property<string>("NasSourceIpAddress")
+                        .HasMaxLength(45)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(45)");
+
+                    b.Property<long?>("OutputOctets")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("OutputPackets")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("SessionTime")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("StatusType")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TerminateCause")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<DateTimeOffset>("WhenRecorded")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcctSessionId");
+
+                    b.HasIndex("CallingStationId");
+
+                    b.HasIndex("StatusType");
+
+                    b.HasIndex("UserName");
+
+                    b.HasIndex("WhenRecorded");
+
+                    b.ToTable("AccountingSession", (string)null);
+                });
 
             modelBuilder.Entity("AlphaId.Radius.RadiusClient", b =>
                 {

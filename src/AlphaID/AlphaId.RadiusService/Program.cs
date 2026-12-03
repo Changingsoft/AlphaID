@@ -63,8 +63,8 @@ builder.Services.AddSingleton<RadiusResponseCache>(sp =>
     return new RadiusResponseCache(options.ResponseCacheTtlSeconds);
 });
 
-// RADIUS 计费存储（scoped，最终依赖 DbContext）。当前用内存桩，持久化后续替换为 EF Core 实现。
-builder.Services.AddScoped<AlphaId.RadiusService.Accounting.IRadiusAccountingStore, AlphaId.RadiusService.Accounting.InMemoryRadiusAccountingStore>();
+// RADIUS 计费存储（scoped，依赖 RadiusDbContext，持久化到 AccountingSession 表）。
+builder.Services.AddScoped<AlphaId.RadiusService.Accounting.IRadiusAccountingStore, AlphaId.RadiusService.Accounting.EfRadiusAccountingStore>();
 
 // PEAP 证书策略：根据配置选择自签名（开发）或证书库/PFX（生产）。
 builder.Services.AddSingleton<ICertificateProvider>(sp =>

@@ -1,5 +1,7 @@
 using AlphaId.Radius;
+using AlphaId.Radius.Accounting;
 using Microsoft.EntityFrameworkCore;
+using System.Net;
 
 namespace AlphaId.EntityFramework;
 
@@ -17,6 +19,11 @@ public class RadiusDbContext(DbContextOptions<RadiusDbContext> options) : DbCont
     /// MAB 设备（无用户登录设备，按 MAC 认证）。
     /// </summary>
     public DbSet<RadiusDevice> RadiusDevices { get; protected set; } = null!;
+
+    /// <summary>
+    /// RADIUS 计费会话记录（Accounting-Request 事件流）。
+    /// </summary>
+    public DbSet<AccountingSession> AccountingSessions { get; protected set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -42,6 +49,43 @@ public class RadiusDbContext(DbContextOptions<RadiusDbContext> options) : DbCont
             e.Property(p => p.Owner).HasMaxLength(100);
             e.Property(p => p.Remark).HasMaxLength(200);
             e.HasIndex(p => p.MacAddress).IsUnique();
+        });
+
+        modelBuilder.Entity<AccountingSession>(e =>
+        {
+            e.ToTable("AccountingSession");
+            e.HasKey(p => p.Id);
+
+            // 状态类型与终止原因以 int 存储（EF 对枚举的默认行为）。
+            e.Property(p => p.StatusType).HasConversion<int>();
+            e.Property(p => p.TerminateCause).HasConversion<int>();
+
+            e.Property(p => p.AcctSessionId).HasMaxLength(128).IsUnicode(false);
+            e.Property(p => p.UserName).HasMaxLength(256).IsUnicode(false);
+            e.Property(p => p.CallingStationId).HasMaxLength(128).IsUnicode(false);
+            e.Property(p => p.CalledStationId).HasMaxLength(128).IsUnicode(false);
+            e.Property(p => p.NasIdentifier).HasMaxLength(256).IsUnicode(false);
+
+            // IP 地址以字符串存储（IPv4 点分 / IPv6 冒号十六进制），可读且可索引。
+            e.Property(p => p.FramedIpAddress)
+                .HasConversion(v => v == null ? null : v.ToString(),
+                                v => v == null ? null : IPAddress.Parse(v))
+                .HasMaxLength(45).IsUnicode(false);
+            e.Property(p => p.NasIpAddress)
+                .HasConversion(v => v == null ? null : v.ToString(),
+                                v => v == null ? null : IPAddress.Parse(v))
+                .HasMaxLength(45).IsUnicode(false);
+            e.Property(p => p.NasSourceIpAddress)
+                .HasConversion(v => v == null ? null : v.ToString(),
+                                v => v == null ? null : IPAddress.Parse(v))
+                .HasMaxLength(45).IsUnicode(false);
+
+            // 常用查询路径：按会话、按用户名、按时间、按状态、按主叫站。
+            e.HasIndex(p => p.AcctSessionId);
+            e.HasIndex(p => p.UserName);
+            e.HasIndex(p => p.WhenRecorded);
+            e.HasIndex(p => p.StatusType);
+            e.HasIndex(p => p.CallingStationId);
         });
     }
 

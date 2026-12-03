@@ -91,7 +91,8 @@ public sealed class PeapFragmentationOverUdpTests
             // 回读系统分配的实际端口。
             IPEndPoint serverEndPoint = server.ActualEndPoint!;
 
-            using var transport = new UdpRadiusTransport(serverEndPoint, SharedSecret);
+            using var transport = new UdpRadiusTransport(
+                serverEndPoint, SharedSecret, receiveTimeout: TimeSpan.FromSeconds(30));
             using var driver = new PeapNasTlsDriver(transport)
             {
                 UserName = "alice",

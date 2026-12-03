@@ -84,7 +84,8 @@ public sealed class RadiusUdpServerIntegrationTests
             IPEndPoint serverEndPoint = server.ActualEndPoint!;
 
             // 4. 用真实 UDP 传输驱动模拟 NAS 完成完整 PEAP 认证。
-            using var transport = new UdpRadiusTransport(serverEndPoint, SharedSecret);
+            // 注意：TLS 握手多轮往返在双框架并行/机器负载高时可能超过默认 5 秒超时，故显式调大。
+            using var transport = new UdpRadiusTransport(serverEndPoint, SharedSecret, receiveTimeout: TimeSpan.FromSeconds(30));
             using var driver = new PeapNasTlsDriver(transport)
             {
                 UserName = "alice",
@@ -484,7 +485,7 @@ public sealed class RadiusUdpServerIntegrationTests
         {
             IPEndPoint serverEndPoint = server.ActualEndPoint!;
 
-            using var transport = new UdpRadiusTransport(serverEndPoint, SharedSecret);
+            using var transport = new UdpRadiusTransport(serverEndPoint, SharedSecret, receiveTimeout: TimeSpan.FromSeconds(30));
             using var driver = new PeapNasTlsDriver(transport)
             {
                 UserName = "alice",

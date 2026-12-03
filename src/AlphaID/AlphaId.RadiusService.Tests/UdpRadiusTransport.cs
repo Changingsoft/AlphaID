@@ -17,16 +17,23 @@ public sealed class UdpRadiusTransport : IRadiusTransport, IDisposable
     private readonly UdpClient _udp;
     private readonly IPEndPoint _serverEndPoint;
     private readonly string _sharedSecret;
+    private readonly TimeSpan _receiveTimeout;
 
     /// <summary>
     /// 创建一个连接指定服务器端点的 UDP 传输。
     /// </summary>
     /// <param name="serverEndPoint">RADIUS 服务器监听端点。</param>
     /// <param name="sharedSecret">NAS 客户端共享密钥。</param>
-    public UdpRadiusTransport(IPEndPoint serverEndPoint, string sharedSecret)
+    /// <param name="receiveTimeout">
+    /// 单次响应接收超时（默认 5 秒）。超大证书触发 PEAP 协议层分片等重场景下，
+    /// 服务端 TLS 握手（多分片重组 + RSA 签名）耗时可能超过默认值，此时应显式调大，
+    /// 避免真实 UDP 联调在机器负载较高时误报超时。
+    /// </param>
+    public UdpRadiusTransport(IPEndPoint serverEndPoint, string sharedSecret, TimeSpan? receiveTimeout = null)
     {
         _serverEndPoint = serverEndPoint;
         _sharedSecret = sharedSecret;
+        _receiveTimeout = receiveTimeout ?? TimeSpan.FromSeconds(5);
         _udp = new UdpClient(AddressFamily.InterNetwork);
     }
 
@@ -66,7 +73,7 @@ public sealed class UdpRadiusTransport : IRadiusTransport, IDisposable
     private async Task<RadiusPacket> ReceiveResponseAsync(RadiusPacket request, CancellationToken cancellationToken)
     {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
+        timeoutCts.CancelAfter(_receiveTimeout);
         UdpReceiveResult receive;
         try
         {

@@ -24,9 +24,9 @@ public class NewModel(RadiusDbContext context) : PageModel
         if (!ModelState.IsValid)
             return Page();
 
+        // 新建客户端默认即启用（RadiusClient 构造函数已置 Enabled = true），启用与否仅能在编辑界面调整。
         var client = new RadiusClient(Input.Name, Input.IpAddress, Input.SharedSecret)
         {
-            Enabled = Input.Enabled,
             AllowPasswordAuthentication = Input.AllowPasswordAuthentication,
             AllowMacAuthentication = Input.AllowMacAuthentication,
             AllowedProtocols = NormalizeProtocols(Input.AllowedProtocols),
@@ -93,9 +93,6 @@ public class NewModel(RadiusDbContext context) : PageModel
         [StringLength(256, MinimumLength = 6, ErrorMessage = "Validate_StringLength")]
         [DataType(DataType.Password)]
         public string SharedSecret { get; set; } = null!;
-
-        [Display(Name = "Enabled")]
-        public bool Enabled { get; set; } = true;
 
         [Display(Name = "Allow password authentication")]
         public bool AllowPasswordAuthentication { get; set; } = true;

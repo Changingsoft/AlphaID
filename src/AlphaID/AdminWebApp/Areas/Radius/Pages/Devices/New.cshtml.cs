@@ -33,9 +33,9 @@ public partial class NewModel(RadiusDbContext context) : PageModel
             return Page();
         }
 
+        // 新建设备默认即启用（RadiusDevice 构造函数已置 Enabled = true），启用与否仅能在编辑界面调整。
         var device = new RadiusDevice(Input.MacAddress, Input.Name)
         {
-            Enabled = Input.Enabled,
             Owner = Input.Owner,
             Remark = Input.Remark,
         };
@@ -67,8 +67,5 @@ public partial class NewModel(RadiusDbContext context) : PageModel
         [Display(Name = "Remark")]
         [StringLength(200, ErrorMessage = "Validate_StringLength")]
         public string? Remark { get; set; }
-
-        [Display(Name = "Enabled")]
-        public bool Enabled { get; set; } = true;
     }
 }

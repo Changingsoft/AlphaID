@@ -37,10 +37,6 @@
         <input asp-for="Input.Remark" class="form-control"/>
         <span asp-validation-for="Input.Remark" class="text-danger"></span>
     </div>
-    <div class="form-check mb-3">
-        <input asp-for="Input.Enabled" class="form-check-input"/>
-        <label asp-for="Input.Enabled" class="form-check-label"></label>
-    </div>
 
     <div asp-validation-summary="All" class="text-danger"></div>
     <button type="submit" class="btn btn-primary">@SL["Create"]</button>

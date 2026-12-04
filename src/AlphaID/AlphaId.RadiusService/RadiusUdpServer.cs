@@ -1,4 +1,5 @@
 using AlphaId.Radius;
+using AlphaId.Radius.Accounting;
 using AlphaId.Radius.Authentication;
 using AlphaId.Radius.Eap;
 using AlphaId.RadiusService.Eap;
@@ -110,6 +111,7 @@ public sealed class RadiusUdpServer(
         var clientResolver = scope.ServiceProvider.GetRequiredService<IRadiusClientResolver>();
         var authenticators = scope.ServiceProvider.GetServices<IRadiusAuthenticator>().ToList();
         var eapSessionManager = scope.ServiceProvider.GetRequiredService<EapSessionManager>();
+        var authLogStore = scope.ServiceProvider.GetRequiredService<AlphaId.RadiusService.Accounting.IRadiusAuthLogStore>();
 
         try
         {
@@ -138,7 +140,7 @@ public sealed class RadiusUdpServer(
                     logger.LogWarning("来自 {Remote} 的 EAP 报文 Message-Authenticator 校验失败，已丢弃", remoteEndPoint);
                     return;
                 }
-                await HandleEapPacketAsync(udp, request, client, remoteEndPoint, eapSessionManager, cancellationToken);
+                await HandleEapPacketAsync(udp, request, client, remoteEndPoint, eapSessionManager, authLogStore, cancellationToken);
                 return;
             }
 
@@ -168,6 +170,17 @@ public sealed class RadiusUdpServer(
                 authResult = await authenticator.AuthenticateAsync(context, cancellationToken);
             }
 
+            // 记录认证日志（每次真实执行认证落一条，重传命中缓存不会走到这里）。
+            await authLogStore.RecordAsync(
+                ResolveAuthMethod(authenticator),
+                client,
+                remoteEndPoint.Address,
+                context.UserName,
+                context.CallingStationId,
+                authResult.Succeeded,
+                authResult.Succeeded ? null : authResult.ReplyMessage,
+                cancellationToken);
+
             // 构造响应并缓存，供重传请求直接复用。
             RadiusPacket response = BuildResponse(request, client, authResult);
             byte[] responseBytes = response.Encode();
@@ -184,7 +197,7 @@ public sealed class RadiusUdpServer(
         }
     }
 
-    private async Task HandleEapPacketAsync(UdpClient udp, RadiusPacket request, RadiusClient client, IPEndPoint remoteEndPoint, EapSessionManager eapSessionManager, CancellationToken cancellationToken)
+    private async Task HandleEapPacketAsync(UdpClient udp, RadiusPacket request, RadiusClient client, IPEndPoint remoteEndPoint, EapSessionManager eapSessionManager, AlphaId.RadiusService.Accounting.IRadiusAuthLogStore authLogStore, CancellationToken cancellationToken)
     {
         // 请求重传去重（RFC 2865 §2.5）：EAP 状态机对重复驱动是非幂等的（TLS 有状态、
         // 内层 MS-CHAPv2 每次随机生成新挑战），故须在驱动状态机之前先查响应缓存，
@@ -231,6 +244,17 @@ public sealed class RadiusUdpServer(
             // 最终：Access-Accept（EAP-Success）或 Access-Reject（EAP-Failure）。
             var authResult = result.FinalResult!;
             var attributes = new List<RadiusAttribute>();
+
+            // 记录认证日志（PEAP 最终轮，每次真实执行认证落一条）。
+            await authLogStore.RecordAsync(
+                RadiusAuthenticationMethod.Peap,
+                client,
+                remoteEndPoint.Address,
+                GetEapUserName(request),
+                request.GetString(RadiusAttributeType.CallingStationId),
+                authResult.Succeeded,
+                authResult.Succeeded ? null : authResult.ReplyMessage,
+                cancellationToken);
 
             // EAP 最终消息（Success/Failure）。
             byte[] eapFinal = authResult.Succeeded
@@ -300,6 +324,23 @@ public sealed class RadiusUdpServer(
 
         return new RadiusPacket(code, request.Identifier, authenticator, attributes);
     }
+
+    /// <summary>
+    /// 根据认证主体类型判定认证方式（用于认证日志的 AuthMethod 字段）。
+    /// </summary>
+    private static RadiusAuthenticationMethod ResolveAuthMethod(IRadiusAuthenticator? authenticator) => authenticator switch
+    {
+        PapAuthenticator => RadiusAuthenticationMethod.Pap,
+        MsChapV2Authenticator => RadiusAuthenticationMethod.MsChapV2,
+        MacAuthenticator => RadiusAuthenticationMethod.Mab,
+        _ => RadiusAuthenticationMethod.Unknown,
+    };
+
+    /// <summary>
+    /// 提取 EAP 请求中的用户名（User-Name 属性），用于认证日志。
+    /// </summary>
+    private static string? GetEapUserName(RadiusPacket request)
+        => request.GetString(RadiusAttributeType.UserName);
 
     private static RadiusAuthenticationContext BuildAuthenticationContext(RadiusPacket request, RadiusClient client)
     {

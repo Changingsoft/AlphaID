@@ -1,0 +1,117 @@
+@page
+@model AdminWebApp.Areas.Radius.Pages.AuthLogs.IndexModel
+@using AlphaId.Radius.Accounting
+@{
+    ViewBag.Title = "RADIUS Auth Logs";
+}
+@section Breadcrumb
+{
+    <li class="breadcrumb-item">
+        <a asp-page="/AuthLogs/Index">@L["Auth logs"]</a>
+    </li>
+}
+@section PageHeader
+{
+    <h1>@L["Authentication logs"]</h1>
+}
+
+<div class="card">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end mb-3">
+            <div class="col-auto">
+                <label asp-for="UserName" class="form-label"></label>
+                <input asp-for="UserName" class="form-control"/>
+            </div>
+            <div class="col-auto">
+                <label asp-for="CallingStationId" class="form-label"></label>
+                <input asp-for="CallingStationId" class="form-control"/>
+            </div>
+            <div class="col-auto">
+                <label asp-for="Succeeded" class="form-label"></label>
+                <select asp-for="Succeeded" class="form-select">
+                    <option value="">@L["All"]</option>
+                    <option value="true">@L["Succeeded"]</option>
+                    <option value="false">@L["Failed"]</option>
+                </select>
+            </div>
+            <div class="col-auto">
+                <label asp-for="From" class="form-label"></label>
+                <input asp-for="From" type="datetime-local" class="form-control"/>
+            </div>
+            <div class="col-auto">
+                <label asp-for="To" class="form-label"></label>
+                <input asp-for="To" type="datetime-local" class="form-control"/>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">@SL["Search"]</button>
+                <a asp-page="Index" class="btn btn-link">@SL["Reset"]</a>
+            </div>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                <tr>
+                    <th>@L["When"]</th>
+                    <th>@L["Method"]</th>
+                    <th>@L["Client"]</th>
+                    <th>@L["Source IP"]</th>
+                    <th>@L["User name"]</th>
+                    <th>@L["MAC address"]</th>
+                    <th>@L["Result"]</th>
+                    <th>@L["Reason"]</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var log in Model.Logs)
+                {
+                    <tr>
+                        <td>@log.WhenRecorded.ToLocalTime()</td>
+                        <td>@log.AuthMethod</td>
+                        <td>@log.ClientName</td>
+                        <td>@log.SourceIp</td>
+                        <td>@log.UserName</td>
+                        <td>@log.CallingStationId</td>
+                        <td>
+                            @if (log.Succeeded)
+                            {
+                                <span class="badge bg-success">@L["Succeeded"]</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger">@L["Failed"]</span>
+                            }
+                        </td>
+                        <td>@log.FailureReason</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav>
+                <ul class="pagination">
+                    @for (int i = 1; i <= Model.TotalPages; i++)
+                    {
+                        <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                            <a class="page-link" asp-page="Index"
+                               asp-route-pagenumber="@i"
+                               asp-route-username="@Model.UserName"
+                               asp-route-callingstationid="@Model.CallingStationId"
+                               asp-route-succeeded="@Model.Succeeded"
+                               asp-route-from="@(Model.From?.ToString("s"))"
+                               asp-route-to="@(Model.To?.ToString("s"))">@i</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        }
+
+        @if (Model.TotalCount == 0)
+        {
+            <p class="text-muted">@L["No records"]</p>
+        }
+    </div>
+</div>

@@ -23,7 +23,8 @@ internal static class RadiusTestServiceFactory
         IPasswordAuthenticator passwordAuthenticator,
         ICertificateProvider certificateProvider,
         IRadiusAuthenticator[] authenticators,
-        IRadiusAccountingStore? accountingStore = null)
+        IRadiusAccountingStore? accountingStore = null,
+        IRadiusAuthLogStore? authLogStore = null)
     {
         var services = new ServiceCollection();
 
@@ -36,6 +37,9 @@ internal static class RadiusTestServiceFactory
 
         // 计费存储（scoped）。默认内存桩，测试可注入自定义实例以断言。
         services.AddScoped<IRadiusAccountingStore>(_ => accountingStore ?? new InMemoryRadiusAccountingStore());
+
+        // 认证日志存储（scoped）。默认内存桩，测试可注入自定义实例以断言。
+        services.AddScoped<IRadiusAuthLogStore>(_ => authLogStore ?? new InMemoryRadiusAuthLogStore());
 
         // EAP 会话存储（singleton，跨多轮报文共享会话状态）。
         var sessionStore = new EapSessionStore();

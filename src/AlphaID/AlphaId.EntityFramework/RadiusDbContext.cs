@@ -25,6 +25,11 @@ public class RadiusDbContext(DbContextOptions<RadiusDbContext> options) : DbCont
     /// </summary>
     public DbSet<AccountingSession> AccountingSessions { get; protected set; } = null!;
 
+    /// <summary>
+    /// RADIUS 认证日志（每次真实执行认证落一条）。
+    /// </summary>
+    public DbSet<RadiusAuthLog> RadiusAuthLogs { get; protected set; } = null!;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<RadiusClient>(e =>
@@ -88,6 +93,29 @@ public class RadiusDbContext(DbContextOptions<RadiusDbContext> options) : DbCont
             e.HasIndex(p => p.WhenRecorded);
             e.HasIndex(p => p.StatusType);
             e.HasIndex(p => p.CallingStationId);
+        });
+
+        modelBuilder.Entity<RadiusAuthLog>(e =>
+        {
+            e.ToTable("RadiusAuthLog");
+            e.HasKey(p => p.Id);
+
+            e.Property(p => p.AuthMethod).HasConversion<int>();
+            e.Property(p => p.ClientName).HasMaxLength(100);
+            e.Property(p => p.UserName).HasMaxLength(256).IsUnicode(false);
+            e.Property(p => p.CallingStationId).HasMaxLength(128).IsUnicode(false);
+            e.Property(p => p.FailureReason).HasMaxLength(256);
+            e.Property(p => p.SourceIp)
+                .HasConversion(v => v == null ? null : v.ToString(),
+                                v => v == null ? IPAddress.None : IPAddress.Parse(v))
+                .HasMaxLength(45).IsUnicode(false);
+
+            // 常用查询路径：按客户端、按用户名、按主叫站、按结果、按时间。
+            e.HasIndex(p => p.ClientId);
+            e.HasIndex(p => p.UserName);
+            e.HasIndex(p => p.CallingStationId);
+            e.HasIndex(p => p.Succeeded);
+            e.HasIndex(p => p.WhenRecorded);
         });
     }
 

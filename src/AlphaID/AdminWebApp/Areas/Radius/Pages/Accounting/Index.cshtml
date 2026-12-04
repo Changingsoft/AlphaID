@@ -1,0 +1,110 @@
+@page
+@model AdminWebApp.Areas.Radius.Pages.Accounting.IndexModel
+@using AlphaId.Radius.Accounting
+@{
+    ViewBag.Title = "RADIUS Accounting";
+}
+@section Breadcrumb
+{
+    <li class="breadcrumb-item">
+        <a asp-page="/Accounting/Index">@L["Accounting"]</a>
+    </li>
+}
+@section PageHeader
+{
+    <h1>@L["Accounting sessions"]</h1>
+}
+
+<div class="card">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end mb-3">
+            <div class="col-auto">
+                <label asp-for="UserName" class="form-label"></label>
+                <input asp-for="UserName" class="form-control"/>
+            </div>
+            <div class="col-auto">
+                <label asp-for="CallingStationId" class="form-label"></label>
+                <input asp-for="CallingStationId" class="form-control"/>
+            </div>
+            <div class="col-auto">
+                <label asp-for="StatusType" class="form-label"></label>
+                <select asp-for="StatusType" class="form-select" asp-items="Html.GetEnumSelectList<AccountingStatusType>()">
+                    <option value="">@L["All"]</option>
+                </select>
+            </div>
+            <div class="col-auto">
+                <label asp-for="From" class="form-label"></label>
+                <input asp-for="From" type="datetime-local" class="form-control"/>
+            </div>
+            <div class="col-auto">
+                <label asp-for="To" class="form-label"></label>
+                <input asp-for="To" type="datetime-local" class="form-control"/>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">@SL["Search"]</button>
+                <a asp-page="Index" class="btn btn-link">@SL["Reset"]</a>
+            </div>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                <tr>
+                    <th>@L["When"]</th>
+                    <th>@L["Status"]</th>
+                    <th>@L["User name"]</th>
+                    <th>@L["MAC address"]</th>
+                    <th>@L["Session ID"]</th>
+                    <th>@L["Duration"] (s)</th>
+                    <th>@L["Input"] (B)</th>
+                    <th>@L["Output"] (B)</th>
+                    <th>@L["NAS IP"]</th>
+                    <th>@L["Terminate cause"]</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var session in Model.Sessions)
+                {
+                    <tr>
+                        <td>@session.WhenRecorded.ToLocalTime()</td>
+                        <td>@session.StatusType</td>
+                        <td>@session.UserName</td>
+                        <td>@session.CallingStationId</td>
+                        <td>@session.AcctSessionId</td>
+                        <td>@session.SessionTime</td>
+                        <td>@session.InputOctets</td>
+                        <td>@session.OutputOctets</td>
+                        <td>@session.NasIpAddress</td>
+                        <td>@session.TerminateCause</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav>
+                <ul class="pagination">
+                    @for (int i = 1; i <= Model.TotalPages; i++)
+                    {
+                        <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                            <a class="page-link" asp-page="Index"
+                               asp-route-pagenumber="@i"
+                               asp-route-username="@Model.UserName"
+                               asp-route-callingstationid="@Model.CallingStationId"
+                               asp-route-statustype="@Model.StatusType"
+                               asp-route-from="@(Model.From?.ToString("s"))"
+                               asp-route-to="@(Model.To?.ToString("s"))">@i</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        }
+
+        @if (Model.TotalCount == 0)
+        {
+            <p class="text-muted">@L["No records"]</p>
+        }
+    </div>
+</div>

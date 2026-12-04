@@ -122,6 +122,66 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
                     b.ToTable("AccountingSession", (string)null);
                 });
 
+            modelBuilder.Entity("AlphaId.Radius.Accounting.RadiusAuthLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("AuthMethod")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CallingStationId")
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ClientName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("SourceIp")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(45)");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<DateTimeOffset>("WhenRecorded")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CallingStationId");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("Succeeded");
+
+                    b.HasIndex("UserName");
+
+                    b.HasIndex("WhenRecorded");
+
+                    b.ToTable("RadiusAuthLog", (string)null);
+                });
+
             modelBuilder.Entity("AlphaId.Radius.RadiusClient", b =>
                 {
                     b.Property<int>("Id")

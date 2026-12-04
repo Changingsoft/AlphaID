@@ -1,0 +1,29 @@
+@page "{anchor}"
+@model AdminWebApp.Areas.Radius.Pages.Devices.Detail.DeleteModel
+@{
+    ViewBag.Title = $"Delete {Model.Data.MacAddress}";
+}
+@section Breadcrumb
+{
+    <li class="breadcrumb-item">
+        <a asp-page="/Devices/Index">@L["Devices"]</a>
+    </li>
+    <li class="breadcrumb-item">
+        <a asp-page="Index" asp-route-anchor="@Model.Data.Id">@Model.Data.MacAddress</a>
+    </li>
+    <li class="breadcrumb-item active">@L["Delete"]</li>
+}
+@section PageHeader
+{
+    <h1>@L["Delete device"]</h1>
+}
+
+<div class="alert alert-danger">
+    @L["Are you sure you want to delete this device?"]
+    <strong>@Model.Data.MacAddress</strong>@(Model.Data.Name != null ? $"（{Model.Data.Name}）" : "")
+</div>
+
+<form method="post">
+    <button type="submit" class="btn btn-danger">@L["Delete"]</button>
+    <a asp-page="Index" asp-route-anchor="@Model.Data.Id" class="btn btn-link">@SL["Cancel"]</a>
+</form>

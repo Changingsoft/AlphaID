@@ -1,0 +1,49 @@
+@page "{anchor}"
+@model AdminWebApp.Areas.Radius.Pages.Devices.Detail.IndexModel
+@{
+    ViewBag.Title = $"Detail of {Model.Data.MacAddress}";
+}
+@section Breadcrumb
+{
+    <li class="breadcrumb-item">
+        <a asp-page="/Devices/Index">@L["Devices"]</a>
+    </li>
+    <li class="breadcrumb-item active">@Model.Data.MacAddress</li>
+}
+@section PageHeader
+{
+    <h1>@(Model.Data.Name ?? Model.Data.MacAddress)</h1>
+}
+
+<form method="post">
+    <div class="mb-3">
+        <label class="form-label">@L["MAC address"]</label>
+        <input class="form-control" value="@Model.Data.MacAddress" disabled/>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.Name" class="form-label"></label>
+        <input asp-for="Input.Name" class="form-control"/>
+        <span asp-validation-for="Input.Name" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.Owner" class="form-label"></label>
+        <input asp-for="Input.Owner" class="form-control"/>
+        <span asp-validation-for="Input.Owner" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.Remark" class="form-label"></label>
+        <input asp-for="Input.Remark" class="form-control"/>
+        <span asp-validation-for="Input.Remark" class="text-danger"></span>
+    </div>
+    <div class="form-check mb-3">
+        <input asp-for="Input.Enabled" class="form-check-input"/>
+        <label asp-for="Input.Enabled" class="form-check-label"></label>
+    </div>
+
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <button type="submit" class="btn btn-primary">@SL["Save"]</button>
+    <a asp-page="Index" class="btn btn-link">@SL["Cancel"]</a>
+</form>
+
+<hr/>
+<a asp-page="Delete" asp-route-anchor="@Model.Data.Id" class="btn btn-danger">@L["Delete device"]</a>

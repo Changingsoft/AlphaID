@@ -2,6 +2,7 @@ using AdminWebApp;
 using AdminWebApp.Areas.OpenIDConnect.Pages.Clients;
 using AdminWebApp.Domain.Security;
 using AdminWebApp.Services;
+using AlphaId.EntityFramework;
 using AlphaId.EntityFramework.Admin;
 using AlphaId.EntityFramework.DirectoryAccountManagement;
 using AlphaId.EntityFramework.IdSubjects;
@@ -187,6 +188,13 @@ builder.Services.AddDbContext<PersistedGrantDbContext>(options =>
 
 builder.Services.AddDbContext<OperationalDbContext>(options =>
 {
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
+});
+
+//DbContext for RADIUS（客户端 / MAB 设备 / 计费会话）。
+builder.Services.AddDbContext<RadiusDbContext>(options =>
+{
+    options.UseLazyLoadingProxies();
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
 });
 #endregion

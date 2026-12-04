@@ -1,0 +1,67 @@
+@page "{anchor}"
+@model AdminWebApp.Areas.Radius.Pages.Clients.Detail.IndexModel
+@{
+    ViewBag.Title = $"Detail of {Model.Data.Name}";
+}
+@section Breadcrumb
+{
+    <li class="breadcrumb-item">
+        <a asp-page="/Clients/Index">@L["Clients"]</a>
+    </li>
+    <li class="breadcrumb-item active">@Model.Data.Name</li>
+}
+@section PageHeader
+{
+    <h1>@Model.Data.Name</h1>
+}
+
+<form method="post">
+    <div class="mb-3">
+        <label asp-for="Input.Name" class="form-label"></label>
+        <input asp-for="Input.Name" class="form-control"/>
+        <span asp-validation-for="Input.Name" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.IpAddress" class="form-label"></label>
+        <input asp-for="Input.IpAddress" class="form-control"/>
+        <span asp-description-for="Input.IpAddress" class="form-hint"></span>
+        <span asp-validation-for="Input.IpAddress" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.SharedSecret" class="form-label"></label>
+        <input asp-for="Input.SharedSecret" class="form-control" placeholder="********" autocomplete="new-password"/>
+        <span asp-description-for="Input.SharedSecret" class="form-hint"></span>
+        <span asp-validation-for="Input.SharedSecret" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.AllowedProtocols" class="form-label"></label>
+        <input asp-for="Input.AllowedProtocols" class="form-control"/>
+        <span asp-description-for="Input.AllowedProtocols" class="form-hint"></span>
+        <span asp-validation-for="Input.AllowedProtocols" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.Remark" class="form-label"></label>
+        <input asp-for="Input.Remark" class="form-control"/>
+        <span asp-validation-for="Input.Remark" class="text-danger"></span>
+    </div>
+
+    <div class="form-check">
+        <input asp-for="Input.Enabled" class="form-check-input"/>
+        <label asp-for="Input.Enabled" class="form-check-label"></label>
+    </div>
+    <div class="form-check">
+        <input asp-for="Input.AllowPasswordAuthentication" class="form-check-input"/>
+        <label asp-for="Input.AllowPasswordAuthentication" class="form-check-label"></label>
+    </div>
+    <div class="form-check mb-3">
+        <input asp-for="Input.AllowMacAuthentication" class="form-check-input"/>
+        <label asp-for="Input.AllowMacAuthentication" class="form-check-label"></label>
+    </div>
+
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <button type="submit" class="btn btn-primary">@SL["Save"]</button>
+    <a asp-page="Index" class="btn btn-link">@SL["Cancel"]</a>
+</form>
+
+<hr/>
+<a asp-page="Delete" asp-route-anchor="@Model.Data.Id" class="btn btn-danger">@L["Delete client"]</a>

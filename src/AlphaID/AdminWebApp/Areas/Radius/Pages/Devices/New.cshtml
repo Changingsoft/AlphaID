@@ -1,0 +1,48 @@
+@page
+@model AdminWebApp.Areas.Radius.Pages.Devices.NewModel
+@{
+    ViewBag.Title = "New RADIUS Device";
+}
+@section Breadcrumb
+{
+    <li class="breadcrumb-item">
+        <a asp-page="/Devices/Index">@L["Devices"]</a>
+    </li>
+    <li class="breadcrumb-item active">@L["New"]</li>
+}
+@section PageHeader
+{
+    <h1>@L["New RADIUS device"]</h1>
+}
+
+<form method="post">
+    <div class="mb-3">
+        <label asp-for="Input.MacAddress" class="form-label"></label>
+        <input asp-for="Input.MacAddress" class="form-control"/>
+        <span asp-description-for="Input.MacAddress" class="form-hint"></span>
+        <span asp-validation-for="Input.MacAddress" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.Name" class="form-label"></label>
+        <input asp-for="Input.Name" class="form-control"/>
+        <span asp-validation-for="Input.Name" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.Owner" class="form-label"></label>
+        <input asp-for="Input.Owner" class="form-control"/>
+        <span asp-validation-for="Input.Owner" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.Remark" class="form-label"></label>
+        <input asp-for="Input.Remark" class="form-control"/>
+        <span asp-validation-for="Input.Remark" class="text-danger"></span>
+    </div>
+    <div class="form-check mb-3">
+        <input asp-for="Input.Enabled" class="form-check-input"/>
+        <label asp-for="Input.Enabled" class="form-check-label"></label>
+    </div>
+
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <button type="submit" class="btn btn-primary">@SL["Create"]</button>
+    <a asp-page="Index" class="btn btn-link">@SL["Cancel"]</a>
+</form>

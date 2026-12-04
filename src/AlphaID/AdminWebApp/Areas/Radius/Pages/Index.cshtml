@@ -1,0 +1,12 @@
+@page
+@model AdminWebApp.Areas.Radius.Pages.IndexModel
+@{
+    ViewBag.Title = "RADIUS";
+}
+@section PageHeader{
+    <h1>@L["RADIUS"]</h1>
+}
+
+<p><a asp-page="/Clients/Index">@L["Clients"]...</a></p>
+<p><a asp-page="/Devices/Index">@L["Devices"]...</a></p>
+<p><a asp-page="/Settings/Index">@L["Parameters"]...</a></p>

@@ -1,0 +1,77 @@
+@page
+@model AdminWebApp.Areas.Radius.Pages.Clients.IndexModel
+@{
+    ViewBag.Title = "RADIUS Clients";
+}
+@section Breadcrumb
+{
+    <li class="breadcrumb-item">
+        <a asp-page="/Clients/Index">@L["Clients"]</a>
+    </li>
+}
+@section PageHeader
+{
+    <h1>@L["RADIUS clients"]</h1>
+}
+
+<div class="card">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end mb-3">
+            <div class="col-auto">
+                <label asp-for="Keywords" class="form-label"></label>
+                <input asp-for="Keywords" class="form-control"/>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">@SL["Search"]</button>
+            </div>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                <tr>
+                    <th>@L["Name"]</th>
+                    <th>@L["IP address"]</th>
+                    <th>@L["Enabled"]</th>
+                    <th>@L["Password auth"]</th>
+                    <th>@L["MAC auth"]</th>
+                    <th>@L["Protocols"]</th>
+                    <th>@L["Changed"]</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var client in Model.Clients)
+                {
+                    <tr>
+                        <td>
+                            <a asp-page="Detail/Index" asp-route-anchor="@client.Id">@client.Name</a>
+                        </td>
+                        <td>@client.IpAddress</td>
+                        <td>@(client.Enabled ? L["Yes"].Value : L["No"].Value)</td>
+                        <td>@(client.AllowPasswordAuthentication ? L["Yes"].Value : L["No"].Value)</td>
+                        <td>@(client.AllowMacAuthentication ? L["Yes"].Value : L["No"].Value)</td>
+                        <td>@client.AllowedProtocols</td>
+                        <td>@client.WhenChanged.ToLocalTime()</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav>
+                <ul class="pagination">
+                    @for (int i = 1; i <= Model.TotalPages; i++)
+                    {
+                        <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                            <a class="page-link" asp-page="Index" asp-route-pagenumber="@i" asp-route-keywords="@Model.Keywords">@i</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        }
+
+        <a asp-page="New">@L["Add client"]</a>
+    </div>
+</div>

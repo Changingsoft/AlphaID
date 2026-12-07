@@ -1,4 +1,5 @@
 using AlphaId.Radius;
+using AlphaId.Radius.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -50,9 +51,7 @@ public class IndexModel(RadiusDbContext context) : PageModel
                 Name = c.Name,
                 IpAddress = c.IpAddress,
                 Enabled = c.Enabled,
-                AllowPasswordAuthentication = c.AllowPasswordAuthentication,
-                AllowMacAuthentication = c.AllowMacAuthentication,
-                AllowedProtocols = c.AllowedProtocols,
+                AllowedAuthenticationMethods = c.AllowedAuthenticationMethods,
                 WhenChanged = c.WhenChanged,
             })
             .ToListAsync(cancellationToken);
@@ -68,11 +67,7 @@ public class IndexModel(RadiusDbContext context) : PageModel
 
         public bool Enabled { get; set; }
 
-        public bool AllowPasswordAuthentication { get; set; }
-
-        public bool AllowMacAuthentication { get; set; }
-
-        public string? AllowedProtocols { get; set; }
+        public RadiusAuthenticationMethodFlags AllowedAuthenticationMethods { get; set; }
 
         public DateTimeOffset WhenChanged { get; set; }
     }

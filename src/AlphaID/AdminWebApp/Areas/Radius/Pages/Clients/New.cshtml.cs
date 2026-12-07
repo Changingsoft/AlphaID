@@ -1,4 +1,5 @@
 using AlphaId.Radius;
+using AlphaId.Radius.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.ComponentModel.DataAnnotations;
@@ -27,9 +28,7 @@ public class NewModel(RadiusDbContext context) : PageModel
         // 新建客户端默认即启用（RadiusClient 构造函数已置 Enabled = true），启用与否仅能在编辑界面调整。
         var client = new RadiusClient(Input.Name, Input.IpAddress, Input.SharedSecret)
         {
-            AllowPasswordAuthentication = Input.AllowPasswordAuthentication,
-            AllowMacAuthentication = Input.AllowMacAuthentication,
-            AllowedProtocols = NormalizeProtocols(Input.AllowedProtocols),
+            AllowedAuthenticationMethods = BuildMethodFlags(),
             Remark = Input.Remark,
         };
 
@@ -37,6 +36,16 @@ public class NewModel(RadiusDbContext context) : PageModel
         await context.SaveChangesAsync(cancellationToken);
 
         return RedirectToPage("Index");
+    }
+
+    private RadiusAuthenticationMethodFlags BuildMethodFlags()
+    {
+        var flags = RadiusAuthenticationMethodFlags.None;
+        if (Input.AllowPap) flags |= RadiusAuthenticationMethodFlags.Pap;
+        if (Input.AllowMsChapV2) flags |= RadiusAuthenticationMethodFlags.MsChapV2;
+        if (Input.AllowPeap) flags |= RadiusAuthenticationMethodFlags.Peap;
+        if (Input.AllowMab) flags |= RadiusAuthenticationMethodFlags.Mab;
+        return flags;
     }
 
     private static bool IsValidIpOrCidr(string value)
@@ -62,20 +71,6 @@ public class NewModel(RadiusDbContext context) : PageModel
         return IPAddress.TryParse(value, out _);
     }
 
-    private static string? NormalizeProtocols(string? protocols)
-    {
-        if (string.IsNullOrWhiteSpace(protocols))
-            return null;
-
-        string[] items = protocols
-            .Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(p => p.ToUpperInvariant())
-            .Distinct()
-            .ToArray();
-
-        return items.Length == 0 ? null : string.Join(',', items);
-    }
-
     public class InputModel
     {
         [Display(Name = "Name")]
@@ -94,15 +89,17 @@ public class NewModel(RadiusDbContext context) : PageModel
         [DataType(DataType.Password)]
         public string SharedSecret { get; set; } = null!;
 
-        [Display(Name = "Allow password authentication")]
-        public bool AllowPasswordAuthentication { get; set; } = true;
+        [Display(Name = "Allow PAP")]
+        public bool AllowPap { get; set; } = true;
 
-        [Display(Name = "Allow MAC authentication")]
-        public bool AllowMacAuthentication { get; set; }
+        [Display(Name = "Allow MS-CHAPv2")]
+        public bool AllowMsChapV2 { get; set; } = true;
 
-        [Display(Name = "Allowed protocols", Prompt = "PAP,MSCHAPV2,PEAP")]
-        [StringLength(200, ErrorMessage = "Validate_StringLength")]
-        public string? AllowedProtocols { get; set; }
+        [Display(Name = "Allow PEAP")]
+        public bool AllowPeap { get; set; } = true;
+
+        [Display(Name = "Allow MAB")]
+        public bool AllowMab { get; set; }
 
         [Display(Name = "Remark")]
         [StringLength(200, ErrorMessage = "Validate_StringLength")]

@@ -190,16 +190,8 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<bool>("AllowMacAuthentication")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("AllowPasswordAuthentication")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("AllowedProtocols")
-                        .HasMaxLength(200)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(200)");
+                    b.Property<int>("AllowedAuthenticationMethods")
+                        .HasColumnType("int");
 
                     b.Property<bool>("Enabled")
                         .HasColumnType("bit");

@@ -140,6 +140,18 @@ public sealed class RadiusUdpServer(
                     logger.LogWarning("来自 {Remote} 的 EAP 报文 Message-Authenticator 校验失败，已丢弃", remoteEndPoint);
                     return;
                 }
+
+                // 按客户端允许的认证方法拦截：EAP 当前只实现 PEAP，未勾选则直接拒绝。
+                if ((client.AllowedAuthenticationMethods & RadiusAuthenticationMethodFlags.Peap) == 0)
+                {
+                    var rejectAttributes = new List<RadiusAttribute>();
+                    byte[] eapFailure = AlphaId.Radius.Eap.EapMessage.Build(AlphaId.Radius.Eap.EapMessage.CodeFailure, 0);
+                    rejectAttributes.AddRange(EapMessage.SplitIntoAttributes(eapFailure));
+                    RadiusPacket rejectResponse = BuildEapResponse(RadiusCode.AccessReject, request, rejectAttributes, client.SharedSecret);
+                    await udp.SendAsync(rejectResponse.Encode(), remoteEndPoint, cancellationToken).ConfigureAwait(false);
+                    return;
+                }
+
                 await HandleEapPacketAsync(udp, request, client, remoteEndPoint, eapSessionManager, authLogStore, cancellationToken);
                 return;
             }
@@ -167,7 +179,19 @@ public sealed class RadiusUdpServer(
             }
             else
             {
-                authResult = await authenticator.AuthenticateAsync(context, cancellationToken);
+                // 按客户端允许的认证方法做前置拦截：该方法未被勾选时直接拒绝，
+                // 使界面上「允许的认证方法」成为真正的策略控制。
+                // 判定依据是请求内容（与各认证主体的 CanHandle 逻辑一致），
+                // 而非认证主体的具体类型，从而与自定义/测试认证器解耦。
+                RadiusAuthenticationMethodFlags flag = ResolveAuthMethodFlag(context);
+                if (flag != RadiusAuthenticationMethodFlags.None && (client.AllowedAuthenticationMethods & flag) == 0)
+                {
+                    authResult = RadiusAuthenticationResult.Fail("该客户端不允许此认证方式");
+                }
+                else
+                {
+                    authResult = await authenticator.AuthenticateAsync(context, cancellationToken);
+                }
             }
 
             // 记录认证日志（每次真实执行认证落一条，重传命中缓存不会走到这里）。
@@ -335,6 +359,32 @@ public sealed class RadiusUdpServer(
         MacAuthenticator => RadiusAuthenticationMethod.Mab,
         _ => RadiusAuthenticationMethod.Unknown,
     };
+
+    /// <summary>
+    /// 根据认证请求内容判定对应的认证方法标志位（用于按客户端允许的方法做拦截）。
+    /// </summary>
+    /// <remarks>
+    /// 判定依据与各认证主体的 <c>CanHandle</c> 一致：有密码 → PAP；
+    /// 有 MS-CHAPv2 响应 → MS-CHAPv2；无密码且用户名/主叫站为 MAC → MAB。
+    /// 用请求内容而非认证器类型，是为了与自定义/测试认证器解耦。
+    /// </remarks>
+    private static RadiusAuthenticationMethodFlags ResolveAuthMethodFlag(RadiusAuthenticationContext context)
+    {
+        if (!string.IsNullOrEmpty(context.UserName) && context.Password != null)
+            return RadiusAuthenticationMethodFlags.Pap;
+
+        if (!string.IsNullOrEmpty(context.UserName) && context.MsChap2Response != null)
+            return RadiusAuthenticationMethodFlags.MsChapV2;
+
+        if (context.Password == null)
+        {
+            string? candidate = context.UserName ?? context.CallingStationId;
+            if (candidate != null && MacAuthenticator.NormalizeMac(candidate).Length == 12)
+                return RadiusAuthenticationMethodFlags.Mab;
+        }
+
+        return RadiusAuthenticationMethodFlags.None;
+    }
 
     /// <summary>
     /// 提取 EAP 请求中的用户名（User-Name 属性），用于认证日志。

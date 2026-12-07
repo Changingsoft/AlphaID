@@ -33,9 +33,7 @@
                     <th>@L["Name"]</th>
                     <th>@L["IP address"]</th>
                     <th>@L["Enabled"]</th>
-                    <th>@L["Password auth"]</th>
-                    <th>@L["MAC auth"]</th>
-                    <th>@L["Protocols"]</th>
+                    <th>@L["Authentication methods"]</th>
                     <th>@L["Changed"]</th>
                 </tr>
                 </thead>
@@ -48,9 +46,24 @@
                         </td>
                         <td>@client.IpAddress</td>
                         <td>@(client.Enabled ? L["Yes"].Value : L["No"].Value)</td>
-                        <td>@(client.AllowPasswordAuthentication ? L["Yes"].Value : L["No"].Value)</td>
-                        <td>@(client.AllowMacAuthentication ? L["Yes"].Value : L["No"].Value)</td>
-                        <td>@client.AllowedProtocols</td>
+                        <td>
+                            @if (client.AllowedAuthenticationMethods.HasFlag(AlphaId.Radius.Authentication.RadiusAuthenticationMethodFlags.Pap))
+                            {
+                                <span class="badge bg-secondary me-1">PAP</span>
+                            }
+                            @if (client.AllowedAuthenticationMethods.HasFlag(AlphaId.Radius.Authentication.RadiusAuthenticationMethodFlags.MsChapV2))
+                            {
+                                <span class="badge bg-secondary me-1">MS-CHAPv2</span>
+                            }
+                            @if (client.AllowedAuthenticationMethods.HasFlag(AlphaId.Radius.Authentication.RadiusAuthenticationMethodFlags.Peap))
+                            {
+                                <span class="badge bg-secondary me-1">PEAP</span>
+                            }
+                            @if (client.AllowedAuthenticationMethods.HasFlag(AlphaId.Radius.Authentication.RadiusAuthenticationMethodFlags.Mab))
+                            {
+                                <span class="badge bg-secondary me-1">MAB</span>
+                            }
+                        </td>
                         <td>@client.WhenChanged.ToLocalTime()</td>
                     </tr>
                 }

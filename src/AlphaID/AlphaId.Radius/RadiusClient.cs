@@ -1,3 +1,4 @@
+using AlphaId.Radius.Authentication;
 using System.Net;
 
 namespace AlphaId.Radius;
@@ -31,8 +32,7 @@ public class RadiusClient
         IpAddress = ipAddress;
         SharedSecret = sharedSecret;
         Enabled = true;
-        AllowPasswordAuthentication = true;
-        AllowMacAuthentication = false;
+        AllowedAuthenticationMethods = DefaultAuthenticationMethods;
         WhenCreated = DateTimeOffset.UtcNow;
     }
 
@@ -62,19 +62,24 @@ public class RadiusClient
     public bool Enabled { get; set; }
 
     /// <summary>
-    /// 是否允许「账号密码」认证（PAP / PEAP-MSCHAPv2）。
+    /// 允许的认证方法集合（PAP / MS-CHAPv2 / PEAP / MAB 按位组合）。
     /// </summary>
-    public bool AllowPasswordAuthentication { get; set; }
+    /// <remarks>
+    /// 取代此前的 <c>AllowPasswordAuthentication</c> / <c>AllowMacAuthentication</c> /
+    /// <c>AllowedProtocols</c> 三个字段，作为「允许哪些认证方法」的单一事实来源。
+    /// </remarks>
+    public RadiusAuthenticationMethodFlags AllowedAuthenticationMethods { get; set; }
 
     /// <summary>
-    /// 是否允许「MAC 地址」认证（MAB，用于网络打印机等无用户设备）。
+    /// 新建客户端默认允许的认证方法：账号密码三件套（PAP / MS-CHAPv2 / PEAP）。
     /// </summary>
-    public bool AllowMacAuthentication { get; set; }
-
-    /// <summary>
-    /// 允许的认证协议（如 <c>PAP</c>、<c>MSCHAPV2</c>、<c>PEAP</c>），逗号分隔。空表示不限制。
-    /// </summary>
-    public string? AllowedProtocols { get; set; }
+    /// <remarks>
+    /// MAB 默认不开启，因为它面向无用户设备（打印机、IoT），需要显式勾选。
+    /// </remarks>
+    public const RadiusAuthenticationMethodFlags DefaultAuthenticationMethods =
+        RadiusAuthenticationMethodFlags.Pap |
+        RadiusAuthenticationMethodFlags.MsChapV2 |
+        RadiusAuthenticationMethodFlags.Peap;
 
     /// <summary>
     /// 备注。

@@ -39,7 +39,7 @@ public class RadiusDbContext(DbContextOptions<RadiusDbContext> options) : DbCont
             e.Property(p => p.Name).HasMaxLength(100);
             e.Property(p => p.IpAddress).HasMaxLength(64).IsUnicode(false);
             e.Property(p => p.SharedSecret).HasMaxLength(256).IsUnicode(false);
-            e.Property(p => p.AllowedProtocols).HasMaxLength(200).IsUnicode(false);
+            e.Property(p => p.AllowedAuthenticationMethods).HasConversion<int>();
             e.Property(p => p.Remark).HasMaxLength(200);
             e.HasIndex(p => p.Name);
             e.HasIndex(p => p.IpAddress);

@@ -1,4 +1,5 @@
 using AlphaId.Radius;
+using AlphaId.Radius.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.ComponentModel.DataAnnotations;
@@ -26,9 +27,10 @@ public class IndexModel(RadiusDbContext context) : PageModel
             Name = client.Name,
             IpAddress = client.IpAddress,
             Enabled = client.Enabled,
-            AllowPasswordAuthentication = client.AllowPasswordAuthentication,
-            AllowMacAuthentication = client.AllowMacAuthentication,
-            AllowedProtocols = client.AllowedProtocols,
+            AllowPap = client.AllowedAuthenticationMethods.HasFlag(RadiusAuthenticationMethodFlags.Pap),
+            AllowMsChapV2 = client.AllowedAuthenticationMethods.HasFlag(RadiusAuthenticationMethodFlags.MsChapV2),
+            AllowPeap = client.AllowedAuthenticationMethods.HasFlag(RadiusAuthenticationMethodFlags.Peap),
+            AllowMab = client.AllowedAuthenticationMethods.HasFlag(RadiusAuthenticationMethodFlags.Mab),
             Remark = client.Remark,
         };
         return Page();
@@ -52,9 +54,7 @@ public class IndexModel(RadiusDbContext context) : PageModel
         client.Name = Input.Name;
         client.IpAddress = Input.IpAddress;
         client.Enabled = Input.Enabled;
-        client.AllowPasswordAuthentication = Input.AllowPasswordAuthentication;
-        client.AllowMacAuthentication = Input.AllowMacAuthentication;
-        client.AllowedProtocols = NormalizeProtocols(Input.AllowedProtocols);
+        client.AllowedAuthenticationMethods = BuildMethodFlags();
         client.Remark = Input.Remark;
 
         // 仅当填写了新密钥时才重置；留空表示保持原密钥不变。
@@ -65,6 +65,16 @@ public class IndexModel(RadiusDbContext context) : PageModel
         await context.SaveChangesAsync(cancellationToken);
 
         return RedirectToPage("Index");
+    }
+
+    private RadiusAuthenticationMethodFlags BuildMethodFlags()
+    {
+        var flags = RadiusAuthenticationMethodFlags.None;
+        if (Input.AllowPap) flags |= RadiusAuthenticationMethodFlags.Pap;
+        if (Input.AllowMsChapV2) flags |= RadiusAuthenticationMethodFlags.MsChapV2;
+        if (Input.AllowPeap) flags |= RadiusAuthenticationMethodFlags.Peap;
+        if (Input.AllowMab) flags |= RadiusAuthenticationMethodFlags.Mab;
+        return flags;
     }
 
     private static bool IsValidIpOrCidr(string value)
@@ -88,20 +98,6 @@ public class IndexModel(RadiusDbContext context) : PageModel
         return IPAddress.TryParse(value, out _);
     }
 
-    private static string? NormalizeProtocols(string? protocols)
-    {
-        if (string.IsNullOrWhiteSpace(protocols))
-            return null;
-
-        string[] items = protocols
-            .Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(p => p.ToUpperInvariant())
-            .Distinct()
-            .ToArray();
-
-        return items.Length == 0 ? null : string.Join(',', items);
-    }
-
     public class InputModel
     {
         [Display(Name = "Name")]
@@ -122,15 +118,17 @@ public class IndexModel(RadiusDbContext context) : PageModel
         [Display(Name = "Enabled")]
         public bool Enabled { get; set; }
 
-        [Display(Name = "Allow password authentication")]
-        public bool AllowPasswordAuthentication { get; set; }
+        [Display(Name = "Allow PAP")]
+        public bool AllowPap { get; set; }
 
-        [Display(Name = "Allow MAC authentication")]
-        public bool AllowMacAuthentication { get; set; }
+        [Display(Name = "Allow MS-CHAPv2")]
+        public bool AllowMsChapV2 { get; set; }
 
-        [Display(Name = "Allowed protocols", Prompt = "PAP,MSCHAPV2,PEAP")]
-        [StringLength(200, ErrorMessage = "Validate_StringLength")]
-        public string? AllowedProtocols { get; set; }
+        [Display(Name = "Allow PEAP")]
+        public bool AllowPeap { get; set; }
+
+        [Display(Name = "Allow MAB")]
+        public bool AllowMab { get; set; }
 
         [Display(Name = "Remark")]
         [StringLength(200, ErrorMessage = "Validate_StringLength")]

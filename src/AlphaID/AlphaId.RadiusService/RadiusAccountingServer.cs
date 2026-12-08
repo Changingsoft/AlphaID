@@ -71,7 +71,17 @@ public sealed class RadiusAccountingServer(
             try
             {
                 UdpReceiveResult result = await udp.ReceiveAsync(stoppingToken);
-                _ = Task.Run(() => HandlePacketAsync(udp, result, stoppingToken), CancellationToken.None);
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await HandlePacketAsync(udp, result, stoppingToken);
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.LogError(ex, "处理来自 {Remote} 的计费报文时发生未捕获异常", result.RemoteEndPoint);
+                    }
+                }, CancellationToken.None);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -90,13 +100,18 @@ public sealed class RadiusAccountingServer(
     {
         IPEndPoint remoteEndPoint = receiveResult.RemoteEndPoint;
 
-        await using AsyncServiceScope scope = _scopeFactory.CreateAsyncScope();
-        var clientResolver = scope.ServiceProvider.GetRequiredService<IRadiusClientResolver>();
-        var accountingStore = scope.ServiceProvider.GetRequiredService<IRadiusAccountingStore>();
-
         try
         {
+            // scope 创建与依赖解析也必须在 try 内，否则 DI 解析失败会逃逸为未观察异常。
+            await using AsyncServiceScope scope = _scopeFactory.CreateAsyncScope();
+            var clientResolver = scope.ServiceProvider.GetRequiredService<IRadiusClientResolver>();
+            var accountingStore = scope.ServiceProvider.GetRequiredService<IRadiusAccountingStore>();
+
             RadiusPacket request = RadiusPacketParser.Parse(receiveResult.Buffer);
+
+            // 收到报文即记录（Debug 级别），便于观察「收到什么计费数据包」。
+            logger.LogDebug("收到 RADIUS 计费报文（{Packet}）来自 {Remote}，原始 {Length} 字节",
+                RadiusPacketLogFormatter.Format(request), remoteEndPoint, receiveResult.Buffer.Length);
 
             if (request.Code != RadiusCode.AccountingRequest)
             {
@@ -135,6 +150,8 @@ public sealed class RadiusAccountingServer(
 
             // 解析并分发计费记录。
             RadiusAccountingRequest accountingRequest = RadiusAccountingRequest.Parse(request);
+            logger.LogDebug("记录计费事件：状态={Status}，会话={SessionId}，来源 {Remote}",
+                accountingRequest.StatusType, accountingRequest.SessionId, remoteEndPoint);
             await accountingStore.RecordAsync(accountingRequest, remoteEndPoint.Address, cancellationToken);
 
             // 构造 Accounting-Response：回显请求 Identifier 与 Authenticator。
@@ -145,6 +162,8 @@ public sealed class RadiusAccountingServer(
 
             byte[] responseBytes = response.Encode();
             _responseCache.Store(fingerprint, responseBytes);
+            logger.LogDebug("发送 RADIUS 计费响应（{Packet}）至 {Remote}",
+                RadiusPacketLogFormatter.Format(response), remoteEndPoint);
             await udp.SendAsync(responseBytes, remoteEndPoint, cancellationToken).ConfigureAwait(false);
         }
         catch (RadiusFormatException ex)

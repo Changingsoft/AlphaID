@@ -86,7 +86,19 @@ public sealed class RadiusUdpServer(
             {
                 UdpReceiveResult result = await udp.ReceiveAsync(stoppingToken);
                 // 每个报文独立处理，避免相互阻塞；异常在此层兜底，不中断监听循环。
-                _ = Task.Run(() => HandlePacketAsync(udp, result, stoppingToken), CancellationToken.None);
+                // HandlePacketAsync 内部已用 try/catch 兜住所有异常（含 DI 解析失败），
+                // 这里再套一层兜底，确保任何漏网异常都被记录而非成为未观察异常。
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await HandlePacketAsync(udp, result, stoppingToken);
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.LogError(ex, "处理来自 {Remote} 的报文时发生未捕获异常", result.RemoteEndPoint);
+                    }
+                }, CancellationToken.None);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -105,17 +117,22 @@ public sealed class RadiusUdpServer(
     {
         IPEndPoint remoteEndPoint = receiveResult.RemoteEndPoint;
 
-        // 每个报文创建独立 DI scope，解析 scoped 认证依赖（含 DbContext），处理完毕即释放，
-        // 避免并发请求共享同一个 scoped DbContext 导致线程安全问题。
-        await using AsyncServiceScope scope = _scopeFactory.CreateAsyncScope();
-        var clientResolver = scope.ServiceProvider.GetRequiredService<IRadiusClientResolver>();
-        var authenticators = scope.ServiceProvider.GetServices<IRadiusAuthenticator>().ToList();
-        var eapSessionManager = scope.ServiceProvider.GetRequiredService<EapSessionManager>();
-        var authLogStore = scope.ServiceProvider.GetRequiredService<AlphaId.RadiusService.Accounting.IRadiusAuthLogStore>();
-
         try
         {
+            // 每个报文创建独立 DI scope，解析 scoped 认证依赖（含 DbContext），处理完毕即释放，
+            // 避免并发请求共享同一个 scoped DbContext 导致线程安全问题。
+            // 注意：scope 创建与依赖解析也必须在 try 内，否则 DI 解析失败会逃逸为未观察异常。
+            await using AsyncServiceScope scope = _scopeFactory.CreateAsyncScope();
+            var clientResolver = scope.ServiceProvider.GetRequiredService<IRadiusClientResolver>();
+            var authenticators = scope.ServiceProvider.GetServices<IRadiusAuthenticator>().ToList();
+            var eapSessionManager = scope.ServiceProvider.GetRequiredService<EapSessionManager>();
+            var authLogStore = scope.ServiceProvider.GetRequiredService<AlphaId.RadiusService.Accounting.IRadiusAuthLogStore>();
+
             RadiusPacket request = RadiusPacketParser.Parse(receiveResult.Buffer);
+
+            // 收到报文即记录（Debug 级别），便于观察「收到什么数据包」。
+            logger.LogDebug("收到 RADIUS 报文（{Packet}）来自 {Remote}，原始 {Length} 字节",
+                RadiusPacketLogFormatter.Format(request), remoteEndPoint, receiveResult.Buffer.Length);
 
             // 仅处理 Access-Request（认证）。计费后续版本支持。
             if (request.Code != RadiusCode.AccessRequest)
@@ -144,10 +161,15 @@ public sealed class RadiusUdpServer(
                 // 按客户端允许的认证方法拦截：EAP 当前只实现 PEAP，未勾选则直接拒绝。
                 if ((client.AllowedAuthenticationMethods & RadiusAuthenticationMethodFlags.Peap) == 0)
                 {
+                    logger.LogDebug("客户端 {Client}（{Ip}）未允许 PEAP，对来自 {Remote} 的 EAP 请求直接拒绝",
+                        client.Name, client.IpAddress, remoteEndPoint);
+
                     var rejectAttributes = new List<RadiusAttribute>();
                     byte[] eapFailure = AlphaId.Radius.Eap.EapMessage.Build(AlphaId.Radius.Eap.EapMessage.CodeFailure, 0);
                     rejectAttributes.AddRange(EapMessage.SplitIntoAttributes(eapFailure));
                     RadiusPacket rejectResponse = BuildEapResponse(RadiusCode.AccessReject, request, rejectAttributes, client.SharedSecret);
+                    logger.LogDebug("发送 RADIUS 报文（{Packet}）至 {Remote}",
+                        RadiusPacketLogFormatter.Format(rejectResponse), remoteEndPoint);
                     await udp.SendAsync(rejectResponse.Encode(), remoteEndPoint, cancellationToken).ConfigureAwait(false);
                     return;
                 }
@@ -175,10 +197,15 @@ public sealed class RadiusUdpServer(
             RadiusAuthenticationResult authResult;
             if (authenticator == null)
             {
+                logger.LogDebug("来自 {Remote} 的请求未匹配任何认证主体（User-Name={UserName}），拒绝",
+                    remoteEndPoint, context.UserName);
                 authResult = RadiusAuthenticationResult.Fail("不支持的认证方式");
             }
             else
             {
+                logger.LogDebug("来自 {Remote} 的请求匹配认证主体 {Authenticator}（User-Name={UserName}）",
+                    remoteEndPoint, authenticator.GetType().Name, context.UserName);
+
                 // 按客户端允许的认证方法做前置拦截：该方法未被勾选时直接拒绝，
                 // 使界面上「允许的认证方法」成为真正的策略控制。
                 // 判定依据是请求内容（与各认证主体的 CanHandle 逻辑一致），
@@ -186,11 +213,15 @@ public sealed class RadiusUdpServer(
                 RadiusAuthenticationMethodFlags flag = ResolveAuthMethodFlag(context);
                 if (flag != RadiusAuthenticationMethodFlags.None && (client.AllowedAuthenticationMethods & flag) == 0)
                 {
+                    logger.LogDebug("客户端 {Client} 未允许认证方法 {Flag}，拒绝来自 {Remote} 的请求",
+                        client.Name, flag, remoteEndPoint);
                     authResult = RadiusAuthenticationResult.Fail("该客户端不允许此认证方式");
                 }
                 else
                 {
                     authResult = await authenticator.AuthenticateAsync(context, cancellationToken);
+                    logger.LogDebug("认证结果：{Result}（User-Name={UserName}，方法={Method}）",
+                        authResult.Succeeded ? "成功" : "失败", context.UserName, ResolveAuthMethod(authenticator));
                 }
             }
 
@@ -209,6 +240,8 @@ public sealed class RadiusUdpServer(
             RadiusPacket response = BuildResponse(request, client, authResult);
             byte[] responseBytes = response.Encode();
             _responseCache.Store(fingerprint, responseBytes);
+            logger.LogDebug("发送 RADIUS 报文（{Packet}）至 {Remote}",
+                RadiusPacketLogFormatter.Format(response), remoteEndPoint);
             await udp.SendAsync(responseBytes, remoteEndPoint, cancellationToken).ConfigureAwait(false);
         }
         catch (RadiusFormatException ex)
@@ -242,6 +275,9 @@ public sealed class RadiusUdpServer(
 
         if (result.Kind == EapRoundKind.Challenge)
         {
+            logger.LogDebug("EAP 多轮认证（PEAP）中间轮：对来自 {Remote} 的请求返回 Access-Challenge（分片 {FragmentCount} 片）",
+                remoteEndPoint, AlphaId.Radius.Eap.PeapFragmentation.Fragment(result.EapMessage!).Count);
+
             // Access-Challenge + EAP-Message + State。
             // 当 PEAP TLS 数据超过单报文承载能力时，按 RFC 2716 拆成多个 Access-Challenge 分片逐个发送。
             byte[] eapMessage = result.EapMessage!;
@@ -257,6 +293,8 @@ public sealed class RadiusUdpServer(
 
                 byte[] responseBytes = response.Encode();
                 responseBytesList.Add(responseBytes);
+                logger.LogDebug("发送 RADIUS 报文（{Packet}）至 {Remote}",
+                    RadiusPacketLogFormatter.Format(response), remoteEndPoint);
                 await udp.SendAsync(responseBytes, remoteEndPoint, cancellationToken).ConfigureAwait(false);
             }
 
@@ -267,6 +305,8 @@ public sealed class RadiusUdpServer(
         {
             // 最终：Access-Accept（EAP-Success）或 Access-Reject（EAP-Failure）。
             var authResult = result.FinalResult!;
+            logger.LogDebug("EAP 多轮认证（PEAP）最终轮：{Result}（User-Name={UserName}）",
+                authResult.Succeeded ? "成功" : "失败", GetEapUserName(request));
             var attributes = new List<RadiusAttribute>();
 
             // 记录认证日志（PEAP 最终轮，每次真实执行认证落一条）。
@@ -299,6 +339,8 @@ public sealed class RadiusUdpServer(
             byte[] responseBytes = response.Encode();
             // 最终轮同样缓存，供重传请求重发（避免重复执行内层认证副作用）。
             _responseCache.Store(fingerprint, responseBytes);
+            logger.LogDebug("发送 RADIUS 报文（{Packet}）至 {Remote}",
+                RadiusPacketLogFormatter.Format(response), remoteEndPoint);
             await udp.SendAsync(responseBytes, remoteEndPoint, cancellationToken).ConfigureAwait(false);
         }
     }

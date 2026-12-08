@@ -33,6 +33,12 @@ string connectionString = builder.Configuration.GetConnectionString("DefaultConn
 var platform = builder.Services.AddAlphaIdPlatform();
 platform.AddEntityFramework(options => options.UseAlphaIdSqlServer(connectionString));
 
+// RADIUS 服务基于 Generic Host（Worker 模板），不像 Web Host 那样自动注册
+// ASP.NET Core Data Protection。而 AddAlphaIdPlatform 里的 AddDefaultTokenProviders 注册了
+// DataProtectorTokenProvider<NaturalPerson>，它依赖 IDataProtectionProvider，
+// 缺失会导致 host.Build() 阶段抛 InvalidOperationException。这里显式补上。
+builder.Services.AddDataProtection();
+
 // RADIUS 认证集成（共享数据库进程内验证）。
 builder.Services.AddScoped<IPasswordAuthenticator, IdentityPasswordAuthenticator>();
 builder.Services.AddScoped<IMacAuthenticator, DeviceMacAuthenticator>();
@@ -43,7 +49,7 @@ builder.Services.AddScoped<IRadiusAuthenticator, MsChapV2Authenticator>();
 builder.Services.AddScoped<IRadiusAuthenticator, MacAuthenticator>();
 
 // NAS 客户端解析器。
-builder.Services.AddScoped<RadiusClientResolver>();
+builder.Services.AddScoped<IRadiusClientResolver, RadiusClientResolver>();
 
 // EAP/PEAP 多轮认证。
 builder.Services.AddSingleton<EapSessionStore>(sp =>

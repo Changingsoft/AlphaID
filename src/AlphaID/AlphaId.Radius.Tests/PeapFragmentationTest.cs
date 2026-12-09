@@ -57,8 +57,9 @@ public class PeapFragmentationTest
         Assert.Equal(EapMessage.TypePeap, fragments[0][4]);
         Assert.Equal(PeapFragmentation.FlagLengthIncluded | PeapFragmentation.FlagMoreFragments, fragments[0][5]);
         int declaredLength = (fragments[0][6] << 24) | (fragments[0][7] << 16) | (fragments[0][8] << 8) | fragments[0][9];
-        // RFC 2716：L 位后的 Message Length 是「未分片原始 EAP 报文的完整长度」（含 6 字节 PEAP 头）。
-        Assert.Equal(total + 6, declaredLength);
+        // RFC 2716 §3.1 / [MS-PEAP] §2.2.2：L 位后的 Message Length 是「未分片 TLS 数据的总长度」
+        // （纯 TLS 数据字节数，不含 6 字节 PEAP 头），与 EAP 报文的 Length 字段语义不同。
+        Assert.Equal(total, declaredLength);
 
         // 中间片：仅 M 位，无长度字段。
         Assert.Equal(PeapFragmentation.FlagMoreFragments, fragments[1][5]);
@@ -126,11 +127,11 @@ public class PeapFragmentationTest
     }
 
     [Fact]
-    public void Fragment_LengthIncluded_RecordsFullEapMessageLength()
+    public void Fragment_LengthIncluded_RecordsFullTlsDataLength()
     {
-        // RFC 2716 §3.1：L 位后的 4 字节 Message Length 必须是「未分片原始 EAP 报文的完整长度」，
-        // 即 EAP 头(4) + Type(1) + Flags(1) + 整个 PEAP 载荷，而非仅 TLS 数据长度。
-        // 第三方 supplicant（如 Windows 原生 PEAP / wpa_supplicant）会严格按此语义校验。
+        // RFC 2716 §3.1 / [MS-PEAP] §2.2.2：L 位后的 4 字节 TLS Message Length 是
+        // 「未分片 TLS 数据的总长度」（纯 TLS 数据字节数，不含 EAP 头/Type/Flags）。
+        // 第三方 supplicant（如 Windows 原生 PEAP / wpa_supplicant）严格按此语义校验。
         int tlsDataLength = PeapFragmentation.FragmentPayloadBudget + 100;
         var tlsData = new byte[tlsDataLength];
         byte[] eap = BuildPeapEapMessage(tlsData); // 完整 EAP 报文长度 = tlsDataLength + 6
@@ -139,8 +140,8 @@ public class PeapFragmentationTest
 
         Assert.True(fragments.Count >= 2);
         int declaredLength = (fragments[0][6] << 24) | (fragments[0][7] << 16) | (fragments[0][8] << 8) | fragments[0][9];
-        Assert.Equal(eap.Length, declaredLength);   // 等于完整报文长度
-        Assert.NotEqual(tlsDataLength, declaredLength); // 而非仅 TLS 数据长度
+        Assert.Equal(tlsDataLength, declaredLength);   // 等于纯 TLS 数据长度
+        Assert.NotEqual(eap.Length, declaredLength);   // 而非完整报文长度（含 6 字节 PEAP 头）
     }
 
     [Fact]

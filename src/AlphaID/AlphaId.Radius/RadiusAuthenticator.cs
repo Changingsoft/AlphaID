@@ -288,4 +288,58 @@ public static class RadiusAuthenticator
 
         return Encoding.UTF8.GetString(decrypted, 0, end);
     }
+
+    /// <summary>
+    /// 使用共享密钥加密 MS-MPPE 密钥（RFC 2548 §2.4.2 / §2.4.3）。
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// MS-MPPE-Send-Key / MS-MPPE-Recv-Key 属性的 String 字段明文为：
+    /// <c>Key-Length(1) + Key(变长) + Padding(至 16 的倍数)</c>，其中 Key-Length 为 Key 的字节数。
+    /// 加密算法与 User-Password 相同的 MD5 流密码链式加密，但首块额外拼接 2 字节 Salt：
+    /// <c>b(1)=MD5(S+R+Salt)</c>，<c>c(1)=p(1)^b(1)</c>，后续 <c>b(i)=MD5(S+c(i-1))</c>。
+    /// </para>
+    /// <para>
+    /// 返回值为「2 字节 Salt（最高位置 1）+ 加密后的 String」。调用方应将其作为
+    /// Vendor-Specific（Vendor-Id=311）子属性 MS-MPPE-Send-Key(16)/Recv-Key(17) 的值。
+    /// </para>
+    /// </remarks>
+    /// <param name="key">待加密的密钥（32 字节）。</param>
+    /// <param name="sharedSecret">共享密钥。</param>
+    /// <param name="requestAuthenticator">对应 Access-Request 的 16 字节认证器。</param>
+    /// <returns>Salt(2) + 加密密文。</returns>
+    public static byte[] EncryptMppeKey(ReadOnlySpan<byte> key, string sharedSecret, ReadOnlySpan<byte> requestAuthenticator)
+    {
+        // 明文 = Key-Length(1) + Key + 补零至 16 的倍数。
+        int plaintextLength = 1 + key.Length;
+        int paddedLength = (plaintextLength / Length + 1) * Length;
+        var plaintext = new byte[paddedLength];
+        plaintext[0] = (byte)key.Length; // Key-Length
+        key.CopyTo(plaintext.AsSpan(1));
+
+        // Salt：2 字节，最高位置 1（RFC 2548 要求）。用随机数并强制置最高位。
+        byte[] salt = RandomNumberGenerator.GetBytes(2);
+        salt[0] |= 0x80;
+
+        byte[] secretBytes = Encoding.UTF8.GetBytes(sharedSecret);
+        var ciphertext = new byte[paddedLength];
+
+        byte[] b1 = MD5.HashData(secretBytes.Concat(requestAuthenticator.ToArray()).Concat(salt).ToArray());
+        for (int i = 0; i < paddedLength; i += Length)
+        {
+            int blockSize = Math.Min(Length, paddedLength - i);
+            for (int j = 0; j < blockSize; j++)
+            {
+                ciphertext[i + j] = (byte)(plaintext[i + j] ^ b1[j]);
+            }
+            byte[] cipherBlock = ciphertext.AsSpan(i, blockSize).ToArray();
+            b1 = MD5.HashData(secretBytes.Concat(cipherBlock).ToArray());
+        }
+
+        // Salt(2) + 密文。
+        var result = new byte[2 + ciphertext.Length];
+        salt.CopyTo(result, 0);
+        ciphertext.CopyTo(result, 2);
+        return result;
+    }
 }

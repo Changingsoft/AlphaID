@@ -331,6 +331,7 @@ public sealed class RadiusUdpServer(
             {
                 attributes.Add(new RadiusAttribute(RadiusAttributeType.Class, BuildAuthenticationClass()));
                 AddAcctInterimInterval(attributes);
+                AddMppeKeyAttributes(attributes, authResult, request, client.SharedSecret);
             }
 
             RadiusCode code = authResult.Succeeded ? RadiusCode.AccessAccept : RadiusCode.AccessReject;
@@ -475,6 +476,7 @@ public sealed class RadiusUdpServer(
         {
             attributes.Add(new RadiusAttribute(RadiusAttributeType.Class, BuildAuthenticationClass()));
             AddAcctInterimInterval(attributes);
+            AddMppeKeyAttributes(attributes, authResult, request, client.SharedSecret);
         }
 
         // 回复消息。
@@ -547,6 +549,31 @@ public sealed class RadiusUdpServer(
     /// </summary>
     private static RadiusAttribute BuildMsChapVendorAttribute(byte vendorType, byte[] value)
         => VendorSpecificAttribute.Create(VendorSpecificAttribute.MicrosoftVendorId, vendorType, value).ToRadiusAttribute();
+
+    /// <summary>
+    /// 认证成功且携带 MS-MPPE 密钥时，加密并追加 MS-MPPE-Send-Key / MS-MPPE-Recv-Key 属性。
+    /// </summary>
+    /// <remarks>
+    /// WPA/WPA2-Enterprise（EAP-MSCHAPv2）依赖这两个密钥（RFC 2548 Vendor-Type 16/17）派生 PMK；
+    /// 缺失会导致客户端在 EAP 认证成功后仍无法完成 WPA 握手、报「连接失败」。
+    /// </remarks>
+    private static void AddMppeKeyAttributes(List<RadiusAttribute> attributes,
+        RadiusAuthenticationResult authResult,
+        RadiusPacket request,
+        string sharedSecret)
+    {
+        if (authResult.MppeSendKey != null)
+        {
+            byte[] sendKeyEnc = RadiusAuthenticator.EncryptMppeKey(authResult.MppeSendKey, sharedSecret, request.Authenticator);
+            attributes.Add(BuildMsChapVendorAttribute(MsChapVendorTypes.MsMppeSendKey, sendKeyEnc));
+        }
+
+        if (authResult.MppeRecvKey != null)
+        {
+            byte[] recvKeyEnc = RadiusAuthenticator.EncryptMppeKey(authResult.MppeRecvKey, sharedSecret, request.Authenticator);
+            attributes.Add(BuildMsChapVendorAttribute(MsChapVendorTypes.MsMppeRecvKey, recvKeyEnc));
+        }
+    }
 
     public override void Dispose()
     {

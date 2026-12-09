@@ -213,13 +213,26 @@ public sealed class PeapNasTlsDriver : IDisposable
         if (!IsTlsEstablished)
             throw new InvalidOperationException($"TLS 隧道未能在 {rounds} 轮内建立。");
 
-        // 握手完成那轮，服务端经隧道下发的收尾密文（服务器 Finished + 内层 EAP-Identity 请求密文）
-        // 若尚未喂给客户端 SslStream，则在此喂入并读回内层请求明文。
+        // 握手完成那轮，服务端仅下发服务器 Finished（收尾密文），尚未进入内层 Phase 2。
+        // 按 PEAP 标准时序（draft-kamath-pppext-peapv0-00 附录 A），客户端须先回一条空
+        // EAP-Response/PEAP（明文、无 TLS 负载）确认隧道建立，服务器才发内层 EAP-Identity 请求。
         if (pendingServerData.Length > 0)
         {
             _s2c!.Write(pendingServerData, 0, pendingServerData.Length);
-            PendingInnerRequest = ReadPlaintextAsync(_clientSsl!);
+            pendingServerData = [];
         }
+
+        // 发空确认：EAP-Response/PEAP，flags=0、无 TLS 负载。
+        byte[] emptyAck = WrapPeapResponse(nextEapRequest[1], []);
+        byte[] innerRequestEap = await RoundTripAsync(emptyAck, cancellationToken);
+        AssertPeapType(innerRequestEap);
+
+        // 服务器此时下发内层 EAP-Identity 请求密文，喂入客户端 SslStream 并读回明文。
+        byte[] innerRequestTls = ExtractPeapPayload(innerRequestEap);
+        if (innerRequestTls.Length > 0)
+            _s2c!.Write(innerRequestTls, 0, innerRequestTls.Length);
+
+        PendingInnerRequest = ReadPlaintextAsync(_clientSsl!);
     }
 
     /// <summary>

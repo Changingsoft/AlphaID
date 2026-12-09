@@ -80,7 +80,9 @@ builder.Services.AddSingleton<ICertificateProvider>(sp =>
 {
     var certOptions = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<PeapCertificateOptions>>().Value;
     return string.Equals(certOptions.Source, "Store", StringComparison.OrdinalIgnoreCase)
-        ? new StoreCertificateProvider(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<PeapCertificateOptions>>())
+        ? new StoreCertificateProvider(
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<PeapCertificateOptions>>(),
+            sp.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>())
         : new SelfSignedCertificateProvider();
 });
 

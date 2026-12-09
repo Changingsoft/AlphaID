@@ -28,6 +28,10 @@ internal static class RadiusTestServiceFactory
     {
         var services = new ServiceCollection();
 
+        // 日志：EapSessionManager / PeapStateMachine 等依赖 ILogger，测试环境用 NullLogger 兜底，
+        // 避免 DI 无法解析 ILogger<T> 导致服务器收包后抛异常、不回包。
+        services.AddLogging();
+
         // NAS 客户端解析器（scoped）。
         services.AddScoped<IRadiusClientResolver>(_ => new InMemoryClientResolver(client));
 

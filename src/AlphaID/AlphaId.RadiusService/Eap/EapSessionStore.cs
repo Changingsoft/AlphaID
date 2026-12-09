@@ -1,6 +1,7 @@
 using AlphaId.Radius;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using System.Threading;
 
 namespace AlphaId.RadiusService.Eap;
 
@@ -204,6 +205,28 @@ public sealed class EapSession
     /// <summary>PEAP 会话状态机。</summary>
     public AlphaId.Radius.Eap.PeapStateMachine StateMachine { get; set; } = null!;
 
+    /// <summary>内层 MS-CHAPv2 派生出的 MS-MPPE 发送密钥（32 字节）。内层校验通过后填充，最终轮下发。</summary>
+    public byte[]? MppeSendKey { get; set; }
+
+    /// <summary>内层 MS-CHAPv2 派生出的 MS-MPPE 接收密钥（32 字节）。内层校验通过后填充，最终轮下发。</summary>
+    public byte[]? MppeRecvKey { get; set; }
+
+    /// <summary>
+    /// 客户端 PEAP 协议层分片的重组器（RFC 2716 flags 位 L/M）。
+    /// 客户端在 TLS 握手阶段回传的大块数据（ClientKeyExchange 等）会按 RFC 2716 拆成
+    /// 多个 PEAP 分片，须跨多轮 Access-Request 累积重组后再喂给状态机。
+    /// </summary>
+    public AlphaId.Radius.Eap.PeapFragmentation.Reassembler ClientReassembler { get; } = new();
+
     /// <summary>最近活动时间。</summary>
     public DateTimeOffset LastActivity { get; set; }
+
+    /// <summary>
+    /// 会话级串行化锁。EAP 多轮认证的每轮处理会驱动同一个有状态的 <see cref="StateMachine"/>
+    /// 及其内部的 SslStream（TLS 解密状态机）。RADIUS 客户端在超时后会重传同一报文，若无串行化，
+    /// 两个重传会并发进入 <see cref="EapSessionManager.ProcessAsync"/> 对同一 SslStream 并发 Read，
+    /// 触发 Schannel「another read operation is pending」并破坏解密状态（0x80090330）。
+    /// 用 <see cref="SemaphoreSlim"/>（而非 lock）是因为处理路径含 await。
+    /// </summary>
+    internal SemaphoreSlim ProcessingLock { get; } = new(1, 1);
 }

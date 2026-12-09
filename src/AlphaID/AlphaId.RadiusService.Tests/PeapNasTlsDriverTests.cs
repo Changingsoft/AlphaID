@@ -1,6 +1,7 @@
 using AlphaId.Radius.Authentication;
 using AlphaId.RadiusService.Eap;
 using AlphaId.RadiusService.Security;
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
@@ -51,7 +52,8 @@ public sealed class PeapNasTlsDriverTests
         var sessionManager = new EapSessionManager(
             new EapSessionStore(),
             new StubPasswordAuthenticator(),
-            new TestCertificateProvider());
+            new TestCertificateProvider(),
+            NullLogger<EapSessionManager>.Instance);
 
         using var driver = new PeapNasTlsDriver(
             new InProcessRadiusTransport(sessionManager, new AlphaId.Radius.RadiusClient("simulated-nas", "127.0.0.1", "testing123")))
@@ -89,7 +91,8 @@ public sealed class PeapNasTlsDriverTests
         var sessionManager = new EapSessionManager(
             new EapSessionStore(),
             new StubPasswordAuthenticator(),
-            new TestCertificateProvider());
+            new TestCertificateProvider(),
+            NullLogger<EapSessionManager>.Instance);
 
         using var driver = new PeapNasTlsDriver(
             new InProcessRadiusTransport(sessionManager, new AlphaId.Radius.RadiusClient("simulated-nas", "127.0.0.1", "testing123")))

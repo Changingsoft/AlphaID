@@ -2,6 +2,8 @@ using AlphaId.Radius;
 using AlphaId.Radius.Authentication;
 using AlphaId.Radius.Eap;
 using AlphaId.RadiusService.Security;
+using Microsoft.Extensions.Logging;
+using System.Threading;
 
 namespace AlphaId.RadiusService.Eap;
 
@@ -55,11 +57,13 @@ public enum EapRoundKind
 public sealed class EapSessionManager(
     EapSessionStore sessionStore,
     IPasswordAuthenticator passwordAuthenticator,
-    ICertificateProvider certificateProvider)
+    ICertificateProvider certificateProvider,
+    ILogger<EapSessionManager> logger)
 {
     private readonly EapSessionStore _sessionStore = sessionStore;
     private readonly IPasswordAuthenticator _passwordAuthenticator = passwordAuthenticator;
     private readonly ICertificateProvider _certificateProvider = certificateProvider;
+    private readonly ILogger<EapSessionManager> _logger = logger;
 
     /// <summary>
     /// 判断一个 Access-Request 是否为 EAP 认证请求（含 EAP-Message 属性且无 PAP/MS-CHAPv2 属性）。
@@ -87,8 +91,8 @@ public sealed class EapSessionManager(
         if (session == null)
         {
             // 新会话：创建 PEAP 状态机并启动。
-            var tlsHandler = new SslStreamPeapTlsHandler(_certificateProvider);
-            var stateMachine = new PeapStateMachine(tlsHandler);
+            var tlsHandler = new SslStreamPeapTlsHandler(_certificateProvider, _logger);
+            var stateMachine = new PeapStateMachine(tlsHandler, _logger);
             session = new EapSession
             {
                 CallingStationId = request.GetString(RadiusAttributeType.CallingStationId),
@@ -106,7 +110,7 @@ public sealed class EapSessionManager(
             }
             else
             {
-                firstRequest = stateMachine.ProcessResponse(eapMessage);
+                firstRequest = await stateMachine.ProcessResponseAsync(eapMessage);
             }
 
             return firstRequest == null
@@ -114,21 +118,113 @@ public sealed class EapSessionManager(
                 : EapRoundResult.Challenge(firstRequest, newState);
         }
 
-        // 已有会话：推进状态机。
-        byte[]? next = session.StateMachine.ProcessResponse(eapMessage);
+        // 已有会话：推进状态机。先做客户端 PEAP 协议层分片重组（RFC 2716）。
+        // 客户端在 TLS 握手阶段回传的大块数据（ClientKeyExchange + ChangeCipherSpec + Finished
+        // 等）会超过单 RADIUS 报文承载，被按 L/M 标志拆成多个 PEAP 分片。这里用会话内的
+        // Reassembler 跨多轮累积，收齐前不推进状态机，仅回空 ACK 催收下一片。
+        //
+        // 串行化：RADIUS 客户端超时重传的同一报文会以多个并发 Task 进入本方法，若不加锁，
+        // 两个并发请求会同时驱动同一个有状态的 PeapStateMachine（及其内部 SslStream），
+        // 触发 Schannel「another read operation is pending」并破坏 TLS 解密状态（0x80090330）。
+        // 因此对已有会话的整段处理用会话级 SemaphoreSlim 串行化。
+        await session.ProcessingLock.WaitAsync(cancellationToken);
+        try
+        {
+            return await ProcessExistingSessionAsync(session, eapMessage, remoteIp, cancellationToken);
+        }
+        finally
+        {
+            session.ProcessingLock.Release();
+        }
+    }
 
+    /// <summary>
+    /// 处理已有会话的后续轮次（在持有会话级串行化锁的前提下）。
+    /// </summary>
+    private async Task<EapRoundResult> ProcessExistingSessionAsync(EapSession session, byte[] eapMessage, System.Net.IPAddress remoteIp, CancellationToken cancellationToken)
+    {
+        byte[]? clientEap = TryReassembleClientFragment(session, eapMessage);
+        if (clientEap == null)
+        {
+            // 分片未收齐：回一个空的 EAP-Request/PEAP（flags=0，无 TLS 数据）作为 ACK，
+            // 提示客户端继续发送下一片（RFC 2716 §3.2）。CreateFragmentAck 会正确推进标识符。
+            byte[] ack = session.StateMachine.CreateFragmentAck();
+            return EapRoundResult.Challenge(ack, session.State);
+        }
+
+        byte[]? next = await session.StateMachine.ProcessResponseAsync(clientEap);
         if (next != null)
         {
             return EapRoundResult.Challenge(next, session.State);
         }
 
-        // 状态机返回 null，说明已进入待验证状态，需完成内层 MS-CHAPv2 校验。
-        RadiusAuthenticationResult result = await VerifyInnerMsChapV2Async(session, cancellationToken);
+        // 状态机返回 null 有两种情况：
+        // 1. 进入 AwaitingInnerVerification：内层 MS-CHAPv2 响应已收齐，需完成密码校验。
+        // 2. 进入 Success：内层认证（含 MS-CHAPv2 Success/Ack 与 EAP-TLV 收尾）已全部完成，
+        //    直接结束会话、发外层 EAP-Success。
+        if (session.StateMachine.State == PeapState.AwaitingInnerVerification)
+        {
+            return await VerifyInnerMsChapV2AndBeginSuccessAsync(session, remoteIp, cancellationToken);
+        }
+
+        if (session.StateMachine.State == PeapState.Success)
+        {
+            // 内层认证成功，发外层 EAP-Success（Access-Accept），并携带 MS-MPPE 会话密钥。
+            _sessionStore.Remove(session.State, remoteIp);
+            return EapRoundResult.Final(RadiusAuthenticationResult.Success(
+                mppeSendKey: session.MppeSendKey, mppeRecvKey: session.MppeRecvKey));
+        }
+
+        // 其余情况（如 Failure）视为失败。
         _sessionStore.Remove(session.State, remoteIp);
-        return EapRoundResult.Final(result);
+        return EapRoundResult.Final(RadiusAuthenticationResult.Fail("PEAP 认证失败"));
     }
 
-    private async Task<RadiusAuthenticationResult> VerifyInnerMsChapV2Async(EapSession session, CancellationToken cancellationToken)
+    /// <summary>
+    /// 尝试用会话内的 Reassembler 重组客户端发来的 PEAP 协议层分片（RFC 2716）。
+    /// </summary>
+    /// <param name="session">当前会话。</param>
+    /// <param name="eapMessage">本轮收到的完整 EAP 报文（已做 RADIUS 属性层拼接）。</param>
+    /// <returns>重组完成的完整 EAP 报文；若分片尚未收齐（还需等待下一片）则返回 null。</returns>
+    private byte[]? TryReassembleClientFragment(EapSession session, byte[] eapMessage)
+    {
+        // 仅当报文是 PEAP 类型时才需要协议层重组；Identity / MS-CHAPv2 等短报文直接返回。
+        if (eapMessage.Length < 5 || eapMessage[4] != EapMessage.TypePeap)
+        {
+            _logger.LogDebug("客户端 EAP 报文非 PEAP 类型（长度={Length}），不做协议层重组", eapMessage.Length);
+            return eapMessage;
+        }
+
+        try
+        {
+            byte flags = eapMessage.Length >= 6 ? eapMessage[5] : (byte)0;
+            _logger.LogDebug("客户端 PEAP 报文进入分片重组（flags=0x{Flags:X2}，长度={Length}）", flags, eapMessage.Length);
+            _logger.LogDebug("客户端 PEAP 原始报文 HEX：{Hex}", Convert.ToHexString(eapMessage));
+            // 分片可能跨多轮 Access-Request 到达：先喂入本轮数据，收齐则返回完整报文。
+            bool complete = session.ClientReassembler.TryAppend(eapMessage, out byte[] assembled);
+            _logger.LogDebug("客户端 PEAP 分片重组结果：Complete={Complete}", complete);
+            return complete ? assembled : null;
+        }
+        catch (EapFormatException ex)
+        {
+            _logger.LogWarning("客户端 PEAP 分片重组失败：{Message}", ex.Message);
+            // 分片序列非法：重置累积状态，把本轮报文原样交还状态机，由其按协议规范回 EAP-Failure。
+            session.ClientReassembler.Reset();
+            return eapMessage;
+        }
+    }
+
+    /// <summary>
+    /// 完成内层 MS-CHAPv2 密码校验，并在校验通过时驱动状态机发出内层 MS-CHAPv2 Success
+    /// （含认证器响应）进入收尾序列，而非直接结束会话。
+    /// </summary>
+    /// <remarks>
+    /// wpa_supplicant 要求内层 MS-CHAPv2 校验通过后，服务器继续发内层 Success（OpCode=3，
+    /// 携带 <c>S=</c>）、收到客户端 Ack 后发 EAP-TLV Result-TLV，最后才发外层 EAP-Success。
+    /// 直接发外层 EAP-Success 会被客户端判为认证失败。因此这里校验通过后返回 Challenge
+    /// （内层 Success），保留会话等待后续轮次，而非返回 Final。
+    /// </remarks>
+    private async Task<EapRoundResult> VerifyInnerMsChapV2AndBeginSuccessAsync(EapSession session, System.Net.IPAddress remoteIp, CancellationToken cancellationToken)
     {
         var stateMachine = session.StateMachine;
         byte[]? challenge = stateMachine.InnerMsChapChallenge;
@@ -137,23 +233,40 @@ public sealed class EapSessionManager(
 
         if (challenge == null || response == null || userName == null)
         {
-            return RadiusAuthenticationResult.Fail("PEAP 内层认证数据不完整");
+            return EapRoundResult.Final(RadiusAuthenticationResult.Fail("PEAP 内层认证数据不完整"));
         }
 
         // 获取用户 NT 哈希并校验。
         string? ntHashHex = await _passwordAuthenticator.GetNtHashAsync(userName, cancellationToken);
         if (ntHashHex == null)
         {
-            return RadiusAuthenticationResult.Fail("该账户未同步无线认证凭据，请重置密码后再试");
+            return EapRoundResult.Final(RadiusAuthenticationResult.Fail("该账户未同步无线认证凭据，请重置密码后再试"));
         }
 
         byte[] ntPasswordHash = IdSubjects.NtHash.Parse(ntHashHex);
         // 复用公共解析，保证与单轮 MS-CHAPv2 及内层提取的偏移一致。
         (byte[] peerChallenge, byte[] ntResponse) = MsChapV2.ParseResponse(response);
 
+        _logger.LogDebug(
+            "[诊断] MS-CHAPv2 校验参数：UserName={UserName}，challenge={Challenge}，peerChallenge={Peer}，ntResponse={NtResp}，ntHash={NtHash}",
+            userName, Convert.ToHexString(challenge), Convert.ToHexString(peerChallenge),
+            Convert.ToHexString(ntResponse), ntHashHex);
+
         bool success = MsChapV2.VerifyResponse(ntResponse, challenge, peerChallenge, userName, ntPasswordHash);
-        return success
-            ? RadiusAuthenticationResult.Success()
-            : RadiusAuthenticationResult.Fail("PEAP/MS-CHAPv2 认证失败");
+        if (!success)
+        {
+            _sessionStore.Remove(session.State, remoteIp);
+            return EapRoundResult.Final(RadiusAuthenticationResult.Fail("PEAP/MS-CHAPv2 认证失败"));
+        }
+
+        // 校验通过：派生 MS-MPPE 会话密钥（RFC 3079），供最终 Access-Accept 下发 MS-MPPE-Send/Recv-Key。
+        // WPA/WPA2-Enterprise 依赖这两个密钥生成 PMK，缺失会导致客户端最终「连接失败」。
+        (byte[] sendKey, byte[] recvKey) = MsChapV2.DeriveMppeKeys(ntPasswordHash, ntResponse);
+        session.MppeSendKey = sendKey;
+        session.MppeRecvKey = recvKey;
+
+        // 校验通过：发内层 MS-CHAPv2 Success，进入 AwaitingMsChapAck，继续会话。
+        byte[] innerSuccess = stateMachine.BeginInnerSuccess(ntPasswordHash);
+        return EapRoundResult.Challenge(innerSuccess, session.State);
     }
 }

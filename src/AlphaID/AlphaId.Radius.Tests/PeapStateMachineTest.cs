@@ -1,4 +1,4 @@
-using AlphaId.Radius.Authentication;
+﻿using AlphaId.Radius.Authentication;
 using AlphaId.Radius.Eap;
 using Xunit;
 
@@ -25,12 +25,17 @@ public class PeapStateMachineTest
 
         public byte[]? LastInnerWrite { get; private set; }
 
-        public void WriteInner(byte[] plaintext) => LastInnerWrite = plaintext;
+        public void WriteInner(byte[] plaintext)
+        {
+            LastInnerWrite = plaintext;
+        }
 
         public byte[] ReadInner(ReadOnlySpan<byte> ciphertext)
         {
-            // 模拟：返回一个隧道内 EAP-Identity 响应。
-            return EapMessage.Build(EapMessage.CodeResponse, 1, [EapMessage.TypeIdentity, (byte)'u']);
+            // 模拟：返回隧道内 EAP-Identity 响应。MS-PEAP §3.1.5.6 规定内层报文被「压缩」——
+            // 移除 Code/Identifier/Length，直接以 Type 开头（wpa_supplicant 即如此）。
+            // 状态机负责解压还原，故此处只回 Type + 用户名。
+            return [EapMessage.TypeIdentity, (byte)'u'];
         }
 
         public byte[] DrainServerOutput() => [0x17, 0x03, 0x03]; // 模拟 TLS 记录。
@@ -54,7 +59,7 @@ public class PeapStateMachineTest
     }
 
     [Fact]
-    public void ProcessIdentityResponse_AdvancesToPeapVersion()
+    public async Task ProcessIdentityResponse_AdvancesToPeapVersion()
     {
         var machine = new PeapStateMachine(new StubTlsHandler());
         machine.Start();
@@ -63,7 +68,7 @@ public class PeapStateMachineTest
         byte[] response = EapMessage.Build(EapMessage.CodeResponse, 0,
             [EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
 
-        byte[] next = machine.ProcessResponse(response)!;
+        byte[] next = await machine.ProcessResponseAsync(response)!;
 
         Assert.Equal(PeapState.PeapVersion, machine.State);
         Assert.Equal("alice", machine.UserName);
@@ -72,18 +77,18 @@ public class PeapStateMachineTest
     }
 
     [Fact]
-    public void ProcessPeapVersion_AdvancesToTlsHandshake()
+    public async Task ProcessPeapVersion_AdvancesToTlsHandshake()
     {
         var machine = new PeapStateMachine(new StubTlsHandler());
         machine.Start();
-        machine.ProcessResponse(EapMessage.Build(EapMessage.CodeResponse, 0,
+        await machine.ProcessResponseAsync(EapMessage.Build(EapMessage.CodeResponse, 0,
             [EapMessage.TypeIdentity, (byte)'u']));
 
         // 客户端回 EAP-Response/PEAP（版本）。
         byte[] versionResponse = EapMessage.Build(EapMessage.CodeResponse, 1,
             [EapMessage.TypePeap, 0x00]);
 
-        byte[] next = machine.ProcessResponse(versionResponse)!;
+        byte[] next = await machine.ProcessResponseAsync(versionResponse)!;
 
         Assert.Equal(PeapState.TlsHandshake, machine.State);
         // 下一个应是 EAP-Request/PEAP（TLS 握手数据）。
@@ -91,85 +96,107 @@ public class PeapStateMachineTest
     }
 
     [Fact]
-    public void ProcessPeapVersion_WithV1_ReturnsFailureAndTerminates()
+    public async Task ProcessPeapVersion_WithV1_ReturnsFailureAndTerminates()
     {
         var machine = new PeapStateMachine(new StubTlsHandler());
         machine.Start();
-        machine.ProcessResponse(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u']));
+        await machine.ProcessResponseAsync(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u']));
 
         // 客户端提出 PEAP v1（flags 低 2 位 = 0b01）。
         byte[] versionResponse = EapMessage.Build(EapMessage.CodeResponse, 1,
             [EapMessage.TypePeap, 0x01]);
 
-        byte[] next = machine.ProcessResponse(versionResponse)!;
+        byte[] next = await machine.ProcessResponseAsync(versionResponse)!;
 
         Assert.Equal(EapMessage.CodeFailure, next[0]);
         Assert.Equal(PeapState.Failure, machine.State);
     }
 
     [Fact]
-    public void ProcessPeapVersion_WithHigherVersion_ReturnsFailure()
+    public async Task ProcessPeapVersion_WithHigherVersion_ReturnsFailure()
     {
         var machine = new PeapStateMachine(new StubTlsHandler());
         machine.Start();
-        machine.ProcessResponse(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u']));
+        await machine.ProcessResponseAsync(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u']));
 
         // 客户端提出未知更高版本（flags 低 2 位 = 0b10）。
         byte[] versionResponse = EapMessage.Build(EapMessage.CodeResponse, 1,
             [EapMessage.TypePeap, 0x02]);
 
-        byte[] next = machine.ProcessResponse(versionResponse)!;
+        byte[] next = await machine.ProcessResponseAsync(versionResponse)!;
 
         Assert.Equal(EapMessage.CodeFailure, next[0]);
         Assert.Equal(PeapState.Failure, machine.State);
     }
 
     [Fact]
-    public void ProcessPeapVersion_WithEmptyData_ReturnsFailure()
+    public async Task ProcessPeapVersion_WithEmptyData_ReturnsFailure()
     {
         var machine = new PeapStateMachine(new StubTlsHandler());
         machine.Start();
-        machine.ProcessResponse(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u']));
+        await machine.ProcessResponseAsync(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u']));
 
         // 客户端回应 PEAP 类型但无 flags 字节（数据为空）。
         byte[] versionResponse = EapMessage.Build(EapMessage.CodeResponse, 1, [EapMessage.TypePeap]);
 
-        byte[] next = machine.ProcessResponse(versionResponse)!;
+        byte[] next = await machine.ProcessResponseAsync(versionResponse)!;
 
         Assert.Equal(EapMessage.CodeFailure, next[0]);
     }
 
     [Fact]
-    public void ProcessPeapVersion_WithNonPeapType_ReturnsFailure()
+    public async Task ProcessPeapVersion_WithNonPeapType_ReturnsFailure()
     {
         var machine = new PeapStateMachine(new StubTlsHandler());
         machine.Start();
-        machine.ProcessResponse(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u']));
+        await machine.ProcessResponseAsync(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u']));
 
         // 客户端在版本协商阶段回了一个非 PEAP 类型。
         byte[] versionResponse = EapMessage.Build(EapMessage.CodeResponse, 1, [EapMessage.TypeIdentity]);
 
-        byte[] next = machine.ProcessResponse(versionResponse)!;
+        byte[] next = await machine.ProcessResponseAsync(versionResponse)!;
 
         Assert.Equal(EapMessage.CodeFailure, next[0]);
     }
 
     [Fact]
-    public void ProcessTlsHandshake_WhenComplete_AdvancesToInnerIdentity()
+    public async Task ProcessTlsHandshake_WhenComplete_AdvancesToHandshakeCompleteAwaitingAck()
     {
         var handler = new StubTlsHandler();
         var machine = new PeapStateMachine(handler);
         machine.Start();
-        machine.ProcessResponse(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u']));
-        machine.ProcessResponse(EapMessage.Build(EapMessage.CodeResponse, 1, [EapMessage.TypePeap, 0x00]));
+        await machine.ProcessResponseAsync(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u']));
+        await machine.ProcessResponseAsync(EapMessage.Build(EapMessage.CodeResponse, 1, [EapMessage.TypePeap, 0x00]));
 
         // 客户端回 TLS 握手数据。
         byte[] tlsResponse = EapMessage.Build(EapMessage.CodeResponse, 2, [EapMessage.TypePeap, 0x16]);
 
-        byte[] next = machine.ProcessResponse(tlsResponse)!;
+        byte[] next = await machine.ProcessResponseAsync(tlsResponse)!;
+
+        // 握手完成后，服务器只发 Finished，进入 AwaitingAck（等待客户端空确认），
+        // 而非立即进入 InnerIdentity（PEAP 标准两阶段时序）。
+        Assert.Equal(PeapState.HandshakeCompleteAwaitingAck, machine.State);
+        Assert.True(handler.IsHandshakeComplete);
+    }
+
+    [Fact]
+    public async Task ProcessEmptyAck_AfterHandshake_AdvancesToInnerIdentity()
+    {
+        var handler = new StubTlsHandler();
+        var machine = new PeapStateMachine(handler);
+        machine.Start();
+        await machine.ProcessResponseAsync(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u']));
+        await machine.ProcessResponseAsync(EapMessage.Build(EapMessage.CodeResponse, 1, [EapMessage.TypePeap, 0x00]));
+
+        // 客户端回 TLS 握手数据 → 进入 AwaitingAck。
+        byte[] tlsResponse = EapMessage.Build(EapMessage.CodeResponse, 2, [EapMessage.TypePeap, 0x16]);
+        await machine.ProcessResponseAsync(tlsResponse);
+
+        // 客户端回空确认（EAP-Response/PEAP，flags=0、无 TLS 负载），回显服务器 Finished 那轮的 id=2。
+        byte[] emptyAck = EapMessage.Build(EapMessage.CodeResponse, 2, [EapMessage.TypePeap, 0x00]);
+        byte[] next = await machine.ProcessResponseAsync(emptyAck)!;
 
         Assert.Equal(PeapState.InnerIdentity, machine.State);
-        Assert.True(handler.IsHandshakeComplete);
     }
 
     [Fact]
@@ -195,7 +222,7 @@ public class PeapStateMachineTest
     }
 
     [Fact]
-    public void ProcessResponse_WithMismatchedIdentifier_ReturnsFailure()
+    public async Task ProcessResponse_WithMismatchedIdentifier_ReturnsFailure()
     {
         var machine = new PeapStateMachine(new StubTlsHandler());
         machine.Start(); // 发出 id=0 的 Identity 请求
@@ -204,24 +231,24 @@ public class PeapStateMachineTest
         byte[] response = EapMessage.Build(EapMessage.CodeResponse, 7,
             [EapMessage.TypeIdentity, (byte)'a']);
 
-        byte[] next = machine.ProcessResponse(response)!;
+        byte[] next = await machine.ProcessResponseAsync(response)!;
 
         Assert.Equal(EapMessage.CodeFailure, next[0]);
         Assert.Equal(PeapState.Identity, machine.State); // 状态不推进
     }
 
     [Fact]
-    public void ProcessResponse_IdentifiersIncrementAcrossRounds()
+    public async Task ProcessResponse_IdentifiersIncrementAcrossRounds()
     {
         var machine = new PeapStateMachine(new StubTlsHandler());
         byte[] start = machine.Start();
         Assert.Equal(0, start[1]); // 首个请求 id=0
 
         // 每轮响应的标识符必须递增。
-        byte[] r1 = machine.ProcessResponse(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u']))!;
+        byte[] r1 = await machine.ProcessResponseAsync(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u']))!;
         Assert.Equal(1, r1[1]);
 
-        byte[] r2 = machine.ProcessResponse(EapMessage.Build(EapMessage.CodeResponse, 1, [EapMessage.TypePeap, 0x00]))!;
+        byte[] r2 = await machine.ProcessResponseAsync(EapMessage.Build(EapMessage.CodeResponse, 1, [EapMessage.TypePeap, 0x00]))!;
         Assert.Equal(2, r2[1]);
     }
 
@@ -231,14 +258,15 @@ public class PeapStateMachineTest
         // 构造隧道内 EAP-MSCHAPv2 响应报文（RFC 2759 附录 A）：
         //   Code + Identifier + Length(2) + Type(26) + OpCode(2) + MSCHAPv2-ID + MS-Length(2) + Value-Size(1) + Value(49)
         byte ident = 0x2A;
+        // RFC 2759 附录 A 内层 Value 布局：PeerChallenge[0..15] + Reserved[16..23] + NTResponse[24..47] + Flags[48]。
         byte[] value = new byte[49];
-        value[0] = 0x00;                                    // Flags
-        value[1] = 0x10;                                    // Peer-Challenge[0]
-        value[16] = 0x20;                                   // Peer-Challenge[15]
-        value[17] = 0x00;                                   // Reserved[0]
-        value[24] = 0x00;                                   // Reserved[7]
-        value[25] = 0x33;                                   // NT-Response[0]
-        value[48] = 0x44;                                   // NT-Response[23]
+        value[0] = 0x10;                                    // Peer-Challenge[0]
+        value[15] = 0x20;                                   // Peer-Challenge[15]
+        value[16] = 0x00;                                   // Reserved[0]
+        value[23] = 0x00;                                   // Reserved[7]
+        value[24] = 0x33;                                   // NT-Response[0]
+        value[47] = 0x44;                                   // NT-Response[23]
+        value[48] = 0x01;                                   // Flags（末尾）
 
         byte[] payload = new byte[6 + 49];
         payload[0] = EapMessage.TypeMsChapV2;               // Type
@@ -253,9 +281,10 @@ public class PeapStateMachineTest
 
         byte[] extracted = MsChapV2.ExtractResponse(innerResponse);
 
-        // 应产出 50 字节标准 Ms-Chap2-Response：Ident + Value。
+        // 应产出 50 字节标准 Ms-Chap2-Response：Ident + Flags + PeerChallenge + Reserved + NTResponse。
         Assert.Equal(50, extracted.Length);
         Assert.Equal(ident, extracted[0]);                  // Ident 取自 MSCHAPv2-ID
+        Assert.Equal(0x01, extracted[1]);                   // Flags 对齐到 [1]
         Assert.Equal(0x10, extracted[2]);                   // Peer-Challenge[0] 对齐到 [2]
         Assert.Equal(0x20, extracted[17]);                  // Peer-Challenge[15] 对齐到 [17]
         Assert.Equal(0x33, extracted[26]);                  // NT-Response[0] 对齐到 [26]
@@ -271,9 +300,9 @@ public class PeapStateMachineTest
         byte[] value = new byte[49];
         byte[] peerChallenge = Enumerable.Range(0, 16).Select(i => (byte)(0xA0 + i)).ToArray();
         byte[] ntResponse = Enumerable.Range(0, 24).Select(i => (byte)(0xC0 + i)).ToArray();
-        // 标准布局：Flags[0], PeerChallenge[1..16], Reserved[17..24], NTResponse[25..48]。
-        peerChallenge.CopyTo(value, 1);
-        ntResponse.CopyTo(value, 25);
+        // RFC 2759 附录 A 内层 Value 布局：PeerChallenge[0..15], Reserved[16..23], NTResponse[24..47], Flags[48]。
+        peerChallenge.CopyTo(value, 0);
+        ntResponse.CopyTo(value, 24);
 
         byte[] payload = new byte[6 + 49];
         payload[0] = EapMessage.TypeMsChapV2;

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using System.Security.Cryptography.X509Certificates;
 
@@ -6,21 +7,29 @@ namespace AlphaId.RadiusService.Security;
 /// <summary>
 /// 生产环境使用的证书提供者，从证书存储库（Windows X509Store）或 PFX 文件（Linux / 跨平台）加载。
 /// </summary>
-public class StoreCertificateProvider(IOptions<PeapCertificateOptions> options) : ICertificateProvider
+public class StoreCertificateProvider(IOptions<PeapCertificateOptions> options, IHostEnvironment environment) : ICertificateProvider
 {
     private readonly PeapCertificateOptions _options = options.Value;
+    private readonly IHostEnvironment _environment = environment;
 
     public Task<X509Certificate2> GetServerCertificateAsync(CancellationToken cancellationToken = default)
     {
         // 优先从 PFX 文件加载（适用于 Linux 或无证书库的环境）。
         if (!string.IsNullOrWhiteSpace(_options.PfxPath))
         {
-            return Task.FromResult(LoadFromPfx(_options.PfxPath, _options.PfxPassword));
+            return Task.FromResult(LoadFromPfx(ResolvePfxPath(_options.PfxPath), _options.PfxPassword));
         }
 
         // 从 X509Store 加载（Windows 证书存储库）。
         return Task.FromResult(LoadFromStore());
     }
+
+    /// <summary>
+    /// 把 PFX 路径解析为绝对路径：相对路径以内容根目录（ContentRoot）为基准，
+    /// 便于配置里写 <c>certificates/xxx.pfx</c> 这类与运行目录解耦的路径。
+    /// </summary>
+    private string ResolvePfxPath(string pfxPath)
+        => Path.IsPathRooted(pfxPath) ? pfxPath : Path.Combine(_environment.ContentRootPath, pfxPath);
 
     private static X509Certificate2 LoadFromPfx(string pfxPath, string? password)
     {

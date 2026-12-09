@@ -155,4 +155,30 @@ public class RadiusPacketTest
         Assert.Equal(16, a.Length);
         Assert.Equal(a, b);
     }
+
+    [Fact]
+    public void EncryptMppeKey_ProducesSaltWithHighBitSet()
+    {
+        byte[] requestAuth = Enumerable.Repeat((byte)0x55, 16).ToArray();
+        byte[] key = Enumerable.Range(0, 32).Select(i => (byte)i).ToArray();
+
+        byte[] encrypted = RadiusAuthenticator.EncryptMppeKey(key, "shared-secret", requestAuth);
+
+        // 结构：Salt(2，最高位置 1) + 密文(1 + 32 = 33 补齐到 48)。
+        Assert.Equal(2 + 48, encrypted.Length);
+        Assert.True((encrypted[0] & 0x80) != 0, "Salt 最高位必须置 1（RFC 2548）");
+    }
+
+    [Fact]
+    public void EncryptMppeKey_UsesRandomSaltPerCall()
+    {
+        byte[] requestAuth = Enumerable.Repeat((byte)0x55, 16).ToArray();
+        byte[] key = Enumerable.Repeat((byte)0xAB, 32).ToArray();
+
+        byte[] a = RadiusAuthenticator.EncryptMppeKey(key, "shared-secret", requestAuth);
+        byte[] b = RadiusAuthenticator.EncryptMppeKey(key, "shared-secret", requestAuth);
+
+        // 随机 salt 导致两次密文不同（即便密钥与认证器相同）。
+        Assert.NotEqual(Convert.ToHexString(a), Convert.ToHexString(b));
+    }
 }

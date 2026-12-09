@@ -12,13 +12,13 @@ using System.Security.Cryptography.X509Certificates;
 namespace AlphaId.RadiusService.Eap;
 
 /// <summary>
-/// 基于 BouncyCastle 的 PEAP TLS 隧道处理器，替代 <see cref="SslStreamPeapTlsHandler"/>。
+/// 基于 BouncyCastle 的 PEAP TLS 隧道处理器。
 /// </summary>
 /// <remarks>
 /// <para>
 /// .NET 的 <see cref="System.Net.Security.SslStream"/> 无法导出 TLS master secret，而 PEAP 的
 /// 802.1X PMK 必须由 TLS 会话导出的 MSK（RFC 5216）派生。因此改用 BouncyCastle 实现 TLS 服务器，
-/// 在 <see cref="DefaultTlsServer.NotifyHandshakeComplete"/> 回调中提取 master secret 与双方随机数，
+/// 在 <c>NotifyHandshakeComplete</c> 回调中提取 master secret 与双方随机数，
 /// 导出 64 字节 MSK，供上层在 Access-Accept 中下发 MS-MPPE-Send/Recv-Key。
 /// </para>
 /// <para>
@@ -39,7 +39,6 @@ public sealed class BouncyCastlePeapTlsHandler : IPeapTlsHandler, IDisposable
     private PeapTlsPipe? _clientToServer; // 客户端输入 → 服务器
     private Task? _acceptTask;
     private BcPeapServer? _server;
-    private bool _handshakeStarted;
     private bool _disposed;
 
     public BouncyCastlePeapTlsHandler(ICertificateProvider certificateProvider, ILogger? logger = null)
@@ -52,8 +51,7 @@ public sealed class BouncyCastlePeapTlsHandler : IPeapTlsHandler, IDisposable
 
     public byte[] StartHandshake()
     {
-        _handshakeStarted = false;
-        // TLS Start：空负载，等待客户端 ClientHello（与 SslStreamPeapTlsHandler 一致）。
+        // TLS Start：空负载，等待客户端 ClientHello。
         return [];
     }
 
@@ -71,7 +69,6 @@ public sealed class BouncyCastlePeapTlsHandler : IPeapTlsHandler, IDisposable
             _protocol = new TlsServerProtocol(_clientToServer, _serverToClient);
 
             _acceptTask = Task.Run(() => _protocol.Accept(_server));
-            _handshakeStarted = true;
         }
 
         // 喂入客户端握手数据。
@@ -172,6 +169,13 @@ public sealed class BouncyCastlePeapTlsHandler : IPeapTlsHandler, IDisposable
         /// <summary>握手完成后导出的 64 字节 MSK（RFC 5216）。</summary>
         public byte[]? Msk => _msk;
 
+        protected override ProtocolVersion[] GetSupportedVersions()
+        {
+            // 仅支持 TLS 1.2：与 wpa_supplicant 的 PEAP 行为一致，且下方 cipher suite 均为 TLS 1.2 套件。
+            // 若允许 TLS 1.3，SslStream 客户端会优先发起 TLS 1.3 握手，但无对应 TLS 1.3 套件，握手无法收敛。
+            return [ProtocolVersion.TLSv12];
+        }
+
         protected override int[] GetSupportedCipherSuites()
         {
             // 与 wpa_supplicant / SslStream 客户端兼容的 TLS 1.2 ECDHE-RSA 套件。
@@ -190,8 +194,6 @@ public sealed class BouncyCastlePeapTlsHandler : IPeapTlsHandler, IDisposable
             var tlsCert = new BcTlsCertificate((BcTlsCrypto)Crypto, bcCert.CertificateStructure);
             var chain = new Certificate([tlsCert]);
             using var rsaKey = _certificate.GetRSAPrivateKey();
-            _logger.LogDebug("BouncyCastle GetCredentials：私钥类型={KeyType}，HasPrivateKey={HasPrivate}",
-                rsaKey?.GetType().FullName, _certificate.HasPrivateKey);
             var keyPair = DotNetUtilities.GetKeyPair(rsaKey);
             var sigAlg = new SignatureAndHashAlgorithm(HashAlgorithm.sha256, SignatureAlgorithm.rsa);
             return new BcDefaultTlsCredentialedSigner(

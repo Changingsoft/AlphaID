@@ -52,7 +52,7 @@ public sealed class PeapFragmentationOverUdpTests
 
             using var cert = request.CreateSelfSigned(
                 DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
-            return X509CertificateLoader.LoadPkcs12(cert.Export(X509ContentType.Pfx), null);
+            return X509CertificateLoader.LoadPkcs12(cert.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
         }
     }
 

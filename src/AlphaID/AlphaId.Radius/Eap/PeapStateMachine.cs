@@ -191,8 +191,6 @@ public sealed class PeapStateMachine
                 byte[] innerIdentityRequest = EapMessage.Build(EapMessage.CodeRequest, NextIdentifier(), [EapMessage.TypeIdentity]);
                 _tlsHandler.WriteInner(CompressInnerEap(innerIdentityRequest));
                 byte[] serverInnerCipher = _tlsHandler.DrainServerOutput();
-                _logger.LogDebug("[诊断] 服务器内层 Identity 请求密文 HEX={CipherHex}",
-                    Convert.ToHexString(serverInnerCipher));
                 return WrapPeapRequest(_lastSentIdentifier, serverInnerCipher);
 
             case PeapState.InnerIdentity:
@@ -346,9 +344,6 @@ public sealed class PeapStateMachine
     private byte[] ProcessTlsHandshake(ReadOnlySpan<byte> tlsData)
     {
         byte[] nextHandshake = _tlsHandler.ProcessHandshake(tlsData);
-        _logger.LogDebug(
-            "[诊断] ProcessTlsHandshake：NextHandshake={NextLen}，IsComplete={Complete}",
-            nextHandshake.Length, _tlsHandler.IsHandshakeComplete);
         if (_tlsHandler.IsHandshakeComplete)
         {
             // PEAP 标准时序：握手完成这一轮只发服务器 CCS+Finished，不附带内层数据。
@@ -356,9 +351,6 @@ public sealed class PeapStateMachine
             // 服务器下一轮才发内层 Identity 请求。若在此把内层数据与 Finished 打包发出，
             // wpa_supplicant 无法完成密钥切换，随后加密内层响应状态错乱 → 服务器解密失败。
             State = PeapState.HandshakeCompleteAwaitingAck;
-            _logger.LogDebug(
-                "[诊断] 握手完成：只发服务器 Finished（{NextLen} 字节），进入 AwaitingAck，等待客户端空确认",
-                nextHandshake.Length);
             return WrapPeapRequest(_lastSentIdentifier, nextHandshake);
         }
         return WrapPeapRequest(NextIdentifier(), nextHandshake);

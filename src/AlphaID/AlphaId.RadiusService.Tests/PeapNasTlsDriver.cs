@@ -20,7 +20,7 @@ namespace AlphaId.RadiusService.Tests;
 /// <list type="bullet">
 ///   <item>组装 Access-Request（含 EAP-Message / Message-Authenticator / State 回带）。</item>
 ///   <item>解析 Access-Challenge / Accept / Reject 响应（含 253 字节 EAP-Message 分片重组）。</item>
-///   <item>客户端侧真实 TLS 握手（SslStream 客户端），与服务端 <see cref="SslStreamPeapTlsHandler"/> 对握。</item>
+///   <item>客户端侧真实 TLS 握手（SslStream 客户端），与服务端 BouncyCastle PEAP TLS handler 对握。</item>
 ///   <item>在隧道建立后读写内层 EAP 明文。</item>
 /// </list>
 /// <para>
@@ -133,7 +133,7 @@ public sealed class PeapNasTlsDriver : IDisposable
     }
 
     /// <summary>
-    /// 驱动 TLS 多轮握手：客户端 SslStream 与服务端 SslStreamPeapTlsHandler 交换握手数据，直至双方完成。
+    /// 驱动 TLS 多轮握手：客户端 SslStream 与服务端 BouncyCastle PEAP TLS handler 交换握手数据，直至双方完成。
     /// 握手完成后，服务端会经隧道主动下发内层 EAP-Identity 请求（密文），本方法将其喂给客户端 SslStream
     /// 并读回内层明文，存入 <see cref="PendingInnerRequest"/> 供 <see cref="SendInnerResponseAsync"/> 使用。
     /// </summary>

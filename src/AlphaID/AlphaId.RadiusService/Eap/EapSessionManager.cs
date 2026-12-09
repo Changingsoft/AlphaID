@@ -248,11 +248,6 @@ public sealed class EapSessionManager(
         // 复用公共解析，保证与单轮 MS-CHAPv2 及内层提取的偏移一致。
         (byte[] peerChallenge, byte[] ntResponse) = MsChapV2.ParseResponse(response);
 
-        _logger.LogDebug(
-            "[诊断] MS-CHAPv2 校验参数：UserName={UserName}，challenge={Challenge}，peerChallenge={Peer}，ntResponse={NtResp}，ntHash={NtHash}",
-            userName, Convert.ToHexString(challenge), Convert.ToHexString(peerChallenge),
-            Convert.ToHexString(ntResponse), ntHashHex);
-
         bool success = MsChapV2.VerifyResponse(ntResponse, challenge, peerChallenge, userName, ntPasswordHash);
         if (!success)
         {

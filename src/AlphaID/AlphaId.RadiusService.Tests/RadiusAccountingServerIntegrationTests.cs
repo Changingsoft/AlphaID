@@ -217,7 +217,8 @@ public sealed class RadiusAccountingServerIntegrationTests
             using var cert = request.CreateSelfSigned(
                 DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
             return System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadPkcs12(
-                cert.Export(System.Security.Cryptography.X509Certificates.X509ContentType.Pfx), null);
+                cert.Export(System.Security.Cryptography.X509Certificates.X509ContentType.Pfx), null,
+                System.Security.Cryptography.X509Certificates.X509KeyStorageFlags.Exportable);
         }
     }
 }

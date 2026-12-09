@@ -166,6 +166,12 @@ public sealed class SslStreamPeapTlsHandler : IPeapTlsHandler, IDisposable
         // 内层结果由上层状态机维护；此处预留以便未来发送内层 EAP-Success/Failure。
     }
 
+    /// <summary>
+    /// SslStream 无法导出 TLS master secret，因此本实现不支持导出 MSK，恒返回 null。
+    /// PEAP 的 MS-MPPE 密钥必须改用 <see cref="BouncyCastlePeapTlsHandler"/>。
+    /// </summary>
+    public byte[]? GetMsk() => null;
+
     public void Dispose()
     {
         if (_disposed)

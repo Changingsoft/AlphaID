@@ -62,6 +62,12 @@ public sealed class PeapStateMachine
     public PeapState State { get; private set; } = PeapState.Identity;
 
     /// <summary>
+    /// 握手完成后导出 TLS 主会话密钥（MSK，RFC 5216，64 字节）。
+    /// 仅握手完成后可调用；TLS 实现不支持导出时返回 null。
+    /// </summary>
+    public byte[]? GetMsk() => _tlsHandler.GetMsk();
+
+    /// <summary>
     /// 下一个 EAP-Request 将使用的标识符（发送后自动递增）。
     /// </summary>
     public byte CurrentIdentifier => _currentIdentifier;
@@ -505,4 +511,11 @@ public interface IPeapTlsHandler
 
     /// <summary>设置内层认证结果（影响隧道关闭时的 EAP 结果）。</summary>
     void SetInnerAuthenticationResult(bool success);
+
+    /// <summary>
+    /// 握手完成后导出 TLS 主会话密钥（MSK，RFC 5216 的 64 字节 Key_Material 前 64 字节）。
+    /// 供上层在 Access-Accept 中下发 MS-MPPE-Send/Recv-Key（802.1X 的 PMK 来源）。
+    /// 仅握手完成后可调用；实现若不支持导出则返回 null。
+    /// </summary>
+    byte[]? GetMsk();
 }

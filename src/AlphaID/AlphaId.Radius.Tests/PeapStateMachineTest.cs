@@ -43,6 +43,8 @@ public class PeapStateMachineTest
         public void SetInnerAuthenticationResult(bool success)
         {
         }
+
+        public byte[]? GetMsk() => null;
     }
 
     [Fact]

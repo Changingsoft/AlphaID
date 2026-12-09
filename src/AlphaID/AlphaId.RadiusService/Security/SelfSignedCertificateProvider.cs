@@ -30,11 +30,14 @@ public class SelfSignedCertificateProvider : ICertificateProvider
         request.CertificateExtensions.Add(sanBuilder.Build());
 
         // 生成自签名证书，有效期 1 年。
-        using X509Certificate2 cert = request.CreateSelfSigned(
+        X509Certificate2 cert = request.CreateSelfSigned(
             DateTimeOffset.UtcNow.AddDays(-1),
             DateTimeOffset.UtcNow.AddYears(1));
 
-        // 导出为 PFX 以便带私钥缓存。
-        return X509CertificateLoader.LoadPkcs12(cert.Export(X509ContentType.Pfx), null);
+        // 直接返回 CreateSelfSigned 生成的证书：其私钥（RSACng）在生成时即标记为可导出。
+        // 注意：不能走 LoadPkcs12 重新加载，那会把私钥变成 non-exportable 的 CNG 持久密钥，
+        // 导致 BouncyCastle 的 DotNetUtilities.GetKeyPair 导出私钥失败（TLS 握手 internal_error）。
+        // cert 持有对 rsa 私钥的引用，rsa 随 using 释放不影响证书内的私钥。
+        return cert;
     }
 }

@@ -36,7 +36,7 @@ public class StoreCertificateProvider(IOptions<PeapCertificateOptions> options, 
         if (!File.Exists(pfxPath))
             throw new FileNotFoundException($"未找到 PFX 证书文件：{pfxPath}", pfxPath);
 
-        return X509CertificateLoader.LoadPkcs12FromFile(pfxPath, password);
+        return X509CertificateLoader.LoadPkcs12FromFile(pfxPath, password, X509KeyStorageFlags.Exportable);
     }
 
     private X509Certificate2 LoadFromStore()
@@ -68,6 +68,6 @@ public class StoreCertificateProvider(IOptions<PeapCertificateOptions> options, 
             ?? throw new InvalidOperationException("证书存储库中未找到有效的服务器证书。");
 
         // 返回带私钥的副本（store 关闭后仍可用）。
-        return X509CertificateLoader.LoadPkcs12(match.Export(X509ContentType.Pfx), null);
+        return X509CertificateLoader.LoadPkcs12(match.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
     }
 }

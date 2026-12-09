@@ -40,6 +40,8 @@ public sealed class EapSessionStoreTests
         public void SetInnerAuthenticationResult(bool success)
         {
         }
+
+        public byte[]? GetMsk() => null;
     }
 
     [Fact]

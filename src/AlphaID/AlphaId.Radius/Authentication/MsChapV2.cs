@@ -431,11 +431,17 @@ public static class MsChapV2
     }
 
     /// <summary>
-    /// 由 MS-CHAPv2 派生 MS-MPPE 的发送与接收密钥（各 32 字节，RFC 3079 + RFC 2548）。
+    /// 由 MS-CHAPv2 派生 MS-MPPE 的发送与接收密钥（各 32 字节，RFC 3079 §3.3 + RFC 2548）。
     /// </summary>
     /// <remarks>
-    /// Send-Key 与 Recv-Key 由 MasterKey 经 Magic2/Magic3 分别派生，供服务器在 Access-Accept 中
-    /// 以 MS-MPPE-Send-Key / MS-MPPE-Recv-Key 属性下发。
+    /// <para>
+    /// 仅适用于 <b>MS-CHAPv2 单轮认证</b>（非 PEAP/TTLS 内层）。PEAP 的 MS-MPPE 密钥必须改用
+    /// <see cref="MskDerivation"/>（来自外层 TLS 的 MSK，RFC 5216），本方法不适用。
+    /// </para>
+    /// <para>
+    /// 服务器（authenticator）视角（RFC 3079 §3.3 GetAsymmetricStartKey）：
+    /// Send-Key（IsSend=TRUE, IsServer=TRUE）用 Magic3，Recv-Key（IsSend=FALSE, IsServer=TRUE）用 Magic2。
+    /// </para>
     /// </remarks>
     /// <param name="ntPasswordHash">用户的 NT 密码哈希（16 字节）。</param>
     /// <param name="ntResponse">客户端提交的 24 字节 NT-Response。</param>
@@ -443,8 +449,9 @@ public static class MsChapV2
     public static (byte[] SendKey, byte[] RecvKey) DeriveMppeKeys(ReadOnlySpan<byte> ntPasswordHash, ReadOnlySpan<byte> ntResponse)
     {
         byte[] masterKey = GetMasterKey(ntPasswordHash, ntResponse);
-        byte[] sendKey = GetSessionKey(GetStartKey(masterKey, MppeMagic2));
-        byte[] recvKey = GetSessionKey(GetStartKey(masterKey, MppeMagic3));
+        // 服务器视角：Send 用 Magic3，Recv 用 Magic2（RFC 3079 §3.3）。
+        byte[] sendKey = GetSessionKey(GetStartKey(masterKey, MppeMagic3));
+        byte[] recvKey = GetSessionKey(GetStartKey(masterKey, MppeMagic2));
         return (sendKey, recvKey);
     }
 

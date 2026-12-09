@@ -91,7 +91,8 @@ public sealed class EapSessionManager(
         if (session == null)
         {
             // 新会话：创建 PEAP 状态机并启动。
-            var tlsHandler = new SslStreamPeapTlsHandler(_certificateProvider, _logger);
+            // 用 BouncyCastle 实现 TLS 隧道，以便导出 RFC 5216 MSK（SslStream 无法导出 master secret）。
+            var tlsHandler = new BouncyCastlePeapTlsHandler(_certificateProvider, _logger);
             var stateMachine = new PeapStateMachine(tlsHandler, _logger);
             session = new EapSession
             {
@@ -259,9 +260,17 @@ public sealed class EapSessionManager(
             return EapRoundResult.Final(RadiusAuthenticationResult.Fail("PEAP/MS-CHAPv2 认证失败"));
         }
 
-        // 校验通过：派生 MS-MPPE 会话密钥（RFC 3079），供最终 Access-Accept 下发 MS-MPPE-Send/Recv-Key。
+        // 校验通过：从 TLS 会话导出 MSK（RFC 5216）派生 MS-MPPE 会话密钥。
         // WPA/WPA2-Enterprise 依赖这两个密钥生成 PMK，缺失会导致客户端最终「连接失败」。
-        (byte[] sendKey, byte[] recvKey) = MsChapV2.DeriveMppeKeys(ntPasswordHash, ntResponse);
+        // 注意：PEAP 的 PMK 来自外层 TLS 的 MSK，而非内层 MS-CHAPv2 的 RFC 3079 密钥。
+        byte[]? msk = stateMachine.GetMsk();
+        if (msk == null || msk.Length < 64)
+        {
+            _sessionStore.Remove(session.State, remoteIp);
+            return EapRoundResult.Final(RadiusAuthenticationResult.Fail("PEAP TLS 会话未导出主会话密钥"));
+        }
+
+        (byte[] sendKey, byte[] recvKey) = MskDerivation.SplitServerMppeKeys(msk);
         session.MppeSendKey = sendKey;
         session.MppeRecvKey = recvKey;
 

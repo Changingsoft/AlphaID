@@ -75,7 +75,8 @@ public sealed class BouncyCastlePeapTlsHandler : IPeapTlsHandler, IDisposable
         _clientToServer!.Write(data);
 
         // 等待服务器产出握手数据（带超时，避免死锁）。
-        byte[] output = _serverToClient!.DrainWithWait(_acceptTask!, TimeSpan.FromSeconds(5));
+        // 收敛信号：服务端 BouncyCastle 写完本批后转去等客户端输入（_clientToServer 出现等待读者）。
+        byte[] output = _serverToClient!.DrainWithWait(_acceptTask!, TimeSpan.FromSeconds(5), _clientToServer);
 
         if (_acceptTask!.IsCompleted)
         {
@@ -237,11 +238,28 @@ public sealed class BouncyCastlePeapTlsHandler : IPeapTlsHandler, IDisposable
         private readonly Queue<byte> _queue = new();
         private bool _closed;
 
+        // 正在阻塞等待读数据的消费者数量。BouncyCastle 后台线程调用 Read 且队列为空时会进入
+        // Monitor.Wait，此时递增；读到数据返回时递减。该计数反映「生产者（BouncyCastle）已写完
+        // 一批握手数据、转去等对端输入」的确定性状态，用于取代时间窗口猜测。
+        private int _readersWaiting;
+
         public override bool CanRead => true;
         public override bool CanSeek => false;
         public override bool CanWrite => true;
         public override long Length => throw new NotSupportedException();
         public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        /// <summary>是否至少有一个消费者正阻塞在 Read 等待数据（即生产者已写完、转去等对端输入）。</summary>
+        public bool HasReaderWaiting
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _readersWaiting > 0;
+                }
+            }
+        }
 
         public override void Flush()
         {
@@ -271,19 +289,23 @@ public sealed class BouncyCastlePeapTlsHandler : IPeapTlsHandler, IDisposable
         /// <summary>
         /// 取出队列字节；若为空则等待至有数据或握手完成（带超时）。
         /// </summary>
+        /// <param name="handshakeTask">握手后台任务，完成即表示握手结束。</param>
+        /// <param name="timeout">最长等待时长（兜底，正常应在确定性信号出现时提前返回）。</param>
+        /// <param name="peerPipe">
+        /// 对端 pipe。其 <see cref="HasReaderWaiting"/> 表示「生产者已写完本批数据、阻塞等待对端下一批输入」。
+        /// 这是本批数据已写完整的确定性信号——BouncyCastle 写完 ServerHello+Certificate+ServerHelloDone
+        /// 后，必然转去 Read 等客户端下一批（ClientKeyExchange），此时对端 pipe 出现等待读者。
+        /// </param>
         /// <remarks>
         /// BouncyCastle 的 <see cref="TlsServerProtocol.Accept"/> 写一条握手消息（如 ServerHello 含扩展字段）
         /// 时会分多次 <see cref="Write(ReadOnlySpan{byte})"/>，而非一次性写完。若取到首批字节就立即返回，会把一条不完整的
-        /// TLS record 拆给客户端（如 ServerHello 声称 extensions 240 字节、实际只发 59 字节），
-        /// 导致对端一直等待剩余数据而握手死锁。因此这里在取到数据后继续收集，直到队列连续空闲
-        /// <see cref="QuietPeriod"/>（说明 BouncyCastle 当前这批已写完、转为等待对端输入），再把累积
-        /// 数据一次性返回。
+        /// TLS record 拆给客户端，导致对端一直等待剩余数据而握手死锁。因此这里收集到「生产者转去等对端输入」
+        /// 这一确定性信号为止，不再依赖 50ms 静默窗口的时间猜测。
         /// </remarks>
-        public byte[] DrainWithWait(Task handshakeTask, TimeSpan timeout)
+        public byte[] DrainWithWait(Task handshakeTask, TimeSpan timeout, PeapTlsPipe peerPipe)
         {
             var deadline = DateTime.UtcNow.Add(timeout);
             var collected = new List<byte>();
-            DateTime lastDataAt = DateTime.UtcNow;
 
             while (DateTime.UtcNow < deadline)
             {
@@ -291,25 +313,24 @@ public sealed class BouncyCastlePeapTlsHandler : IPeapTlsHandler, IDisposable
                 if (output.Length > 0)
                 {
                     collected.AddRange(output);
-                    lastDataAt = DateTime.UtcNow;
+                    // 若生产者已转去等对端输入（对端 pipe 出现等待读者），说明本批已写完，可返回。
+                    if (peerPipe.HasReaderWaiting)
+                        break;
                     continue;
                 }
 
-                // 队列空闲：握手完成，或已有数据且连续空闲超过 QuietPeriod，则返回累积数据。
+                // 队列空闲：握手完成，或已收集到数据且生产者转去等输入，则返回累积数据。
                 if (handshakeTask.IsCompleted)
                     break;
 
-                if (collected.Count > 0 && DateTime.UtcNow - lastDataAt >= QuietPeriod)
+                if (collected.Count > 0 && peerPipe.HasReaderWaiting)
                     break;
 
-                Thread.Sleep(5);
+                Thread.Sleep(2);
             }
 
             return collected.ToArray();
         }
-
-        /// <summary>队列连续空闲该时长即视为「当前批已写完」，用于聚合 BouncyCastle 分多次写出的握手消息。</summary>
-        private static readonly TimeSpan QuietPeriod = TimeSpan.FromMilliseconds(50);
 
         public override int Read(byte[] buffer, int offset, int count)
         {
@@ -319,7 +340,15 @@ public sealed class BouncyCastlePeapTlsHandler : IPeapTlsHandler, IDisposable
                 {
                     if (_closed)
                         return 0;
-                    Monitor.Wait(_lock);
+                    _readersWaiting++;
+                    try
+                    {
+                        Monitor.Wait(_lock);
+                    }
+                    finally
+                    {
+                        _readersWaiting--;
+                    }
                 }
 
                 int toRead = Math.Min(count, _queue.Count);

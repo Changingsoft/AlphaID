@@ -42,14 +42,14 @@ internal sealed class BouncyCastlePeapTlsClient : IDisposable
 
     /// <summary>取出客户端当前产出的握手密文（首轮为 ClientHello）。</summary>
     public byte[] DrainClientOutput()
-        => _clientToServer.DrainWithWait(_connectTask, TimeSpan.FromSeconds(5));
+        => _clientToServer.DrainWithWait(_connectTask, TimeSpan.FromSeconds(5), _serverToClient);
 
     /// <summary>喂入服务端下发的握手密文，返回客户端新一轮产出的握手密文。</summary>
     public byte[] ProcessHandshake(ReadOnlySpan<byte> serverData)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _serverToClient.Write(serverData);
-        byte[] output = _clientToServer.DrainWithWait(_connectTask, TimeSpan.FromSeconds(5));
+        byte[] output = _clientToServer.DrainWithWait(_connectTask, TimeSpan.FromSeconds(5), _serverToClient);
 
         if (_connectTask.IsCompleted)
         {
@@ -125,11 +125,28 @@ internal sealed class BouncyCastlePeapTlsClient : IDisposable
         private readonly Queue<byte> _queue = new();
         private bool _closed;
 
+        // 正在阻塞等待读数据的消费者数量。BouncyCastle 后台线程调用 Read 且队列为空时会进入
+        // Monitor.Wait，此时递增；读到数据返回时递减。该计数反映「生产者（BouncyCastle）已写完
+        // 一批握手数据、转去等对端输入」的确定性状态，用于取代时间窗口猜测。
+        private int _readersWaiting;
+
         public override bool CanRead => true;
         public override bool CanSeek => false;
         public override bool CanWrite => true;
         public override long Length => throw new NotSupportedException();
         public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        /// <summary>是否至少有一个消费者正阻塞在 Read 等待数据（即生产者已写完、转去等对端输入）。</summary>
+        public bool HasReaderWaiting
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _readersWaiting > 0;
+                }
+            }
+        }
 
         public override void Flush()
         {
@@ -156,11 +173,17 @@ internal sealed class BouncyCastlePeapTlsClient : IDisposable
         }
 
         /// <summary>取出队列字节；若为空则等待至有数据或握手完成（带超时），聚合连续写入。</summary>
-        public byte[] DrainWithWait(Task handshakeTask, TimeSpan timeout)
+        /// <param name="handshakeTask">握手后台任务，完成即表示握手结束。</param>
+        /// <param name="timeout">最长等待时长（兜底，正常应在确定性信号出现时提前返回）。</param>
+        /// <param name="peerPipe">
+        /// 对端 pipe。其 <see cref="HasReaderWaiting"/> 表示「生产者已写完本批数据、阻塞等待对端下一批输入」。
+        /// 这是本批数据已写完整的确定性信号——BouncyCastle 写完 ClientHello / ClientKeyExchange+CCS+Finished 后，
+        /// 必然转去 Read 等对端，此时对端 pipe 出现等待读者。
+        /// </param>
+        public byte[] DrainWithWait(Task handshakeTask, TimeSpan timeout, PeapTlsPipe peerPipe)
         {
             var deadline = DateTime.UtcNow.Add(timeout);
             var collected = new List<byte>();
-            DateTime lastDataAt = DateTime.UtcNow;
 
             while (DateTime.UtcNow < deadline)
             {
@@ -168,23 +191,23 @@ internal sealed class BouncyCastlePeapTlsClient : IDisposable
                 if (output.Length > 0)
                 {
                     collected.AddRange(output);
-                    lastDataAt = DateTime.UtcNow;
+                    // 若生产者已转去等对端输入（对端 pipe 出现等待读者），说明本批已写完，可返回。
+                    if (peerPipe.HasReaderWaiting)
+                        break;
                     continue;
                 }
 
                 if (handshakeTask.IsCompleted)
                     break;
 
-                if (collected.Count > 0 && DateTime.UtcNow - lastDataAt >= QuietPeriod)
+                if (collected.Count > 0 && peerPipe.HasReaderWaiting)
                     break;
 
-                Thread.Sleep(5);
+                Thread.Sleep(2);
             }
 
             return collected.ToArray();
         }
-
-        private static readonly TimeSpan QuietPeriod = TimeSpan.FromMilliseconds(50);
 
         public override int Read(byte[] buffer, int offset, int count)
         {
@@ -194,7 +217,15 @@ internal sealed class BouncyCastlePeapTlsClient : IDisposable
                 {
                     if (_closed)
                         return 0;
-                    Monitor.Wait(_lock);
+                    _readersWaiting++;
+                    try
+                    {
+                        Monitor.Wait(_lock);
+                    }
+                    finally
+                    {
+                        _readersWaiting--;
+                    }
                 }
 
                 int toRead = Math.Min(count, _queue.Count);

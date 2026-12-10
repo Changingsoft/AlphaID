@@ -1,4 +1,3 @@
-using AlphaId.Radius;
 using Xunit;
 
 namespace AlphaId.Radius.Tests;

@@ -3,7 +3,6 @@ using AlphaId.Radius.Accounting;
 using AlphaId.Radius.Authentication;
 using AlphaId.Radius.Eap;
 using AlphaId.RadiusService.Eap;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using System.Net;
 using System.Net.Sockets;

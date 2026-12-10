@@ -1,11 +1,8 @@
-using AlphaId.EntityFramework;
 using AlphaId.Radius.Authentication;
 using AlphaId.RadiusService;
 using AlphaId.RadiusService.Authentication;
 using AlphaId.RadiusService.Eap;
 using AlphaId.RadiusService.Security;
-using AlphaIdPlatform.Identity;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 

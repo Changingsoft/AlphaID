@@ -1,7 +1,6 @@
-using System.Linq;
+using IdSubjects;
 using System.Security.Cryptography;
 using System.Text;
-using IdSubjects;
 
 namespace AlphaId.Radius.Authentication;
 

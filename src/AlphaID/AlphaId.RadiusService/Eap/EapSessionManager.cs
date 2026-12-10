@@ -2,8 +2,6 @@ using AlphaId.Radius;
 using AlphaId.Radius.Authentication;
 using AlphaId.Radius.Eap;
 using AlphaId.RadiusService.Security;
-using Microsoft.Extensions.Logging;
-using System.Threading;
 
 namespace AlphaId.RadiusService.Eap;
 

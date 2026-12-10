@@ -1,7 +1,5 @@
-using AlphaId.Radius;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
-using System.Threading;
 
 namespace AlphaId.RadiusService.Eap;
 

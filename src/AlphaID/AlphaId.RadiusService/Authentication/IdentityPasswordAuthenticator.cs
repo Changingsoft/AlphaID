@@ -1,7 +1,6 @@
 using AlphaId.Radius.Authentication;
 using AlphaIdPlatform.Identity;
 using IdSubjects;
-using Microsoft.Extensions.Logging;
 
 namespace AlphaId.RadiusService.Authentication;
 

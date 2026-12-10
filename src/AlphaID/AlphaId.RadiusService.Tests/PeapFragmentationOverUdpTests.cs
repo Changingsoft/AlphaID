@@ -1,11 +1,9 @@
 using AlphaId.Radius;
 using AlphaId.Radius.Authentication;
-using AlphaId.RadiusService.Eap;
 using AlphaId.RadiusService.Security;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using System.Net;
-using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 

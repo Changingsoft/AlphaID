@@ -1,6 +1,5 @@
 using AlphaId.Radius.Eap;
 using AlphaId.RadiusService.Security;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.Security;

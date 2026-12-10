@@ -1,6 +1,4 @@
-using AlphaId.Radius;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace AdminWebApp.Areas.Radius.Pages.Clients.Detail;
 

@@ -1,7 +1,6 @@
 using AlphaId.Radius;
 using AlphaId.Radius.Accounting;
 using AlphaId.RadiusService.Accounting;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using System.Net;
 using System.Net.Sockets;

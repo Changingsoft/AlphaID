@@ -1,7 +1,6 @@
 using AlphaId.EntityFramework;
 using AlphaId.Radius.Authentication;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace AlphaId.RadiusService.Authentication;
 

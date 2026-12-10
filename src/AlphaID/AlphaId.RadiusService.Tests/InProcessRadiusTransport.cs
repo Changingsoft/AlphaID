@@ -1,5 +1,4 @@
 using AlphaId.Radius;
-using AlphaId.Radius.Authentication;
 using AlphaId.RadiusService.Eap;
 using System.Net;
 

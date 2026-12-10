@@ -1,6 +1,6 @@
-using System.Text;
 using AlphaId.Radius.Authentication;
 using IdSubjects;
+using System.Text;
 using Xunit;
 
 namespace AlphaId.Radius.Tests;

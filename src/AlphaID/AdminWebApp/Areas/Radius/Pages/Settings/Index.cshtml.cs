@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.Mvc.RazorPages;
-
 namespace AdminWebApp.Areas.Radius.Pages.Settings;
 
 public class IndexModel(IConfiguration configuration) : PageModel

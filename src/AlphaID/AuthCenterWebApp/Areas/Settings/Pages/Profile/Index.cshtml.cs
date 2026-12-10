@@ -2,14 +2,11 @@ using AlphaIdPlatform.Identity;
 using AspNetWebLib;
 using IdSubjects;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.Extensions.Options;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
-using System.Globalization;
 
 namespace AuthCenterWebApp.Areas.Settings.Pages.Profile;
 

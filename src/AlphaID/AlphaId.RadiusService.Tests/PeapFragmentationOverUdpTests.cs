@@ -50,9 +50,9 @@ public sealed class PeapFragmentationOverUdpTests
                 san.AddDnsName($"host-{i:D4}.alphaid.internal.example.com");
             request.CertificateExtensions.Add(san.Build());
 
-            using var cert = request.CreateSelfSigned(
+            // 直接返回 CreateSelfSigned 生成的证书（私钥可导出），不走 LoadPkcs12（会变 non-exportable）。
+            return request.CreateSelfSigned(
                 DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
-            return X509CertificateLoader.LoadPkcs12(cert.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
         }
     }
 
@@ -112,11 +112,10 @@ public sealed class PeapFragmentationOverUdpTests
             byte[]? innerMsChapChallenge = await driver.SendInnerResponseAsync(innerIdentityResponse, TestContext.Current.CancellationToken);
             Assert.NotNull(innerMsChapChallenge);
 
-            // 内层 MS-CHAPv2 响应 → Access-Accept。
+            // 内层 MS-CHAPv2 响应 → 驱动完整收尾 → Access-Accept。
             byte[] innerMsChapResponse = driver.BuildInnerMsChap2Response(innerMsChapChallenge!);
-            byte[]? nextInner = await driver.SendInnerResponseAsync(innerMsChapResponse, TestContext.Current.CancellationToken);
+            await driver.CompleteInnerMsChapV2Async(innerMsChapResponse, TestContext.Current.CancellationToken);
 
-            Assert.Null(nextInner);
             Assert.NotNull(driver.LastFinalResult);
             Assert.True(driver.LastFinalResult!.Succeeded, "超大证书链下完整 PEAP/MS-CHAPv2 认证应成功");
         }

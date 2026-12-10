@@ -214,11 +214,9 @@ public sealed class RadiusAccountingServerIntegrationTests
                 "CN=AlphaID-RADIUS-ACCT", rsa,
                 System.Security.Cryptography.HashAlgorithmName.SHA256,
                 System.Security.Cryptography.RSASignaturePadding.Pkcs1);
-            using var cert = request.CreateSelfSigned(
+            // 直接返回 CreateSelfSigned 生成的证书（私钥可导出），不走 LoadPkcs12（会变 non-exportable）。
+            return request.CreateSelfSigned(
                 DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
-            return System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadPkcs12(
-                cert.Export(System.Security.Cryptography.X509Certificates.X509ContentType.Pfx), null,
-                System.Security.Cryptography.X509Certificates.X509KeyStorageFlags.Exportable);
         }
     }
 }

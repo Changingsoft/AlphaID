@@ -86,6 +86,11 @@ public class AuthenticatorTest
         var result = await auth.AuthenticateAsync(context, TestContext.Current.CancellationToken);
         Assert.True(result.Succeeded);
         Assert.NotNull(result.MsChapSuccess);
+        // 单轮 MS-CHAPv2 认证成功须下发 MS-MPPE 会话密钥（RFC 2548），否则客户端无法完成 WPA 握手。
+        Assert.NotNull(result.MppeSendKey);
+        Assert.NotNull(result.MppeRecvKey);
+        Assert.Equal(32, result.MppeSendKey!.Length);
+        Assert.Equal(32, result.MppeRecvKey!.Length);
     }
 
     [Fact]

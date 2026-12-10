@@ -39,7 +39,13 @@ public sealed class MsChapV2Authenticator(IPasswordAuthenticator passwordAuthent
         {
             // 生成 Ms-Chap-Success 载荷（42 字节 Authenticator Response）。
             byte[] success = MsChapV2.AuthenticatorResponse(ntPasswordHash, ntResponse, peerChallenge, authenticatorChallenge, context.UserName!);
-            return RadiusAuthenticationResult.Success(msChapSuccess: success);
+
+            // 单轮 MS-CHAPv2 认证成功后，同样派生 MS-MPPE 会话密钥（RFC 3079）并随 Access-Accept 下发。
+            // WPA/WPA2-Enterprise 依赖这两个密钥（RFC 2548）生成 PMK；缺失会导致客户端在认证通过后
+            // 仍无法完成 WPA 握手。PEAP 内层走 MskDerivation（RFC 5216 的 TLS MSK），本路径仅用于
+            // 无外层隧道的纯 MS-CHAPv2 认证。
+            (byte[] sendKey, byte[] recvKey) = MsChapV2.DeriveMppeKeys(ntPasswordHash, ntResponse);
+            return RadiusAuthenticationResult.Success(msChapSuccess: success, mppeSendKey: sendKey, mppeRecvKey: recvKey);
         }
 
         return RadiusAuthenticationResult.Fail("MS-CHAPv2 认证失败");

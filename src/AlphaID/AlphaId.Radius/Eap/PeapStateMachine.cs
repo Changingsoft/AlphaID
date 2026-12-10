@@ -113,7 +113,7 @@ public sealed class PeapStateMachine
         }
 
         byte eapType = eapResponse[4];
-        ReadOnlySpan<byte> data = eapResponse.AsSpan(5, header.Length - 5);
+        byte[] data = eapResponse.AsSpan(5, header.Length - 5).ToArray();
 
         switch (State)
         {
@@ -142,7 +142,7 @@ public sealed class PeapStateMachine
                 // 服务器首个 PEAP 请求的版本为 v0，客户端回应其偏好版本。版本号编码在
                 // PEAP flags 字节的低 2 位（本实现的 L/M/S 标志占用高 3 位 0x80/0x40/0x20）。
                 // 服务器仅支持 v0；客户端提出更高版本时，按规范必须终止会话（EAP-Failure）。
-                if (data.IsEmpty)
+                if (data.Length == 0)
                 {
                     _logger.LogWarning("PEAP 版本协商阶段收到空数据，回 EAP-Failure");
                     return EapMessage.Build(EapMessage.CodeFailure, header.Identifier);
@@ -161,7 +161,7 @@ public sealed class PeapStateMachine
                 // 而非先回纯版本、再等服务器的 TLS Start。因此这里若已带握手数据，
                 // 直接喂给 TLS handler 继续握手；否则（如简化测试驱动只回版本）回空 TLS Start 请求。
                 if (data.Length > 1)
-                    return ProcessTlsHandshake(data.Slice(1));
+                    return ProcessTlsHandshake(data.AsSpan(1));
 
                 byte[] firstHandshake = _tlsHandler.StartHandshake();
                 return WrapPeapRequest(NextIdentifier(), firstHandshake);
@@ -174,7 +174,7 @@ public sealed class PeapStateMachine
                 }
 
                 // PEAP 响应报文：Type(1) + Flags(1) + TLS data。剥离 Flags 字节后才是纯 TLS 握手数据。
-                return ProcessTlsHandshake(data.Slice(1));
+                return ProcessTlsHandshake(data.AsSpan(1));
 
             case PeapState.HandshakeCompleteAwaitingAck:
                 // 客户端校验服务器 Finished 后回的「空确认」（draft-kamath-pppext-peapv0-00 附录 A）：
@@ -194,7 +194,7 @@ public sealed class PeapStateMachine
                 return WrapPeapRequest(_lastSentIdentifier, serverInnerCipher);
 
             case PeapState.InnerIdentity:
-                byte[] inner = _tlsHandler.ReadInner(data.Slice(1));
+                byte[] inner = _tlsHandler.ReadInner(data.AsSpan(1));
                 // MS-PEAP §3.1.5.6：内层 EAP 报文被「压缩」——移除 Code/Identifier/Length 三个字段，
                 // 直接以 Type 字段开头（wpa_supplicant 即如此）。这里解压还原成完整 EAP 报文，
                 // Code=Response、Identifier=外层标识符、Length=明文长度+4，供下游统一按完整格式解析。
@@ -214,7 +214,7 @@ public sealed class PeapStateMachine
                 return WrapPeapRequest(_lastSentIdentifier, _tlsHandler.DrainServerOutput());
 
             case PeapState.InnerMsChapV2:
-                byte[] innerResponse = _tlsHandler.ReadInner(data.Slice(1));
+                byte[] innerResponse = _tlsHandler.ReadInner(data.AsSpan(1));
                 byte[] innerResponseFull = DecompressInnerEap(innerResponse, header.Identifier);
                 if (innerResponseFull.Length >= 5 && innerResponseFull[4] == EapMessage.TypeMsChapV2)
                 {
@@ -234,7 +234,7 @@ public sealed class PeapStateMachine
                 // MS-CHAPv2 Success Response（OpCode=3，回显 Success，无 S=），而非 Ack（OpCode=4）。
                 // Ack（OpCode=4）仅在认证失败且服务器要求确认（E=0）时才出现。wpa_supplicant 在
                 // 校验 S= 通过后即回 Success Response，随后期待服务器发 EAP-TLV Result-TLV。
-                byte[] ackInner = _tlsHandler.ReadInner(data.Slice(1));
+                byte[] ackInner = _tlsHandler.ReadInner(data.AsSpan(1));
                 byte[] ackFull = DecompressInnerEap(ackInner, header.Identifier);
                 if (ackFull.Length < 6 || ackFull[4] != EapMessage.TypeMsChapV2 || ackFull[5] != 0x03)
                 {
@@ -254,7 +254,7 @@ public sealed class PeapStateMachine
                 // 服务器已发 EAP-TLV Result-TLV（Success），客户端回应后即可结束会话。
                 // wpa_supplicant 会回一条 EAP-TLV（Result-TLV=Success 或 Crypto-Binding Response）。
                 // 此处消费客户端的内层响应（无论内容），随后由上层发外层 EAP-Success。
-                byte[] tlvAckInner = _tlsHandler.ReadInner(data.Slice(1));
+                byte[] tlvAckInner = _tlsHandler.ReadInner(data.AsSpan(1));
                 DecompressInnerEap(tlvAckInner, header.Identifier);
                 State = PeapState.Success;
                 // 返回 null 表示内层认证已成功，由上层发出外层 EAP-Success（Access-Accept）。

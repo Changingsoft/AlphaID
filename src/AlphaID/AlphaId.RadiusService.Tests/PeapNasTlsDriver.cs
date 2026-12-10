@@ -2,8 +2,6 @@ using AlphaId.Radius;
 using AlphaId.Radius.Authentication;
 using AlphaId.Radius.Eap;
 using AlphaId.RadiusService.Eap;
-using System.Net.Security;
-using System.Security.Authentication;
 
 namespace AlphaId.RadiusService.Tests;
 
@@ -12,7 +10,7 @@ namespace AlphaId.RadiusService.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// 该驱动扮演「NAS + 无线客户端」一侧：它通过真实 <see cref="SslStream"/> 客户端驱动 PEAP 全流程，
+/// 该驱动扮演「NAS + 无线客户端」一侧：它通过 BouncyCastle 客户端驱动 PEAP 全流程，
 /// 直接对接服务端的 <see cref="EapSessionManager"/>（public），绕过真实 UDP 传输，聚焦 PEAP/TLS 协议逻辑。
 /// 这是阶段 D「NAS 联调」的基石——在可控的进程内环境中复现一个真实 supplicant 的 TLS 行为。
 /// </para>
@@ -20,7 +18,7 @@ namespace AlphaId.RadiusService.Tests;
 /// <list type="bullet">
 ///   <item>组装 Access-Request（含 EAP-Message / Message-Authenticator / State 回带）。</item>
 ///   <item>解析 Access-Challenge / Accept / Reject 响应（含 253 字节 EAP-Message 分片重组）。</item>
-///   <item>客户端侧真实 TLS 握手（SslStream 客户端），与服务端 BouncyCastle PEAP TLS handler 对握。</item>
+///   <item>客户端侧 TLS 握手（BouncyCastle 客户端），与服务端 BouncyCastle PEAP TLS handler 对握。</item>
 ///   <item>在隧道建立后读写内层 EAP 明文。</item>
 /// </list>
 /// <para>
@@ -33,11 +31,8 @@ public sealed class PeapNasTlsDriver : IDisposable
     private const string SharedSecret = "testing123";
     private readonly IRadiusTransport _transport;
 
-    // 客户端 TLS 状态。
-    private SslStream? _clientSsl;
-    private DuplexPipe? _c2s; // 客户端密文 → 服务器
-    private DuplexPipe? _s2c; // 服务器密文 → 客户端
-    private Task? _clientHandshakeTask;
+    // 客户端 TLS 状态（BouncyCastle 客户端，与服务端同源，握手确定性收敛）。
+    private BouncyCastlePeapTlsClient? _client;
 
     // 认证器：首个请求用随机请求认证器，后续复用。
     private byte[] _requestAuthenticator = RadiusAuthenticator.CreateRequest();
@@ -53,7 +48,7 @@ public sealed class PeapNasTlsDriver : IDisposable
     /// <summary>
     /// TLS 隧道是否已建立（客户端侧握手完成）。
     /// </summary>
-    public bool IsTlsEstablished => _clientSsl?.IsAuthenticated == true;
+    public bool IsTlsEstablished => _client?.IsHandshakeComplete == true;
 
     /// <summary>
     /// 内层 EAP 身份响应构造器（用于填充隧道内 EAP-Identity 的用户名）。
@@ -90,7 +85,7 @@ public sealed class PeapNasTlsDriver : IDisposable
     /// </summary>
     /// <remarks>
     /// 服务端由 <see cref="EapSessionManager.ProcessAsync"/> 逐轮驱动；驱动侧每轮构造 Access-Request，
-    /// 解析 Access-Challenge，提取 EAP-Message（含分片重组），用真实 SslStream 客户端与服务端 TLS handler 对握。
+    /// 解析 Access-Challenge，提取 EAP-Message（含分片重组），用 BouncyCastle 客户端与服务端 TLS handler 对握。
     /// </remarks>
     public async Task DriveTlsEstablishmentAsync(CancellationToken cancellationToken = default)
     {
@@ -107,7 +102,7 @@ public sealed class PeapNasTlsDriver : IDisposable
     /// <param name="cancellationToken">取消令牌。</param>
     /// <remarks>
     /// 服务端由 <see cref="EapSessionManager.ProcessAsync"/> 逐轮驱动；驱动侧每轮构造 Access-Request，
-    /// 解析 Access-Challenge，提取 EAP-Message（含分片重组），用真实 SslStream 客户端与服务端 TLS handler 对握。
+    /// 解析 Access-Challenge，提取 EAP-Message（含分片重组），用 BouncyCastle 客户端与服务端 TLS handler 对握。
     /// </remarks>
     public async Task DriveTlsEstablishmentAsync(Func<int, Task>? onRoundCompleted, CancellationToken cancellationToken = default)
     {
@@ -128,32 +123,22 @@ public sealed class PeapNasTlsDriver : IDisposable
         eapRequest = await RoundTripAsync(versionResponse, cancellationToken);
         AssertPeapType(eapRequest);
 
-        // 现在启动客户端 SslStream 握手，与服务端 TLS handler 多轮对握。
+        // 现在启动客户端 BouncyCastle 握手，与服务端 TLS handler 多轮对握。
         await DriveTlsHandshakeAsync(eapRequest, onRoundCompleted, cancellationToken);
     }
 
     /// <summary>
-    /// 驱动 TLS 多轮握手：客户端 SslStream 与服务端 BouncyCastle PEAP TLS handler 交换握手数据，直至双方完成。
-    /// 握手完成后，服务端会经隧道主动下发内层 EAP-Identity 请求（密文），本方法将其喂给客户端 SslStream
+    /// 驱动 TLS 多轮握手：客户端与服务端 BouncyCastle PEAP TLS handler 交换握手数据，直至双方完成。
+    /// 握手完成后，服务端会经隧道主动下发内层 EAP-Identity 请求（密文），本方法将其喂给客户端
     /// 并读回内层明文，存入 <see cref="PendingInnerRequest"/> 供 <see cref="SendInnerResponseAsync"/> 使用。
     /// </summary>
     private async Task DriveTlsHandshakeAsync(byte[] tlsStartRequest, Func<int, Task>? onRoundCompleted, CancellationToken cancellationToken)
     {
-        // 服务端已发出 TLS Start（空负载），客户端据此启动 SslStream 客户端。
-        _c2s = new DuplexPipe();
-        _s2c = new DuplexPipe();
-        var bridge = new BridgeStream(read: _s2c, write: _c2s);
-        _clientSsl = new SslStream(bridge, leaveInnerStreamOpen: false);
-
-        _clientHandshakeTask = _clientSsl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
-        {
-            TargetHost = "localhost",
-            EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
-            RemoteCertificateValidationCallback = (_, _, _, _) => true,
-        }, cancellationToken);
+        // 服务端已发出 TLS Start（空负载），客户端据此启动 BouncyCastle 客户端握手。
+        _client = new BouncyCastlePeapTlsClient();
 
         // 客户端首轮产出 ClientHello，封装为 EAP-Response/PEAP 提交给服务端。
-        byte[] clientHello = await DrainClientOutputAsync(cancellationToken);
+        byte[] clientHello = _client.DrainClientOutput();
         byte[] eapResponse = WrapPeapResponse(tlsStartRequest[1], clientHello);
 
         byte[] nextEapRequest = await RoundTripAsync(eapResponse, cancellationToken);
@@ -163,9 +148,9 @@ public sealed class PeapNasTlsDriver : IDisposable
         if (onRoundCompleted != null)
             await onRoundCompleted(roundIndex);
 
-        // 多轮：把服务端下发的密文喂给客户端 SslStream，取出客户端新密文回送服务端。
-        // 注意：服务端数据「喂入」是一次性的——喂入后即清空，只有拿到新的 nextEapRequest 才重新填充，
-        // 避免客户端暂时无输出时反复喂入同一批数据导致死循环。
+        // 多轮：把服务端下发的密文喂给客户端，取出客户端新密文回送服务端。
+        // 服务端与客户端均为 BouncyCastle 实现，握手时序确定，ProcessHandshake 会聚合服务端
+        // 一批握手消息（ServerHello + Certificate + …）并返回客户端对应产出。
         var deadline = DateTime.UtcNow.AddSeconds(30);
         int rounds = 0;
         byte[] pendingServerData = ExtractPeapPayload(nextEapRequest);
@@ -173,20 +158,24 @@ public sealed class PeapNasTlsDriver : IDisposable
         {
             rounds++;
 
-            // 服务端 → 客户端：把待喂入的 TLS 数据写入客户端 SslStream 管道（一次性）。
+            // 喂入服务端握手数据，取出客户端新产出（可能为空，若客户端在等更多服务端数据）。
+            // 注意：喂入后必须清空 pendingServerData，否则服务端 Finished 会被重复喂入，
+            // 破坏客户端 TLS 状态（后续应用数据解密报 decode_error）。
+            byte[] clientTlsData;
             if (pendingServerData.Length > 0)
             {
-                _s2c!.Write(pendingServerData, 0, pendingServerData.Length);
+                clientTlsData = _client.ProcessHandshake(pendingServerData);
                 pendingServerData = [];
             }
-
-            // 客户端 → 服务器：取出客户端新产出的握手数据。
-            byte[] clientTlsData = await DrainClientOutputAsync(cancellationToken);
+            else
+            {
+                clientTlsData = [];
+            }
 
             if (clientTlsData.Length == 0)
             {
                 // 客户端暂无输出。若双方均已握手完成则退出，否则等待并继续尝试取客户端输出。
-                if (IsTlsEstablished && _clientHandshakeTask!.IsCompleted)
+                if (IsTlsEstablished)
                     break;
 
                 await Task.Delay(5, cancellationToken);
@@ -202,13 +191,9 @@ public sealed class PeapNasTlsDriver : IDisposable
             if (onRoundCompleted != null)
                 await onRoundCompleted(roundIndex);
 
-            if (IsTlsEstablished && _clientHandshakeTask!.IsCompleted)
+            if (IsTlsEstablished)
                 break;
         }
-
-        // 等待客户端握手任务确收（失败则抛出）。
-        if (_clientHandshakeTask is { IsCompleted: true })
-            await _clientHandshakeTask;
 
         if (!IsTlsEstablished)
             throw new InvalidOperationException($"TLS 隧道未能在 {rounds} 轮内建立。");
@@ -216,23 +201,19 @@ public sealed class PeapNasTlsDriver : IDisposable
         // 握手完成那轮，服务端仅下发服务器 Finished（收尾密文），尚未进入内层 Phase 2。
         // 按 PEAP 标准时序（draft-kamath-pppext-peapv0-00 附录 A），客户端须先回一条空
         // EAP-Response/PEAP（明文、无 TLS 负载）确认隧道建立，服务器才发内层 EAP-Identity 请求。
-        if (pendingServerData.Length > 0)
-        {
-            _s2c!.Write(pendingServerData, 0, pendingServerData.Length);
-            pendingServerData = [];
-        }
+        // 握手完成后服务端可能还有收尾密文（如服务器 Finished 之后的空 record），
+        // 已在循环中喂给客户端，这里不再重复喂入。
 
         // 发空确认：EAP-Response/PEAP，flags=0、无 TLS 负载。
         byte[] emptyAck = WrapPeapResponse(nextEapRequest[1], []);
         byte[] innerRequestEap = await RoundTripAsync(emptyAck, cancellationToken);
         AssertPeapType(innerRequestEap);
 
-        // 服务器此时下发内层 EAP-Identity 请求密文，喂入客户端 SslStream 并读回明文。
+        // 服务器此时下发内层 EAP-Identity 请求密文，喂入客户端并读回内层明文。
         byte[] innerRequestTls = ExtractPeapPayload(innerRequestEap);
-        if (innerRequestTls.Length > 0)
-            _s2c!.Write(innerRequestTls, 0, innerRequestTls.Length);
-
-        PendingInnerRequest = ReadPlaintextAsync(_clientSsl!);
+        PendingInnerRequest = innerRequestTls.Length > 0
+            ? DecompressInnerRequest(_client.ReadInner(innerRequestTls), innerRequestEap[1])
+            : [];
     }
 
     /// <summary>
@@ -246,14 +227,13 @@ public sealed class PeapNasTlsDriver : IDisposable
     /// <returns>服务端下一条内层请求明文；若服务端已结束（进入验证/最终阶段）返回 null，最终结果见 <see cref="LastFinalResult"/>。</returns>
     public async Task<byte[]?> SendInnerResponseAsync(byte[] innerResponsePlaintext, CancellationToken cancellationToken = default)
     {
-        ObjectDisposedException.ThrowIf(_clientSsl == null || !_clientSsl.IsAuthenticated, this);
+        ObjectDisposedException.ThrowIf(_client == null || !_client.IsHandshakeComplete, this);
 
-        // 客户端 → 服务器：把内层明文经 SslStream 加密写入管道。
-        await _clientSsl.WriteAsync(innerResponsePlaintext, cancellationToken);
-        await _clientSsl.FlushAsync(cancellationToken);
+        // 客户端 → 服务器：把内层明文压缩为 MS-PEAP 格式后经 BouncyCastle 隧道加密写入发送队列。
+        _client.WriteInner(CompressInnerResponse(innerResponsePlaintext));
 
         // 取出加密后的密文，封装为 EAP-Response/PEAP 提交服务端。
-        byte[] ciphertext = await DrainClientOutputAsync(cancellationToken);
+        byte[] ciphertext = _client.DrainClientSend();
         if (ciphertext.Length == 0)
             throw new InvalidOperationException("客户端未产出内层响应密文。");
 
@@ -278,13 +258,43 @@ public sealed class PeapNasTlsDriver : IDisposable
         _lastEapRequestId = nextEapRequest[1];
         AssertPeapType(nextEapRequest);
 
-        // 服务端下发的密文喂给客户端 SslStream，读回内层明文。
+        // 服务端下发的密文喂给客户端，读回内层明文。
         byte[] serverTlsData = ExtractPeapPayload(nextEapRequest);
-        if (serverTlsData.Length > 0)
-            _s2c!.Write(serverTlsData, 0, serverTlsData.Length);
-
-        PendingInnerRequest = ReadPlaintextAsync(_clientSsl!);
+        PendingInnerRequest = serverTlsData.Length > 0
+            ? DecompressInnerRequest(_client.ReadInner(serverTlsData), nextEapRequest[1])
+            : [];
         return PendingInnerRequest;
+    }
+
+    /// <summary>
+    /// 提交内层 MS-CHAPv2 响应，并驱动完整的收尾流程直至服务端返回 Access-Accept / Reject。
+    /// </summary>
+    /// <remarks>
+    /// wpa_supplicant 在提交内层 MS-CHAPv2 响应后，服务端并非立即 Accept，而是先发内层
+    /// MS-CHAPv2 Success（OpCode=3，含 S= 认证器响应），客户端回 Success Response（OpCode=3，
+    /// 无 S=），服务端再发 EAP-TLV Result-TLV，客户端回确认后服务端才发外层 EAP-Success
+    /// （Access-Accept）。本方法封装这条收尾链，结束后结果见 <see cref="LastFinalResult"/>。
+    /// </remarks>
+    public async Task CompleteInnerMsChapV2Async(byte[] innerMsChapResponse, CancellationToken cancellationToken = default)
+    {
+        // 1. 提交 MS-CHAPv2 响应 → 服务端回内层 Success（OpCode=3，含 S=）。
+        byte[]? innerSuccess = await SendInnerResponseAsync(innerMsChapResponse, cancellationToken);
+        if (innerSuccess == null)
+            return; // 服务端已直接结束（Accept / Reject）。
+
+        if (innerSuccess.Length < 6 || innerSuccess[4] != EapMessage.TypeMsChapV2 || innerSuccess[5] != 0x03)
+            throw new InvalidOperationException("期望内层 MS-CHAPv2 Success（OpCode=3），实际收到其他报文。");
+
+        // 2. 回 Success Response（OpCode=3，回显 Success，无 S=）→ 服务端回 EAP-TLV Result-TLV。
+        byte[] successResponse = EapMessage.Build(EapMessage.CodeResponse, innerSuccess[1], [EapMessage.TypeMsChapV2, 0x03]);
+        byte[]? tlvResult = await SendInnerResponseAsync(successResponse, cancellationToken);
+        if (tlvResult == null)
+            return;
+
+        // 3. 回 EAP-TLV 确认（Result-TLV Success）→ 服务端发外层 EAP-Success（Access-Accept）。
+        byte[] tlvAck = EapMessage.Build(EapMessage.CodeResponse, tlvResult[1],
+            [0x21, 0x80, 0x03, 0x00, 0x02, 0x00, 0x01]);
+        await SendInnerResponseAsync(tlvAck, cancellationToken);
     }
 
     /// <summary>
@@ -306,7 +316,7 @@ public sealed class PeapNasTlsDriver : IDisposable
     /// <para>响应报文布局（与服务端 MsChapV2Support.ExtractResponse 严格对齐）：</para>
     /// <code>
     ///   Code(2) + Identifier(1) + Length(2) + Type(26) + OpCode(2=Response) + MSCHAPv2-ID(1) + MS-Length(2) + Value-Size(49) + Value(49)
-    ///   Value = Flags(1) + Peer-Challenge(16) + Reserved(8) + NT-Response(24)
+    ///   Value = Peer-Challenge(16) + Reserved(8) + NT-Response(24) + Flags(1)（Flags 在末尾）
     /// </code>
     /// </remarks>
     public byte[] BuildInnerMsChap2Response(byte[] innerChallenge)
@@ -330,12 +340,13 @@ public sealed class PeapNasTlsDriver : IDisposable
         string userName = UserName ?? "anonymous";
         byte[] ntResponse = MsChapV2.ChallengeResponse(challenge, peerChallenge, userName, NtHash);
 
-        // 组装 Value(49) = Flags(1) + PeerChallenge(16) + Reserved(8) + NTResponse(24)。
+        // 组装 Value(49) = PeerChallenge(16) + Reserved(8) + NTResponse(24) + Flags(1)。
+        // 注意：RFC 2759 §4 的 Response Value 布局是 Flags 在末尾（与服务端 ExtractResponse 对齐）。
         var value = new byte[49];
-        value[0] = 0x00; // Flags
-        peerChallenge.CopyTo(value, 1);
-        // Reserved[17..24] 保持 0。
-        ntResponse.CopyTo(value, 25);
+        peerChallenge.CopyTo(value, 0);
+        // Reserved[16..23] 保持 0。
+        ntResponse.CopyTo(value, 24);
+        value[48] = 0x00; // Flags（末尾，保留位，必须为 0）
 
         // 组装 MS-CHAPv2 负载：Type(26) + OpCode(2) + MSCHAPv2-ID + MS-Length(2) + Value-Size(49) + Value(49)。
         var payload = new byte[6 + 49];
@@ -470,53 +481,33 @@ public sealed class PeapNasTlsDriver : IDisposable
     }
 
     /// <summary>
-    /// 从客户端管道取出客户端新产出的 TLS 密文（非阻塞，最多等待短暂时间）。
+    /// 把隧道内解密出的内层 EAP 请求明文（MS-PEAP 压缩格式，Type 开头）还原为完整 EAP 报文。
+    /// 与服务端 PeapStateMachine.DecompressInnerEap 对称，但内层请求的 Code 恒为 Request。
     /// </summary>
-    private async Task<byte[]> DrainClientOutputAsync(CancellationToken cancellationToken)
+    private static byte[] DecompressInnerRequest(byte[] innerPlaintext, byte outerIdentifier)
     {
-        var buffer = new byte[16384];
-        var deadline = DateTime.UtcNow.AddMilliseconds(100);
-        while (DateTime.UtcNow < deadline)
-        {
-            int n = _c2s!.ReadAvailable(buffer);
-            if (n > 0)
-                return buffer.AsSpan(0, n).ToArray();
-            await Task.Delay(1, cancellationToken);
-        }
-        return [];
-    }
-
-    private static byte[] ReadPlaintextAsync(SslStream sslStream)
-    {
-        var header = new byte[4];
-        int headerRead = ReadFully(sslStream, header, 0, 4);
-        if (headerRead < 4)
+        if (innerPlaintext.Length == 0)
             return [];
 
-        int length = (header[2] << 8) | header[3];
-        var buffer = new byte[length];
-        header.CopyTo(buffer, 0);
-        int restRead = ReadFully(sslStream, buffer, 4, length - 4);
-        return restRead < length - 4 ? [] : buffer;
+        int fullLength = innerPlaintext.Length + 4;
+        var full = new byte[fullLength];
+        full[0] = EapMessage.CodeRequest;
+        full[1] = outerIdentifier;
+        full[2] = (byte)(fullLength >> 8);
+        full[3] = (byte)(fullLength & 0xFF);
+        innerPlaintext.CopyTo(full, 4);
+        return full;
     }
 
-    private static int ReadFully(SslStream sslStream, byte[] buffer, int offset, int count)
-    {
-        int total = 0;
-        while (total < count)
-        {
-            int n = sslStream.Read(buffer, offset + total, count - total);
-            if (n <= 0)
-                break;
-            total += n;
-        }
-        return total;
-    }
+    /// <summary>
+    /// 把完整格式的内层 EAP 响应压缩为 MS-PEAP 压缩格式（去掉 Code/Identifier/Length）。
+    /// 与服务端 PeapStateMachine.CompressInnerEap 对称。
+    /// </summary>
+    private static byte[] CompressInnerResponse(byte[] fullEap)
+        => fullEap.Length < 4 ? fullEap : fullEap[4..];
 
     public void Dispose()
     {
-        _clientSsl?.Dispose();
-        _c2s?.Dispose();
-        _s2c?.Dispose();
+        _client?.Dispose();
     }
 }

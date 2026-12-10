@@ -31,9 +31,11 @@ public sealed class PeapNasTlsDriverTests
             san.AddDnsName("localhost");
             request.CertificateExtensions.Add(san.Build());
 
-            using X509Certificate2 cert = request.CreateSelfSigned(
+            // 直接返回 CreateSelfSigned 生成的证书：私钥在生成时即标记为可导出。
+            // 走 LoadPkcs12 重新加载会把私钥变成 non-exportable 的 CNG 持久密钥，
+            // 导致 BouncyCastle 的 DotNetUtilities.GetKeyPair 导出私钥失败（TLS 握手 internal_error）。
+            return request.CreateSelfSigned(
                 DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
-            return X509CertificateLoader.LoadPkcs12(cert.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
         }
     }
 
@@ -116,12 +118,10 @@ public sealed class PeapNasTlsDriverTests
         Assert.NotNull(innerMsChapChallenge);
         Assert.Equal(AlphaId.Radius.Eap.EapMessage.TypeMsChapV2, innerMsChapChallenge![4]);
 
-        // 构造内层 EAP-MSCHAPv2 响应（计算 NT-Response）并提交，服务端应校验通过并最终 Accept。
+        // 构造内层 EAP-MSCHAPv2 响应（计算 NT-Response）并提交，驱动完整收尾流程直至服务端 Accept。
         byte[] innerMsChapResponse = driver.BuildInnerMsChap2Response(innerMsChapChallenge!);
-        byte[]? nextInner = await driver.SendInnerResponseAsync(innerMsChapResponse, TestContext.Current.CancellationToken);
+        await driver.CompleteInnerMsChapV2Async(innerMsChapResponse, TestContext.Current.CancellationToken);
 
-        // 内层 MS-CHAPv2 响应提交后，服务端进入最终验证阶段，应返回 Access-Accept（认证成功）。
-        Assert.Null(nextInner);
         Assert.NotNull(driver.LastFinalResult);
         Assert.True(driver.LastFinalResult!.Succeeded, "PEAP/MS-CHAPv2 内层认证应成功");
     }

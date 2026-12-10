@@ -156,14 +156,25 @@ public sealed class BouncyCastlePeapTlsHandler : IPeapTlsHandler, IDisposable
     /// </summary>
     private sealed class BcPeapServer : DefaultTlsServer
     {
-        private readonly X509Certificate2 _certificate;
         private readonly ILogger _logger;
         private byte[]? _msk;
 
+        // 握手过程中 GetCredentials 会被 BouncyCastle 在后台 Accept 线程回调。证书结构转换与 RSA
+        // 密钥参数导出（DotNetUtilities.GetKeyPair）耗时数百毫秒，若在回调里现做，会导致 ServerHello
+        // 与 Certificate 消息之间出现长时间停顿——主线程的 DrainWithWait 会误以为 ServerHello 已写完整
+        // 而提前取走，把一条半截 ServerHello 发给客户端，最终握手死锁。故在构造时一次性预加载缓存。
+        private readonly Certificate _chain;
+        private readonly AsymmetricKeyParameter _privateKey;
+
         public BcPeapServer(BcTlsCrypto crypto, X509Certificate2 certificate, ILogger logger) : base(crypto)
         {
-            _certificate = certificate;
             _logger = logger;
+
+            var bcCert = DotNetUtilities.FromX509Certificate(certificate);
+            var tlsCert = new BcTlsCertificate((BcTlsCrypto)Crypto, bcCert.CertificateStructure);
+            _chain = new Certificate([tlsCert]);
+            using var rsaKey = certificate.GetRSAPrivateKey();
+            _privateKey = DotNetUtilities.GetKeyPair(rsaKey).Private;
         }
 
         /// <summary>握手完成后导出的 64 字节 MSK（RFC 5216）。</summary>
@@ -190,14 +201,10 @@ public sealed class BouncyCastlePeapTlsHandler : IPeapTlsHandler, IDisposable
 
         public override TlsCredentials GetCredentials()
         {
-            var bcCert = DotNetUtilities.FromX509Certificate(_certificate);
-            var tlsCert = new BcTlsCertificate((BcTlsCrypto)Crypto, bcCert.CertificateStructure);
-            var chain = new Certificate([tlsCert]);
-            using var rsaKey = _certificate.GetRSAPrivateKey();
-            var keyPair = DotNetUtilities.GetKeyPair(rsaKey);
+            // 证书链与私钥已在构造时预加载（避免握手回调里的耗时密钥导出导致消息间停顿）。
             var sigAlg = new SignatureAndHashAlgorithm(HashAlgorithm.sha256, SignatureAlgorithm.rsa);
             return new BcDefaultTlsCredentialedSigner(
-                new TlsCryptoParameters(m_context), (BcTlsCrypto)Crypto, keyPair.Private, chain, sigAlg);
+                new TlsCryptoParameters(m_context), (BcTlsCrypto)Crypto, _privateKey, _chain, sigAlg);
         }
 
         public override void NotifyHandshakeComplete()
@@ -240,7 +247,7 @@ public sealed class BouncyCastlePeapTlsHandler : IPeapTlsHandler, IDisposable
         {
         }
 
-        public void Write(ReadOnlySpan<byte> data)
+        public override void Write(ReadOnlySpan<byte> data)
         {
             lock (_lock)
             {
@@ -261,21 +268,48 @@ public sealed class BouncyCastlePeapTlsHandler : IPeapTlsHandler, IDisposable
             }
         }
 
-        /// <summary>取出队列字节；若为空则等待至有数据或握手完成（带超时）。</summary>
+        /// <summary>
+        /// 取出队列字节；若为空则等待至有数据或握手完成（带超时）。
+        /// </summary>
+        /// <remarks>
+        /// BouncyCastle 的 <see cref="TlsServerProtocol.Accept"/> 写一条握手消息（如 ServerHello 含扩展字段）
+        /// 时会分多次 <see cref="Write(ReadOnlySpan{byte})"/>，而非一次性写完。若取到首批字节就立即返回，会把一条不完整的
+        /// TLS record 拆给客户端（如 ServerHello 声称 extensions 240 字节、实际只发 59 字节），
+        /// 导致对端一直等待剩余数据而握手死锁。因此这里在取到数据后继续收集，直到队列连续空闲
+        /// <see cref="QuietPeriod"/>（说明 BouncyCastle 当前这批已写完、转为等待对端输入），再把累积
+        /// 数据一次性返回。
+        /// </remarks>
         public byte[] DrainWithWait(Task handshakeTask, TimeSpan timeout)
         {
             var deadline = DateTime.UtcNow.Add(timeout);
+            var collected = new List<byte>();
+            DateTime lastDataAt = DateTime.UtcNow;
+
             while (DateTime.UtcNow < deadline)
             {
                 byte[] output = Drain();
                 if (output.Length > 0)
-                    return output;
+                {
+                    collected.AddRange(output);
+                    lastDataAt = DateTime.UtcNow;
+                    continue;
+                }
+
+                // 队列空闲：握手完成，或已有数据且连续空闲超过 QuietPeriod，则返回累积数据。
                 if (handshakeTask.IsCompleted)
-                    return [];
+                    break;
+
+                if (collected.Count > 0 && DateTime.UtcNow - lastDataAt >= QuietPeriod)
+                    break;
+
                 Thread.Sleep(5);
             }
-            return [];
+
+            return collected.ToArray();
         }
+
+        /// <summary>队列连续空闲该时长即视为「当前批已写完」，用于聚合 BouncyCastle 分多次写出的握手消息。</summary>
+        private static readonly TimeSpan QuietPeriod = TimeSpan.FromMilliseconds(50);
 
         public override int Read(byte[] buffer, int offset, int count)
         {

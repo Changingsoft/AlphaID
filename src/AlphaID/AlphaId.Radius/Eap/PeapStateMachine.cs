@@ -50,6 +50,14 @@ public sealed class PeapStateMachine
     private byte _currentIdentifier;
     private byte _lastSentIdentifier;
 
+    /// <summary>
+    /// 是否已发出过 EAP-Request。用于区分「客户端主动发起的首包」与「回显服务器请求的后续轮」：
+    /// 首包时服务器尚未发出任何请求，客户端（supplicant）的起始标识符可为任意值（Cisco 2960 等
+    /// 设备透传的首个 EAP-Response/Identity 常为 id=1 而非 0），此时不应按「回显」语义校验，
+    /// 而应接受该 id 并将其作为会话基准；一旦发出过请求，后续响应才必须回显上一轮请求的 id。
+    /// </summary>
+    private bool _requestSent;
+
     public PeapStateMachine(IPeapTlsHandler tlsHandler, ILogger? logger = null)
     {
         _tlsHandler = tlsHandler;
@@ -103,13 +111,28 @@ public sealed class PeapStateMachine
             return EapMessage.Build(EapMessage.CodeFailure, header.Identifier);
         }
 
-        // 校验标识符：客户端必须回显服务器上一轮发出的请求标识符。
-        if (header.Identifier != _lastSentIdentifier)
+        // 校验标识符：已发出过请求时，客户端必须回显服务器上一轮发出的请求标识符。
+        // 首包（服务器尚未发出请求，_requestSent == false）则接受任意 id 并记录为会话基准，
+        // 以适配客户端主动发起 EAP（Cisco 2960 等场景）时起始 id 非 0 的情况。
+        if (_requestSent)
         {
-            _logger.LogWarning(
-                "PEAP 状态机（{State}）EAP 标识符不匹配：收到 {Received}，期望 {Expected}，回 EAP-Failure",
-                State, header.Identifier, _lastSentIdentifier);
-            return EapMessage.Build(EapMessage.CodeFailure, header.Identifier);
+            if (header.Identifier != _lastSentIdentifier)
+            {
+                _logger.LogWarning(
+                    "PEAP 状态机（{State}）EAP 标识符不匹配：收到 {Received}，期望 {Expected}，回 EAP-Failure",
+                    State, header.Identifier, _lastSentIdentifier);
+                return EapMessage.Build(EapMessage.CodeFailure, header.Identifier);
+            }
+        }
+        else
+        {
+            // 首包：以客户端发来的 id 作为会话基准，后续请求在此基础上递增。
+            _logger.LogDebug(
+                "PEAP 状态机（{State}）首包接受客户端起始标识符 {Received} 作为会话基准",
+                State, header.Identifier);
+            _lastSentIdentifier = header.Identifier;
+            _currentIdentifier = (byte)((header.Identifier + 1) & 0xFF);
+            _requestSent = true;
         }
 
         byte eapType = eapResponse[4];
@@ -364,6 +387,7 @@ public sealed class PeapStateMachine
         byte id = _currentIdentifier;
         _lastSentIdentifier = id;
         _currentIdentifier = (byte)((_currentIdentifier + 1) & 0xFF);
+        _requestSent = true;
         return id;
     }
 

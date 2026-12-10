@@ -33,6 +33,9 @@ public static class AlphaIdPlatformBuilderExtensions
         builder.Services.AddScoped<IJoinOrganizationRequestStore, JoinOrganizationRequestStore>();
 
         builder.Services.AddDbContext<AlphaIdDbContext>(options);
+
+        // RADIUS 配置（客户端 NAS 与 MAB 设备）。
+        builder.Services.AddDbContext<RadiusDbContext>(options);
         return builder;
     }
 }

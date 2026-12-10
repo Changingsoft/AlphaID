@@ -1,0 +1,29 @@
+@page "{anchor}"
+@model AdminWebApp.Areas.Radius.Pages.Clients.Detail.DeleteModel
+@{
+    ViewBag.Title = $"Delete {Model.Data.Name}";
+}
+@section Breadcrumb
+{
+    <li class="breadcrumb-item">
+        <a asp-page="/Clients/Index">@L["Clients"]</a>
+    </li>
+    <li class="breadcrumb-item">
+        <a asp-page="Index" asp-route-anchor="@Model.Data.Id">@Model.Data.Name</a>
+    </li>
+    <li class="breadcrumb-item active">@L["Delete"]</li>
+}
+@section PageHeader
+{
+    <h1>@L["Delete client"]</h1>
+}
+
+<div class="alert alert-danger">
+    @L["Are you sure you want to delete this RADIUS client?"]
+    <strong>@Model.Data.Name</strong>（@Model.Data.IpAddress）
+</div>
+
+<form method="post">
+    <button type="submit" class="btn btn-danger">@L["Delete"]</button>
+    <a asp-page="Index" asp-route-anchor="@Model.Data.Id" class="btn btn-link">@SL["Cancel"]</a>
+</form>

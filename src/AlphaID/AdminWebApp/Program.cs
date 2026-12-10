@@ -189,6 +189,13 @@ builder.Services.AddDbContext<OperationalDbContext>(options =>
 {
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
 });
+
+//DbContext for RADIUS（客户端 / MAB 设备 / 计费会话）。
+builder.Services.AddDbContext<RadiusDbContext>(options =>
+{
+    options.UseLazyLoadingProxies();
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
+});
 #endregion
 
 //身份证OCR识别

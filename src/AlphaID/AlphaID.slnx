@@ -1,12 +1,14 @@
 <Solution>
   <Folder Name="/Applications/">
     <Project Path="AdminWebApp/AdminWebApp.csproj" />
+    <Project Path="AlphaId.RadiusService/AlphaId.RadiusService.csproj" />
     <Project Path="AlphaIdWebAPI/AlphaIdWebAPI.csproj" />
     <Project Path="AspNetWebLib/AspNetWebLib.csproj" />
     <Project Path="AuthCenterWebApp/AuthCenterWebApp.csproj" />
   </Folder>
   <Folder Name="/Applications/tests/">
     <Project Path="AdminWebApp.Tests/AdminWebApp.Tests.csproj" />
+    <Project Path="AlphaId.RadiusService.Tests/AlphaId.RadiusService.Tests.csproj" />
     <Project Path="AspNetWebLib.Tests/AspNetWebLib.Tests.csproj" />
     <Project Path="AuthCenterWebApp.Tests/AuthCenterWebApp.Tests.csproj" />
   </Folder>
@@ -17,6 +19,7 @@
     <Project Path="AlphaIdPlatform.Tests/AlphaIdPlatform.Tests.csproj" />
   </Folder>
   <Folder Name="/Domain/">
+    <Project Path="AlphaId.Radius/AlphaId.Radius.csproj" />
     <Project Path="ChineseName/ChineseName.csproj" />
     <Project Path="IdSubjects.DirectoryLogon/IdSubjects.DirectoryLogon.csproj" />
     <Project Path="IdSubjects.Identity/IdSubjects.Identity.csproj" />
@@ -27,6 +30,7 @@
     <Project Path="Organizational/Organizational.csproj" />
   </Folder>
   <Folder Name="/Domain/tests/">
+    <Project Path="AlphaId.Radius.Tests/AlphaId.Radius.Tests.csproj" />
     <Project Path="ChineseName.Tests/ChineseName.Tests.csproj" />
     <Project Path="IdSubjects.DirectoryLogon.Tests/IdSubjects.DirectoryLogon.Tests.csproj" />
     <Project Path="IdSubjects.Identity.Tests/IdSubjects.Identity.Tests.csproj" />

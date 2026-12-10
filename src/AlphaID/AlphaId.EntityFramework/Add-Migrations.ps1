@@ -48,7 +48,8 @@ $contexts = @(
     @{ Context = "LoggingDbContext";          Folder = "LoggingDb" },
     @{ Context = "PersistedGrantDbContext";   Folder = "PersistedGrantDb" },
     @{ Context = "RealNameDbContext";         Folder = "RealNameDb" },
-    @{ Context = "AlphaIdDbContext";          Folder = "AlphaIdDb" }
+    @{ Context = "AlphaIdDbContext";          Folder = "AlphaIdDb" },
+    @{ Context = "RadiusDbContext";           Folder = "RadiusDb" }
 )
 
 foreach ($item in $contexts) {

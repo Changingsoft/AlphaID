@@ -1,0 +1,45 @@
+@page
+@model AdminWebApp.Areas.Radius.Pages.Settings.IndexModel
+@{
+    ViewBag.Title = "RADIUS Parameters";
+}
+@section Breadcrumb
+{
+    <li class="breadcrumb-item">
+        <a asp-page="/Settings/Index">@L["Parameters"]</a>
+    </li>
+}
+@section PageHeader
+{
+    <h1>@L["RADIUS parameters"]</h1>
+}
+
+<div class="alert alert-info">
+    @L["These parameters are read-only in this view. To change them, edit the RadiusServer section in the RADIUS service configuration file (appsettings.json) and restart the service."]
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                <tr>
+                    <th>@L["Parameter"]</th>
+                    <th>@L["Value"]</th>
+                    <th>@L["Description"]</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var parameter in Model.Parameters)
+                {
+                    <tr>
+                        <td>@parameter.Name</td>
+                        <td><code>@parameter.Value</code></td>
+                        <td>@parameter.Description</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

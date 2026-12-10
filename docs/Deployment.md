@@ -20,7 +20,7 @@
 
 如果您的组织现存有标识基础设施（例如 Active Directory），则 Alpha ID 的设计目标是替代并形成更通用的基础设施。这意味着 Active Directory 可以被 Alpha ID 纳管，但目前还存在一些限制：
 
-* Alpha ID 尚未支持 RADIUS 协议，您仍需要依托 Active Directory 和 NAPS 组件来提供 RADIUS 服务。
+* Alpha ID 已内置独立的 RADIUS 服务（认证 + 计费），支持 PAP / MS-CHAPv2 / PEAP / MAB 认证方式，可替代 Active Directory + NPS 提供 RADIUS 服务。详见 [RADIUS 服务部署指南](RADIUS-Deployment.md)。
 * Alpha ID 尚未支持 Kerberos 协议，您仍需要依托 Active Directory 或其他类似组件来提供 Kerberos 协议服务。
 * Windows 体系下基于 Kerberos 或 NTLM 协议的应用无法替代，由于设计的原因，这些 Windows 体系的基础设施采用了部分私有实现，无法在标准框架下成功实施。
 * 如果您计划纳管 Active Directory，则 Alpha ID 需要部署在 Windows Server 平台上，原因是 Directory Services 组件目前仅在 Windows 平台上支持，我们正在寻求其他跨平台的替代方案。

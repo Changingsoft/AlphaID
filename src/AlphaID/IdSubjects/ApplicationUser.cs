@@ -28,6 +28,12 @@ public class ApplicationUser : IdentityUser
     /// </summary>
     public virtual DateTimeOffset? PasswordLastSet { get; protected internal set; }
 
+    /// <summary>
+    /// 用于 RADIUS（MS-CHAPv2 / PEAP）认证的 NT 哈希。由密码经 MD4(UTF-16LE(password)) 派生，
+    /// 以十六进制小写字符串存储。历史用户（未重设或修改密码前）该值为 null，无法使用无线认证。
+    /// </summary>
+    public virtual string? NtHash { get; protected internal set; }
+
 
     /// <summary>
     /// When Created.

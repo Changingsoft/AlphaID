@@ -17,7 +17,7 @@ namespace AlphaId.EntityFramework.Migrations.AlphaIdIdentityDb
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.16")
+                .HasAnnotation("ProductVersion", "9.0.18")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -97,6 +97,11 @@ namespace AlphaId.EntityFramework.Migrations.AlphaIdIdentityDb
                     b.Property<string>("NormalizedUserName")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("NtHash")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
 
                     b.Property<string>("PasswordHash")
                         .HasMaxLength(255)
@@ -183,6 +188,51 @@ namespace AlphaId.EntityFramework.Migrations.AlphaIdIdentityDb
                     b.HasIndex("WhenCreated");
 
                     b.ToTable("ApplicationUser", (string)null);
+                });
+
+            modelBuilder.Entity("AlphaIdPlatform.Identity.NaturalPersonBankAccount", b =>
+                {
+                    b.Property<string>("NaturalPersonId")
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("AccountNumber")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("AccountName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("BankName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("NaturalPersonId", "AccountNumber");
+
+                    b.ToTable("NaturalPersonBankAccount", (string)null);
+                });
+
+            modelBuilder.Entity("IdSubjects.UsedPassword", b =>
+                {
+                    b.Property<string>("NaturalPersonId")
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(255)");
+
+                    b.HasKey("NaturalPersonId", "Id");
+
+                    b.ToTable("UsedPassword", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -348,32 +398,6 @@ namespace AlphaId.EntityFramework.Migrations.AlphaIdIdentityDb
 
             modelBuilder.Entity("AlphaIdPlatform.Identity.NaturalPerson", b =>
                 {
-                    b.OwnsMany("AlphaIdPlatform.Identity.NaturalPersonBankAccount", "BankAccounts", b1 =>
-                        {
-                            b1.Property<string>("NaturalPersonId")
-                                .HasColumnType("varchar(50)");
-
-                            b1.Property<string>("AccountNumber")
-                                .HasMaxLength(50)
-                                .IsUnicode(false)
-                                .HasColumnType("varchar(50)");
-
-                            b1.Property<string>("AccountName")
-                                .HasMaxLength(100)
-                                .HasColumnType("nvarchar(100)");
-
-                            b1.Property<string>("BankName")
-                                .HasMaxLength(100)
-                                .HasColumnType("nvarchar(100)");
-
-                            b1.HasKey("NaturalPersonId", "AccountNumber");
-
-                            b1.ToTable("NaturalPersonBankAccount", (string)null);
-
-                            b1.WithOwner()
-                                .HasForeignKey("NaturalPersonId");
-                        });
-
                     b.OwnsOne("IdSubjects.AddressInfo", "Address", b1 =>
                         {
                             b1.Property<string>("NaturalPersonId")
@@ -451,38 +475,27 @@ namespace AlphaId.EntityFramework.Migrations.AlphaIdIdentityDb
                                 .HasForeignKey("NaturalPersonId");
                         });
 
-                    b.OwnsMany("IdSubjects.UsedPassword", "UsedPasswords", b1 =>
-                        {
-                            b1.Property<string>("NaturalPersonId")
-                                .HasColumnType("varchar(50)");
-
-                            b1.Property<int>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("int");
-
-                            SqlServerPropertyBuilderExtensions.UseIdentityColumn(b1.Property<int>("Id"));
-
-                            b1.Property<string>("PasswordHash")
-                                .IsRequired()
-                                .HasMaxLength(255)
-                                .IsUnicode(false)
-                                .HasColumnType("varchar(255)");
-
-                            b1.HasKey("NaturalPersonId", "Id");
-
-                            b1.ToTable("UsedPassword", (string)null);
-
-                            b1.WithOwner()
-                                .HasForeignKey("NaturalPersonId");
-                        });
-
                     b.Navigation("Address");
 
-                    b.Navigation("BankAccounts");
-
                     b.Navigation("ProfilePicture");
+                });
 
-                    b.Navigation("UsedPasswords");
+            modelBuilder.Entity("AlphaIdPlatform.Identity.NaturalPersonBankAccount", b =>
+                {
+                    b.HasOne("AlphaIdPlatform.Identity.NaturalPerson", null)
+                        .WithMany("BankAccounts")
+                        .HasForeignKey("NaturalPersonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IdSubjects.UsedPassword", b =>
+                {
+                    b.HasOne("AlphaIdPlatform.Identity.NaturalPerson", null)
+                        .WithMany("UsedPasswords")
+                        .HasForeignKey("NaturalPersonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -534,6 +547,13 @@ namespace AlphaId.EntityFramework.Migrations.AlphaIdIdentityDb
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AlphaIdPlatform.Identity.NaturalPerson", b =>
+                {
+                    b.Navigation("BankAccounts");
+
+                    b.Navigation("UsedPasswords");
                 });
 #pragma warning restore 612, 618
         }

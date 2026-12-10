@@ -17,6 +17,7 @@ public class IdSubjectsDbContext<T>(DbContextOptions options) : IdentityDbContex
             b.ToTable("ApplicationUser");
             b.Property(p => p.Id).HasMaxLength(50).IsUnicode(false);
             b.Property(p => p.PasswordHash).HasMaxLength(255).IsUnicode(false);
+            b.Property(p => p.NtHash).HasMaxLength(64).IsUnicode(false);
             b.Property(p => p.SecurityStamp).HasMaxLength(50).IsUnicode(false);
             b.Property(p => p.ConcurrencyStamp).HasMaxLength(50).IsUnicode(false);
             b.Property(p => p.PhoneNumber).HasMaxLength(20).IsUnicode(false);

@@ -2,14 +2,11 @@ using AlphaIdPlatform.Identity;
 using AspNetWebLib;
 using IdSubjects;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.Extensions.Options;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
-using System.Globalization;
 
 namespace AuthCenterWebApp.Areas.Settings.Pages.Profile;
 
@@ -63,7 +60,7 @@ public class IndexModel(ApplicationUserManager<NaturalPerson> personManager, Sig
         person.Gender = Input.Gender;
 
         Result = await naturalPersonService.UpdateAsync(person);
-        if (Result.Succeeded && !string.IsNullOrWhiteSpace(Input.TimeZone))
+        if (Result is not null && Result.Succeeded && !string.IsNullOrWhiteSpace(Input.TimeZone))
         {
             // 时区变更通过专门的方法保存（会将 Windows 时区名统一转换为 IANA 名称）。
             IdentityResult tzResult = await personManager.SetTimeZone(person, Input.TimeZone);
@@ -71,7 +68,7 @@ public class IndexModel(ApplicationUserManager<NaturalPerson> personManager, Sig
                 Result = tzResult;
         }
 
-        if (Result.Succeeded)
+        if (Result is not null && Result.Succeeded)
         {
             // 语言区域变更通过专门的方法保存（空值表示使用默认语言）。
             IdentityResult localeResult = await personManager.SetLocale(person, Input.Locale);

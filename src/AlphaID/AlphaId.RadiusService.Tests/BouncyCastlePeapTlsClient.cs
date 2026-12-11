@@ -41,14 +41,14 @@ internal sealed class BouncyCastlePeapTlsClient : IDisposable
 
     /// <summary>取出客户端当前产出的握手密文（首轮为 ClientHello）。</summary>
     public byte[] DrainClientOutput()
-        => _clientToServer.DrainWithWait(_connectTask, TimeSpan.FromSeconds(5), _serverToClient);
+        => _clientToServer.DrainWithWait(_connectTask, TimeSpan.FromSeconds(30), _serverToClient);
 
     /// <summary>喂入服务端下发的握手密文，返回客户端新一轮产出的握手密文。</summary>
     public byte[] ProcessHandshake(ReadOnlySpan<byte> serverData)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _serverToClient.Write(serverData);
-        byte[] output = _clientToServer.DrainWithWait(_connectTask, TimeSpan.FromSeconds(5), _serverToClient);
+        byte[] output = _clientToServer.DrainWithWait(_connectTask, TimeSpan.FromSeconds(30), _serverToClient);
 
         if (_connectTask.IsCompleted)
         {
@@ -203,6 +203,15 @@ internal sealed class BouncyCastlePeapTlsClient : IDisposable
                     break;
 
                 Thread.Sleep(2);
+            }
+
+            // 超时兜底：若直到超时握手仍未完成、且没能等到「生产者转去等对端」的确定性信号，
+            // 说明本批数据可能不完整（如 RSA 证书签名被 CPU 争抢拖慢、只写了一半）。此时绝不能把
+            // 半截 TLS record 返回给对端——对端会永久阻塞等剩余字节，导致握手死锁。直接抛异常快速失败。
+            if (collected.Count > 0 && !handshakeTask.IsCompleted && !peerPipe.HasReaderWaiting)
+            {
+                throw new InvalidOperationException(
+                    $"DrainWithWait 超时（{timeout.TotalSeconds} 秒）且未收到「本批写完」信号，数据可能不完整（已收集 {collected.Count} 字节），为避免握手死锁主动失败。");
             }
 
             return collected.ToArray();

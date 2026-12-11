@@ -224,6 +224,26 @@ public class PeapStateMachineTest
     }
 
     [Fact]
+    public async Task ProcessResponse_FirstPacketAcceptsArbitraryIdentifier()
+    {
+        // 客户端主动发起 EAP（如 Cisco 2960 透传的首个 EAP-Response/Identity），
+        // 起始 id 为 1 而非 0。状态机未发出任何请求，应接受任意 id 作为会话基准，
+        // 而非误判「标识符不匹配」回 EAP-Failure。
+        var machine = new PeapStateMachine(new StubTlsHandler());
+
+        byte[] response = EapMessage.Build(EapMessage.CodeResponse, 1,
+            [EapMessage.TypeIdentity, (byte)'l', (byte)'i', (byte)'u', (byte)'b', (byte)'e', (byte)'i']);
+
+        byte[] next = await machine.ProcessResponseAsync(response)!;
+
+        Assert.Equal(PeapState.PeapVersion, machine.State);
+        Assert.Equal("liubei", machine.UserName);
+        Assert.Equal(EapMessage.TypePeap, next[4]);
+        // 会话基准基于首包 id=1，下一个请求 id 应为 2。
+        Assert.Equal(2, next[1]);
+    }
+
+    [Fact]
     public async Task ProcessResponse_WithMismatchedIdentifier_ReturnsFailure()
     {
         var machine = new PeapStateMachine(new StubTlsHandler());

@@ -75,7 +75,9 @@ public sealed class BouncyCastlePeapTlsHandler : IPeapTlsHandler, IDisposable
 
         // 等待服务器产出握手数据（带超时，避免死锁）。
         // 收敛信号：服务端 BouncyCastle 写完本批后转去等客户端输入（_clientToServer 出现等待读者）。
-        byte[] output = _serverToClient!.DrainWithWait(_acceptTask!, TimeSpan.FromSeconds(5), _clientToServer);
+        // 超时给到 30 秒：CI 双核 runner 高负载下 RSA 证书签名 + ECDHE-RSA 握手单批可能远超 5 秒，
+        // 过短的超时会提前返回不完整数据、破坏握手（对端死等剩余字节而永久死锁）。
+        byte[] output = _serverToClient!.DrainWithWait(_acceptTask!, TimeSpan.FromSeconds(30), _clientToServer);
 
         if (_acceptTask!.IsCompleted)
         {
@@ -326,6 +328,15 @@ public sealed class BouncyCastlePeapTlsHandler : IPeapTlsHandler, IDisposable
                     break;
 
                 Thread.Sleep(2);
+            }
+
+            // 超时兜底：若直到超时握手仍未完成、且没能等到「生产者转去等对端」的确定性信号，
+            // 说明本批数据可能不完整（如 RSA 证书签名被 CPU 争抢拖慢、只写了一半）。此时绝不能把
+            // 半截 TLS record 返回给对端——对端会永久阻塞等剩余字节，导致握手死锁。直接抛异常快速失败。
+            if (collected.Count > 0 && !handshakeTask.IsCompleted && !peerPipe.HasReaderWaiting)
+            {
+                throw new InvalidOperationException(
+                    $"DrainWithWait 超时（{timeout.TotalSeconds} 秒）且未收到「本批写完」信号，数据可能不完整（已收集 {collected.Count} 字节），为避免握手死锁主动失败。");
             }
 
             return collected.ToArray();

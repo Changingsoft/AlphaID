@@ -151,13 +151,15 @@ public sealed class PeapNasTlsDriver : IDisposable
         // 多轮：把服务端下发的密文喂给客户端，取出客户端新密文回送服务端。
         // 服务端与客户端均为 BouncyCastle 实现，握手时序确定，ProcessHandshake 会聚合服务端
         // 一批握手消息（ServerHello + Certificate + …）并返回客户端对应产出。
+        //
+        // 时序稳健性（针对 CI 高负载 flaky）：握手的确定性收敛由 PeapTlsPipe.DrainWithWait
+        // 的「TLS record 边界」保证（见 BouncyCastlePeapTlsClient/Handler 的注释），本循环不再
+        // 依赖瞬态线程信号或空转轮询。喂入服务端数据后，客户端要么产出一批完整握手数据
+        // （RoundTrip 回送），要么握手已建立（退出）。deadline 仅作最终兜底。
         var deadline = DateTime.UtcNow.AddSeconds(30);
-        int rounds = 0;
         byte[] pendingServerData = ExtractPeapPayload(nextEapRequest);
-        while (DateTime.UtcNow < deadline && rounds < 500)
+        while (DateTime.UtcNow < deadline)
         {
-            rounds++;
-
             // 喂入服务端握手数据，取出客户端新产出（可能为空，若客户端在等更多服务端数据）。
             // 注意：喂入后必须清空 pendingServerData，否则服务端 Finished 会被重复喂入，
             // 破坏客户端 TLS 状态（后续应用数据解密报 decode_error）。
@@ -172,9 +174,10 @@ public sealed class PeapNasTlsDriver : IDisposable
                 clientTlsData = [];
             }
 
+            // 客户端已无新产出：握手应已建立（TLS 握手最后一步是客户端收服务器 Finished 后
+            // 无更多输出）。若尚未建立，短暂让步后重试，让后台握手线程有机会完成收尾。
             if (clientTlsData.Length == 0)
             {
-                // 客户端暂无输出。若双方均已握手完成则退出，否则等待并继续尝试取客户端输出。
                 if (IsTlsEstablished)
                     break;
 
@@ -196,7 +199,7 @@ public sealed class PeapNasTlsDriver : IDisposable
         }
 
         if (!IsTlsEstablished)
-            throw new InvalidOperationException($"TLS 隧道未能在 {rounds} 轮内建立。");
+            throw new InvalidOperationException("TLS 隧道未能在 deadline 内建立。");
 
         // 握手完成那轮，服务端仅下发服务器 Finished（收尾密文），尚未进入内层 Phase 2。
         // 按 PEAP 标准时序（draft-kamath-pppext-peapv0-00 附录 A），客户端须先回一条空

@@ -661,4 +661,10 @@
   <data name="Validate_MacAddressExists" xml:space="preserve">
 	<value>Validate_MacAddressExists</value>
   </data>
+  <data name="Client saved." xml:space="preserve">
+	<value>Client saved.</value>
+  </data>
+  <data name="Device saved." xml:space="preserve">
+	<value>Device saved.</value>
+  </data>
 </root>

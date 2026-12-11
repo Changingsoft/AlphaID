@@ -16,6 +16,14 @@
 
 <div class="card">
     <div class="card-body">
+        @if (!string.IsNullOrEmpty(Model.ResultMessage))
+        {
+            <div class="alert alert-success alert-dismissible" role="alert">
+                @Model.ResultMessage
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+
         <form method="get" class="row g-2 align-items-end mb-3">
             <div class="col-auto">
                 <label asp-for="Keywords" class="form-label"></label>

@@ -11,6 +11,12 @@ public class IndexModel(RadiusDbContext context) : PageModel
 
     public IReadOnlyList<ClientItem> Clients { get; set; } = [];
 
+    /// <summary>
+    /// 从编辑页重定向回来时携带的一次性提示（例如「客户端已保存」）。
+    /// </summary>
+    [TempData]
+    public string? ResultMessage { get; set; }
+
     public int TotalCount { get; set; }
 
     public int CurrentPage { get; set; } = 1;

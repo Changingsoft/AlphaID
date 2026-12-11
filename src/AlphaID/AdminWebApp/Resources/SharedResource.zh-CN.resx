@@ -642,4 +642,10 @@
   <data name="Validate_MacAddressExists" xml:space="preserve">
 	<value>已存在使用该 MAC 地址的设备。</value>
   </data>
+  <data name="Client saved." xml:space="preserve">
+	<value>客户端已保存。</value>
+  </data>
+  <data name="Device saved." xml:space="preserve">
+	<value>设备已保存。</value>
+  </data>
 </root>

@@ -1,14 +1,21 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
 using System.ComponentModel.DataAnnotations;
 
 namespace AdminWebApp.Areas.Radius.Pages.Devices.Detail;
 
-public class IndexModel(RadiusDbContext context) : PageModel
+public class IndexModel(RadiusDbContext context, IStringLocalizer<SharedResource> localizer) : PageModel
 {
     public RadiusDevice Data { get; set; } = null!;
 
     [BindProperty]
     public InputModel Input { get; set; } = null!;
+
+    /// <summary>
+    /// 保存成功后带回列表页显示的一次性提示。
+    /// </summary>
+    [TempData]
+    public string? ResultMessage { get; set; }
 
     public async Task<IActionResult> OnGetAsync(int anchor, CancellationToken cancellationToken)
     {
@@ -47,7 +54,9 @@ public class IndexModel(RadiusDbContext context) : PageModel
 
         await context.SaveChangesAsync(cancellationToken);
 
-        return RedirectToPage("Index");
+        ResultMessage = localizer["Device saved."];
+        // 同客户端编辑页：RedirectToPage("Index") 会解析成 Detail/Index，等于原地刷新。
+        return RedirectToPage("../Index");
     }
 
     public class InputModel

@@ -106,9 +106,14 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
         uiCulture: builder.Configuration["DefaultCulture"]!);
     options.SupportedCultures = supportedCultures;
     options.SupportedUICultures = supportedCultures;
-    // 在 Cookie 提供器之后插入用户区域提供器：用户手动切换的语言（Cookie）优先，
-    // 其次回退到账户中保存的语言偏好（locale claim）。
-    options.RequestCultureProviders.Insert(1, new UserCultureProvider());
+    // 顺序即优先级：显式查询串 > 手动切换的 Cookie > 账户 locale 声明 > 浏览器 Accept-Language。
+    // 必须显式重建列表：默认是 [QueryString, Cookie, AcceptLanguageHeader]，
+    // 用 Insert(1, ...) 会把 Cookie 挤到用户声明之后，导致切换语言不生效。
+    options.RequestCultureProviders.Clear();
+    options.RequestCultureProviders.Add(new QueryStringRequestCultureProvider());
+    options.RequestCultureProviders.Add(new CookieRequestCultureProvider());
+    options.RequestCultureProviders.Add(new UserCultureProvider());
+    options.RequestCultureProviders.Add(new AcceptLanguageHeaderRequestCultureProvider());
 });
 #endregion
 

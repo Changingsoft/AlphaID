@@ -40,10 +40,13 @@ builder.Services.AddDataProtection();
 builder.Services.AddScoped<IPasswordAuthenticator, IdentityPasswordAuthenticator>();
 builder.Services.AddScoped<IMacAuthenticator, DeviceMacAuthenticator>();
 
-// 认证主体（按顺序尝试：PAP → MS-CHAPv2 → MAB）。
-builder.Services.AddScoped<IRadiusAuthenticator, PapAuthenticator>();
-builder.Services.AddScoped<IRadiusAuthenticator, MsChapV2Authenticator>();
+// 认证主体（按顺序尝试：MAB → MS-CHAPv2 → PAP）。
+// MAB 必须排第一：消费级 AP 把 MAB 实现成 PAP（User-Name 与 User-Password 都是同一个 MAC），
+// 若 PAP 在前，这类请求会被 PAP 先领走 —— 结果要么按客户端策略被拒（PAP 未允许），
+// 要么拿 MAC 当用户名去身份库查用户而失败。
 builder.Services.AddScoped<IRadiusAuthenticator, MacAuthenticator>();
+builder.Services.AddScoped<IRadiusAuthenticator, MsChapV2Authenticator>();
+builder.Services.AddScoped<IRadiusAuthenticator, PapAuthenticator>();
 
 // NAS 客户端解析器。
 builder.Services.AddScoped<IRadiusClientResolver, RadiusClientResolver>();

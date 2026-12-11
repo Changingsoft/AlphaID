@@ -45,6 +45,19 @@
 
 /* 4. Status semantics ----------------------------------------------------- */
 .status-dot { flex: none; }
+.status-dot-enabled { --tblr-status-dot-color: var(--tblr-green, #2fb344); }
+.status-dot-disabled { --tblr-status-dot-color: var(--tblr-secondary, #667382); }
+/* 禁用状态：灰色圆点上叠一道删除线，不依赖颜色也能分辨。 */
+.status-dot-disabled::after {
+    content: "";
+    position: absolute;
+    left: -25%;
+    right: -25%;
+    top: 50%;
+    height: 1px;
+    background: var(--tblr-status-dot-color);
+    transform: translateY(-50%) rotate(-45deg);
+}
 .badge .icon { vertical-align: -2px; }
 
 /* 5. RTL (i18n) ----------------------------------------------------------- */

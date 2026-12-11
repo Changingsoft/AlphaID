@@ -598,4 +598,73 @@
   <data name="Removing the local password means you will no longer be able to sign in locally." xml:space="preserve">
     <value>Removing the local password means you will no longer be able to sign in locally.</value>
   </data>
+  <data name="IP address" xml:space="preserve">
+	<value>IP address</value>
+  </data>
+  <data name="Keywords" xml:space="preserve">
+	<value>Keywords</value>
+  </data>
+  <data name="MAC address" xml:space="preserve">
+	<value>MAC address</value>
+  </data>
+  <data name="MAC address or name" xml:space="preserve">
+	<value>MAC address or name</value>
+  </data>
+  <data name="Name or IP address" xml:space="preserve">
+	<value>Name or IP address</value>
+  </data>
+  <data name="Owner" xml:space="preserve">
+	<value>Owner</value>
+  </data>
+  <data name="Shared secret" xml:space="preserve">
+	<value>Shared secret</value>
+  </data>
+  <data name="Allow PAP" xml:space="preserve">
+	<value>Allow PAP</value>
+  </data>
+  <data name="Allow MS-CHAPv2" xml:space="preserve">
+	<value>Allow MS-CHAPv2</value>
+  </data>
+  <data name="Allow PEAP" xml:space="preserve">
+	<value>Allow PEAP</value>
+  </data>
+  <data name="Allow MAB" xml:space="preserve">
+	<value>Allow MAB</value>
+  </data>
+  <data name="From" xml:space="preserve">
+	<value>From</value>
+  </data>
+  <data name="To" xml:space="preserve">
+	<value>To</value>
+  </data>
+  <data name="Status type" xml:space="preserve">
+	<value>Status type</value>
+  </data>
+  <data name="Result" xml:space="preserve">
+	<value>Result</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+	<value>Save</value>
+  </data>
+  <data name="Reset" xml:space="preserve">
+	<value>Reset</value>
+  </data>
+  <data name="New" xml:space="preserve">
+	<value>New</value>
+  </data>
+  <data name="Validate_IpAddressCidr" xml:space="preserve">
+	<value>Validate_IpAddressCidr</value>
+  </data>
+  <data name="Validate_MacAddress" xml:space="preserve">
+	<value>Validate_MacAddress</value>
+  </data>
+  <data name="Validate_MacAddressExists" xml:space="preserve">
+	<value>Validate_MacAddressExists</value>
+  </data>
+  <data name="Client saved." xml:space="preserve">
+	<value>Client saved.</value>
+  </data>
+  <data name="Device saved." xml:space="preserve">
+	<value>Device saved.</value>
+  </data>
 </root>

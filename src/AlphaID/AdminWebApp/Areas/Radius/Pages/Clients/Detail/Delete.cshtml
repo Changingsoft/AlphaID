@@ -1,7 +1,7 @@
 @page "{anchor}"
 @model AdminWebApp.Areas.Radius.Pages.Clients.Detail.DeleteModel
 @{
-    ViewBag.Title = $"Delete {Model.Data.Name}";
+    ViewBag.Title = string.Format(L["Delete {0}"].Value, Model.Data.Name);
 }
 @section Breadcrumb
 {
@@ -20,7 +20,7 @@
 
 <div class="alert alert-danger">
     @L["Are you sure you want to delete this RADIUS client?"]
-    <strong>@Model.Data.Name</strong>（@Model.Data.IpAddress）
+    <strong>@Model.Data.Name</strong> (@Model.Data.IpAddress)
 </div>
 
 <form method="post">

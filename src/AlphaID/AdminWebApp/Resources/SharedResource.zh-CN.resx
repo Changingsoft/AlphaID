@@ -579,4 +579,73 @@
   <data name="Removing the local password means you will no longer be able to sign in locally." xml:space="preserve">
     <value>移除本地登录密码，将无法从本地执行登录操作</value>
   </data>
+  <data name="IP address" xml:space="preserve">
+	<value>IP 地址</value>
+  </data>
+  <data name="Keywords" xml:space="preserve">
+	<value>关键字</value>
+  </data>
+  <data name="MAC address" xml:space="preserve">
+	<value>MAC 地址</value>
+  </data>
+  <data name="MAC address or name" xml:space="preserve">
+	<value>MAC 地址或名称</value>
+  </data>
+  <data name="Name or IP address" xml:space="preserve">
+	<value>名称或 IP 地址</value>
+  </data>
+  <data name="Owner" xml:space="preserve">
+	<value>归属</value>
+  </data>
+  <data name="Shared secret" xml:space="preserve">
+	<value>共享密钥</value>
+  </data>
+  <data name="Allow PAP" xml:space="preserve">
+	<value>允许 PAP</value>
+  </data>
+  <data name="Allow MS-CHAPv2" xml:space="preserve">
+	<value>允许 MS-CHAPv2</value>
+  </data>
+  <data name="Allow PEAP" xml:space="preserve">
+	<value>允许 PEAP</value>
+  </data>
+  <data name="Allow MAB" xml:space="preserve">
+	<value>允许 MAB</value>
+  </data>
+  <data name="From" xml:space="preserve">
+	<value>起始时间</value>
+  </data>
+  <data name="To" xml:space="preserve">
+	<value>结束时间</value>
+  </data>
+  <data name="Status type" xml:space="preserve">
+	<value>状态类型</value>
+  </data>
+  <data name="Result" xml:space="preserve">
+	<value>结果</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+	<value>保存</value>
+  </data>
+  <data name="Reset" xml:space="preserve">
+	<value>重置</value>
+  </data>
+  <data name="New" xml:space="preserve">
+	<value>新建</value>
+  </data>
+  <data name="Validate_IpAddressCidr" xml:space="preserve">
+	<value>IP 地址或 CIDR 网段格式不正确（例如 192.168.1.0/24）。</value>
+  </data>
+  <data name="Validate_MacAddress" xml:space="preserve">
+	<value>MAC 地址格式不正确（例如 AA:BB:CC:DD:EE:FF）。</value>
+  </data>
+  <data name="Validate_MacAddressExists" xml:space="preserve">
+	<value>已存在使用该 MAC 地址的设备。</value>
+  </data>
+  <data name="Client saved." xml:space="preserve">
+	<value>客户端已保存。</value>
+  </data>
+  <data name="Device saved." xml:space="preserve">
+	<value>设备已保存。</value>
+  </data>
 </root>

@@ -1,17 +1,28 @@
 using AlphaId.Radius.Authentication;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Net.Sockets;
 
 namespace AdminWebApp.Areas.Radius.Pages.Clients.Detail;
 
-public class IndexModel(RadiusDbContext context) : PageModel
+public class IndexModel(RadiusDbContext context, IStringLocalizer<SharedResource> localizer) : PageModel
 {
     public RadiusClient Data { get; set; } = null!;
 
     [BindProperty]
     public InputModel Input { get; set; } = null!;
+
+    /// <summary>
+    /// 保存成功后带回列表页显示的一次性提示。
+    /// </summary>
+    /// <remarks>
+    /// 放在 <see cref="TempDataAttribute"/> 上而不是查询串里，是为了重定向后仍能显示、刷新即消失，
+    /// 且不会把状态写进用户可随意构造的 URL。
+    /// </remarks>
+    [TempData]
+    public string? ResultMessage { get; set; }
 
     public async Task<IActionResult> OnGetAsync(int anchor, CancellationToken cancellationToken)
     {
@@ -41,7 +52,7 @@ public class IndexModel(RadiusDbContext context) : PageModel
             return NotFound();
 
         if (!IsValidIpOrCidr(Input.IpAddress))
-            ModelState.AddModelError(nameof(Input.IpAddress), "IP address or CIDR is invalid.");
+            ModelState.AddModelError(nameof(Input.IpAddress), localizer["Validate_IpAddressCidr"]);
 
         if (!ModelState.IsValid)
         {
@@ -62,7 +73,10 @@ public class IndexModel(RadiusDbContext context) : PageModel
         client.WhenChanged = DateTimeOffset.UtcNow;
         await context.SaveChangesAsync(cancellationToken);
 
-        return RedirectToPage("Index");
+        ResultMessage = localizer["Client saved."];
+        // 必须回到上级目录的列表页：RedirectToPage("Index") 是相对当前页目录解析的，
+        // 会生成 /Clients/Detail/Index 并带着 anchor 跳回本页，表现就是「保存后毫无反应」。
+        return RedirectToPage("../Index");
     }
 
     private RadiusAuthenticationMethodFlags BuildMethodFlags()

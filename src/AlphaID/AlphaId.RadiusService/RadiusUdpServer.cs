@@ -406,24 +406,20 @@ public sealed class RadiusUdpServer(
     /// 根据认证请求内容判定对应的认证方法标志位（用于按客户端允许的方法做拦截）。
     /// </summary>
     /// <remarks>
-    /// 判定依据与各认证主体的 <c>CanHandle</c> 一致：有密码 → PAP；
-    /// 有 MS-CHAPv2 响应 → MS-CHAPv2；无密码且用户名/主叫站为 MAC → MAB。
-    /// 用请求内容而非认证器类型，是为了与自定义/测试认证器解耦。
+    /// 判定依据与各认证主体的 <c>CanHandle</c> 一致：MAB 优先（含「用户名与密码都是同一个 MAC」的
+    /// PAP 式 MAB），其次 PAP、MS-CHAPv2。MAB 必须排在最前，否则消费级 AP 的 MAB 请求
+    /// 会被误判成 PAP，进而按 PAP 去比对客户端策略而被拒。
     /// </remarks>
     private static RadiusAuthenticationMethodFlags ResolveAuthMethodFlag(RadiusAuthenticationContext context)
     {
+        if (MacAuthenticator.IsMacAuthentication(context))
+            return RadiusAuthenticationMethodFlags.Mab;
+
         if (!string.IsNullOrEmpty(context.UserName) && context.Password != null)
             return RadiusAuthenticationMethodFlags.Pap;
 
         if (!string.IsNullOrEmpty(context.UserName) && context.MsChap2Response != null)
             return RadiusAuthenticationMethodFlags.MsChapV2;
-
-        if (context.Password == null)
-        {
-            string? candidate = context.UserName ?? context.CallingStationId;
-            if (candidate != null && MacAuthenticator.NormalizeMac(candidate).Length == 12)
-                return RadiusAuthenticationMethodFlags.Mab;
-        }
 
         return RadiusAuthenticationMethodFlags.None;
     }

@@ -1,7 +1,7 @@
 @page "{anchor}"
 @model AdminWebApp.Areas.Radius.Pages.Clients.Detail.IndexModel
 @{
-    ViewBag.Title = $"Detail of {Model.Data.Name}";
+    ViewBag.Title = string.Format(L["Detail of {0}"].Value, Model.Data.Name);
 }
 @section Breadcrumb
 {

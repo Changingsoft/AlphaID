@@ -11,6 +11,12 @@ public class IndexModel(RadiusDbContext context) : PageModel
 
     public IReadOnlyList<ClientItem> Clients { get; set; } = [];
 
+    /// <summary>
+    /// 从编辑页重定向回来时携带的一次性提示（例如「客户端已保存」）。
+    /// </summary>
+    [TempData]
+    public string? ResultMessage { get; set; }
+
     public int TotalCount { get; set; }
 
     public int CurrentPage { get; set; } = 1;
@@ -50,6 +56,7 @@ public class IndexModel(RadiusDbContext context) : PageModel
                 IpAddress = c.IpAddress,
                 Enabled = c.Enabled,
                 AllowedAuthenticationMethods = c.AllowedAuthenticationMethods,
+                WhenCreated = c.WhenCreated,
                 WhenChanged = c.WhenChanged,
             })
             .ToListAsync(cancellationToken);
@@ -66,6 +73,9 @@ public class IndexModel(RadiusDbContext context) : PageModel
         public bool Enabled { get; set; }
 
         public RadiusAuthenticationMethodFlags AllowedAuthenticationMethods { get; set; }
+
+        /// <summary>创建时间；当 <see cref="WhenChanged"/> 为默认值时作为修改时间的回退值。</summary>
+        public DateTimeOffset WhenCreated { get; set; }
 
         public DateTimeOffset WhenChanged { get; set; }
     }

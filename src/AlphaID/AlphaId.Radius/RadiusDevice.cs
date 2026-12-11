@@ -27,6 +27,8 @@ public class RadiusDevice
         Name = name;
         Enabled = true;
         WhenCreated = DateTimeOffset.UtcNow;
+        // 同 RadiusClient：新建时就填好修改时间，避免管理界面显示 0001-01-01。
+        WhenChanged = WhenCreated;
     }
 
     /// <summary>

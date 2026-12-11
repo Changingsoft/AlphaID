@@ -51,6 +51,11 @@ public static class SampleDataSeeder
             entry.Property(p => p.PasswordLastSet).CurrentValue = sample.PasswordLastSet;
             entry.Property(p => p.Locale).CurrentValue = sample.Locale;
             entry.Property(p => p.TimeZone).CurrentValue = sample.TimeZone;
+            if (sample.PasswordHash is not null)
+            {
+                // 有密码的用户同步派生 NT 哈希，供 RADIUS（MS-CHAPv2 / PEAP）无线认证使用。
+                entry.Property(p => p.NtHash).CurrentValue = NtHash.Compute(SampleData.Password);
+            }
 
             db.Users.Add(person);
 

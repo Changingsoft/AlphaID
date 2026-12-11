@@ -1,6 +1,6 @@
 [
   {
-    "Name": "启动WebApp和API",
+    "Name": "启动所有服务",
     "Projects": [
       {
         "Path": "AlphaIdWebAPI\\AlphaIdWebAPI.csproj",
@@ -16,6 +16,11 @@
         "Path": "AuthCenterWebApp\\AuthCenterWebApp.csproj",
         "Action": "Start",
         "DebugTarget": "https"
+      },
+      {
+        "Path": "AlphaId.RadiusService\\AlphaId.RadiusService.csproj",
+        "Action": "Start",
+        "DebugTarget": "AlphaId.RadiusService"
       }
     ]
   },

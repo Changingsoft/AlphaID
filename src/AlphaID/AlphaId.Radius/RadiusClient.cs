@@ -34,6 +34,9 @@ public class RadiusClient
         Enabled = true;
         AllowedAuthenticationMethods = DefaultAuthenticationMethods;
         WhenCreated = DateTimeOffset.UtcNow;
+        // 新建即视为一次修改：否则 WhenChanged 保持 default(DateTimeOffset)，
+        // 管理界面会把修改时间显示成 0001-01-01。
+        WhenChanged = WhenCreated;
     }
 
     /// <summary>

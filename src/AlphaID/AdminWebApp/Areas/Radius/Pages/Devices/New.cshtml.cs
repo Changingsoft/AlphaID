@@ -1,23 +1,27 @@
 using AlphaId.Radius.Authentication;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Text.RegularExpressions;
 
 namespace AdminWebApp.Areas.Radius.Pages.Devices;
 
-public partial class NewModel(RadiusDbContext context) : PageModel
+public partial class NewModel(RadiusDbContext context, IStringLocalizer<SharedResource> localizer) : PageModel
 {
     [BindProperty]
     public InputModel Input { get; set; } = null!;
 
     public void OnGet()
     {
+        // 显式给表单一个实例：Input 为 null 时 asp-for 取不到模型值，
+        // 输入框的初值与 TagHelper 行为都会退化成不可预期的状态。
+        Input = new InputModel();
     }
 
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
         if (!MacRegex().IsMatch(Input.MacAddress))
-            ModelState.AddModelError(nameof(Input.MacAddress), "MAC address is invalid.");
+            ModelState.AddModelError(nameof(Input.MacAddress), localizer["Validate_MacAddress"]);
 
         if (!ModelState.IsValid)
             return Page();
@@ -27,7 +31,7 @@ public partial class NewModel(RadiusDbContext context) : PageModel
         bool exists = context.RadiusDevices.Any(d => d.MacAddress == normalized);
         if (exists)
         {
-            ModelState.AddModelError(nameof(Input.MacAddress), "A device with this MAC address already exists.");
+            ModelState.AddModelError(nameof(Input.MacAddress), localizer["Validate_MacAddressExists"]);
             return Page();
         }
 

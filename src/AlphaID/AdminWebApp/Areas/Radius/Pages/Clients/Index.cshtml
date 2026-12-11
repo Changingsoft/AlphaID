@@ -1,7 +1,7 @@
 @page
 @model AdminWebApp.Areas.Radius.Pages.Clients.IndexModel
 @{
-    ViewBag.Title = "RADIUS Clients";
+    ViewBag.Title = L["RADIUS clients"].Value;
 }
 @section Breadcrumb
 {
@@ -27,12 +27,13 @@
         </form>
 
         <div class="table-responsive">
-            <table class="table">
+            <table class="table table-vcenter">
                 <thead>
                 <tr>
+                    @* 状态列只有圆点，表头留空但给出读屏可读的文字。 *@
+                    <th class="w-1"><span class="visually-hidden">@L["Enabled"]</span></th>
                     <th>@L["Name"]</th>
                     <th>@L["IP address"]</th>
-                    <th>@L["Enabled"]</th>
                     <th>@L["Authentication methods"]</th>
                     <th>@L["Changed"]</th>
                 </tr>
@@ -40,31 +41,48 @@
                 <tbody>
                 @foreach (var client in Model.Clients)
                 {
+                    @* 历史数据的 WhenChanged 可能是 default(DateTimeOffset)，回退到创建时间显示。 *@
+                    DateTimeOffset changed = client.WhenChanged == default ? client.WhenCreated : client.WhenChanged;
+                    @* 属性值里不能再嵌一对引号，先取成本地变量。 *@
+                    string statusText = client.Enabled ? L["Enabled"].Value : L["Disabled"].Value;
+                    string statusClass = client.Enabled ? "status-dot-enabled" : "status-dot-disabled";
                     <tr>
+                        <td>
+                            <span class="status-dot @statusClass" role="img"
+                                  title="@statusText" aria-label="@statusText"></span>
+                        </td>
                         <td>
                             <a asp-page="Detail/Index" asp-route-anchor="@client.Id">@client.Name</a>
                         </td>
                         <td>@client.IpAddress</td>
-                        <td>@(client.Enabled ? L["Yes"].Value : L["No"].Value)</td>
                         <td>
-                            @if (client.AllowedAuthenticationMethods.HasFlag(AlphaId.Radius.Authentication.RadiusAuthenticationMethodFlags.Pap))
+                            @if (client.AllowedAuthenticationMethods == RadiusAuthenticationMethodFlags.None)
                             {
-                                <span class="badge bg-secondary me-1">PAP</span>
+                                <span class="text-secondary">@L["None"]</span>
                             }
-                            @if (client.AllowedAuthenticationMethods.HasFlag(AlphaId.Radius.Authentication.RadiusAuthenticationMethodFlags.MsChapV2))
+                            else
                             {
-                                <span class="badge bg-secondary me-1">MS-CHAPv2</span>
-                            }
-                            @if (client.AllowedAuthenticationMethods.HasFlag(AlphaId.Radius.Authentication.RadiusAuthenticationMethodFlags.Peap))
-                            {
-                                <span class="badge bg-secondary me-1">PEAP</span>
-                            }
-                            @if (client.AllowedAuthenticationMethods.HasFlag(AlphaId.Radius.Authentication.RadiusAuthenticationMethodFlags.Mab))
-                            {
-                                <span class="badge bg-secondary me-1">MAB</span>
+                                @* 用 *-lt 变体：Tabler 的 .badge 默认取 --tblr-secondary 作前景色，
+                                   配 bg-secondary 会变成灰底灰字的空块。 *@
+                                @if (client.AllowedAuthenticationMethods.HasFlag(RadiusAuthenticationMethodFlags.Pap))
+                                {
+                                    <span class="badge bg-blue-lt me-1">PAP</span>
+                                }
+                                @if (client.AllowedAuthenticationMethods.HasFlag(RadiusAuthenticationMethodFlags.MsChapV2))
+                                {
+                                    <span class="badge bg-purple-lt me-1">MS-CHAPv2</span>
+                                }
+                                @if (client.AllowedAuthenticationMethods.HasFlag(RadiusAuthenticationMethodFlags.Peap))
+                                {
+                                    <span class="badge bg-green-lt me-1">PEAP</span>
+                                }
+                                @if (client.AllowedAuthenticationMethods.HasFlag(RadiusAuthenticationMethodFlags.Mab))
+                                {
+                                    <span class="badge bg-orange-lt me-1">MAB</span>
+                                }
                             }
                         </td>
-                        <td>@client.WhenChanged.ToLocalTime()</td>
+                        <td class="text-nowrap">@changed.ToLocalTime().ToString("g")</td>
                     </tr>
                 }
                 </tbody>
@@ -85,6 +103,6 @@
             </nav>
         }
 
-        <a asp-page="New">@L["Add client"]</a>
+        <a asp-page="New" class="btn btn-primary">@L["Add client"]</a>
     </div>
 </div>

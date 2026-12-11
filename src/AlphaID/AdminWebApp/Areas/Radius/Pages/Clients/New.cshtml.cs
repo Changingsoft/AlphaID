@@ -1,24 +1,35 @@
 using AlphaId.Radius.Authentication;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Net.Sockets;
 
 namespace AdminWebApp.Areas.Radius.Pages.Clients;
 
-public class NewModel(RadiusDbContext context) : PageModel
+public class NewModel(RadiusDbContext context, IStringLocalizer<SharedResource> localizer) : PageModel
 {
     [BindProperty]
     public InputModel Input { get; set; } = null!;
 
     public void OnGet()
     {
+        // 表单初值必须与实体新建时的默认值（RadiusClient.DefaultAuthenticationMethods）一致。
+        // Input 若留空，asp-for 取不到模型值，四个复选框会渲染成全部未勾选，
+        // 用户直接提交就会把默认允许的 PAP / MS-CHAPv2 / PEAP 全部清掉。
+        Input = new InputModel
+        {
+            AllowPap = RadiusClient.DefaultAuthenticationMethods.HasFlag(RadiusAuthenticationMethodFlags.Pap),
+            AllowMsChapV2 = RadiusClient.DefaultAuthenticationMethods.HasFlag(RadiusAuthenticationMethodFlags.MsChapV2),
+            AllowPeap = RadiusClient.DefaultAuthenticationMethods.HasFlag(RadiusAuthenticationMethodFlags.Peap),
+            AllowMab = RadiusClient.DefaultAuthenticationMethods.HasFlag(RadiusAuthenticationMethodFlags.Mab),
+        };
     }
 
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
         if (!IsValidIpOrCidr(Input.IpAddress))
-            ModelState.AddModelError(nameof(Input.IpAddress), "IP address or CIDR is invalid.");
+            ModelState.AddModelError(nameof(Input.IpAddress), localizer["Validate_IpAddressCidr"]);
 
         if (!ModelState.IsValid)
             return Page();

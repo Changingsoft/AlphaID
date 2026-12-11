@@ -2,7 +2,7 @@
 @model AdminWebApp.Areas.Radius.Pages.AuthLogs.IndexModel
 @using AlphaId.Radius.Accounting
 @{
-    ViewBag.Title = "RADIUS Auth Logs";
+    ViewBag.Title = L["Authentication logs"].Value;
 }
 @section Breadcrumb
 {
@@ -75,11 +75,11 @@
                         <td>
                             @if (log.Succeeded)
                             {
-                                <span class="badge bg-success">@L["Succeeded"]</span>
+                                <span class="badge text-bg-success">@L["Succeeded"]</span>
                             }
                             else
                             {
-                                <span class="badge bg-danger">@L["Failed"]</span>
+                                <span class="badge text-bg-danger">@L["Failed"]</span>
                             }
                         </td>
                         <td>@log.FailureReason</td>

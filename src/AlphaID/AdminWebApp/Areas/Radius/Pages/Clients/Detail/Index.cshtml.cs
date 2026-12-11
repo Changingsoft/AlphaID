@@ -1,12 +1,13 @@
 using AlphaId.Radius.Authentication;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Net.Sockets;
 
 namespace AdminWebApp.Areas.Radius.Pages.Clients.Detail;
 
-public class IndexModel(RadiusDbContext context) : PageModel
+public class IndexModel(RadiusDbContext context, IStringLocalizer<SharedResource> localizer) : PageModel
 {
     public RadiusClient Data { get; set; } = null!;
 
@@ -41,7 +42,7 @@ public class IndexModel(RadiusDbContext context) : PageModel
             return NotFound();
 
         if (!IsValidIpOrCidr(Input.IpAddress))
-            ModelState.AddModelError(nameof(Input.IpAddress), "IP address or CIDR is invalid.");
+            ModelState.AddModelError(nameof(Input.IpAddress), localizer["Validate_IpAddressCidr"]);
 
         if (!ModelState.IsValid)
         {

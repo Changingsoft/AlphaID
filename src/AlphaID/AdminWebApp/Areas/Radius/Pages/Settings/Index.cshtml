@@ -1,7 +1,7 @@
 @page
 @model AdminWebApp.Areas.Radius.Pages.Settings.IndexModel
 @{
-    ViewBag.Title = "RADIUS Parameters";
+    ViewBag.Title = L["RADIUS parameters"].Value;
 }
 @section Breadcrumb
 {
@@ -32,10 +32,13 @@
                 <tbody>
                 @foreach (var parameter in Model.Parameters)
                 {
+                    string value = string.IsNullOrEmpty(parameter.Value)
+                        ? L["(not configured — a random key is generated at startup)"].Value
+                        : parameter.Value;
                     <tr>
-                        <td>@parameter.Name</td>
-                        <td><code>@parameter.Value</code></td>
-                        <td>@parameter.Description</td>
+                        <td>@L[parameter.Name]</td>
+                        <td><code>@value</code></td>
+                        <td>@L[parameter.Description]</td>
                     </tr>
                 }
                 </tbody>

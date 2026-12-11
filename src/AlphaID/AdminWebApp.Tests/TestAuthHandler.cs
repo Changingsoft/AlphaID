@@ -1,3 +1,4 @@
+using AdminWebApp.Domain.Security;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -30,7 +31,11 @@ internal class TestAuthHandler(
                 new(ClaimTypes.Name, "刘备"),
                 new("picture", "https://localhost:49726/Profile/Avatar"),
                 new("locale", "zh-CN"),
-                new("zoneinfo", "Asia/Shanghai")
+                new("zoneinfo", "Asia/Shanghai"),
+                // 管理中心所有页面都要求 RequireAdminRole；测试主体必须带上管理员角色，
+                // 否则请求会被拒绝并重定向到 /Account/AccessDenied（那个页面返回 200，
+                // 很容易让「跟随重定向」的断言误判为成功）。
+                new(ClaimTypes.Role, RoleConstants.AdministratorsRole.Name)
             };
             var identity = new ClaimsIdentity(claims, "AuthenticationTypes.Federation");
             var principal = new ClaimsPrincipal(identity);

@@ -102,9 +102,15 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
         builder.Configuration["DefaultCulture"]!);
     options.SupportedCultures = supportedCultures;
     options.SupportedUICultures = supportedCultures;
-    // 在 Cookie 提供器之后插入用户区域提供器：用户手动切换的语言（Cookie）优先，
-    // 其次回退到账户中保存的语言偏好（locale claim）。
-    options.RequestCultureProviders.Insert(1, new UserCultureProvider());
+    // 顺序即优先级：显式查询串 > 手动切换的 Cookie > 账户 locale 声明 > 浏览器 Accept-Language。
+    // 这里必须显式重建列表，不能用 Insert(1)：默认列表是
+    // [QueryString, Cookie, AcceptLanguageHeader]，插到 1 会把 Cookie 挤到后面，
+    // 于是账户里的 locale 声明总是盖过用户在抬头上的手动选择（表现为「切换语言没反应」）。
+    options.RequestCultureProviders.Clear();
+    options.RequestCultureProviders.Add(new QueryStringRequestCultureProvider());
+    options.RequestCultureProviders.Add(new CookieRequestCultureProvider());
+    options.RequestCultureProviders.Add(new UserCultureProvider());
+    options.RequestCultureProviders.Add(new AcceptLanguageHeaderRequestCultureProvider());
 });
 
 
@@ -112,6 +118,15 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
 builder.Services.AddRazorPages(options =>
     {
         options.Conventions.AuthorizeFolder("/", "RequireAdminRole");
+
+        // AuthorizeFolder("/") 只作用于站点根目录下的页面，不会覆盖 Areas 里的页面。
+        // 不显式加这一段，区域页（尤其是 Areas/Radius）可以被匿名读取甚至匿名提交。
+        // 新增区域时必须在这里登记，否则新区域默认是公开的。
+        foreach (string area in AdminAreas.All)
+        {
+            options.Conventions.AuthorizeAreaFolder(area, "/", "RequireAdminRole");
+        }
+
         options.Conventions.AuthorizeFolder("/Account");
         options.Conventions.Add(new SubjectAnchorRouteModelConvention("/Detail", "UserManagement"));
         options.Conventions.Add(new SubjectAnchorRouteModelConvention("/Detail", "OrganizationManagement"));

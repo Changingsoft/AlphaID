@@ -29,12 +29,15 @@ public class IndexModel(RadiusDbContext context) : PageModel
     public string? CallingStationId { get; set; }
 
     [BindProperty(SupportsGet = true)]
+    [Display(Name = "Result")]
     public bool? Succeeded { get; set; }
 
     [BindProperty(SupportsGet = true)]
+    [Display(Name = "From")]
     public DateTime? From { get; set; }
 
     [BindProperty(SupportsGet = true)]
+    [Display(Name = "To")]
     public DateTime? To { get; set; }
 
     [BindProperty(SupportsGet = true)]

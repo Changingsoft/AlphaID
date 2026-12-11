@@ -152,4 +152,49 @@ public class AuthenticatorTest
         Assert.Equal("aabbccddeeff", MacAuthenticator.NormalizeMac("AA-BB-CC-DD-EE-FF"));
         Assert.Equal("aabbccddeeff", MacAuthenticator.NormalizeMac("aabb.ccdd.eeff"));
     }
+
+    [Fact]
+    public async Task MacAuthenticator_HandlesPapStyleMab()
+    {
+        // 消费级 AP 把 MAB 实现成 PAP：User-Name 与 User-Password 都是同一个 MAC。
+        var stub = new StubMacAuthenticator { Allowed = true };
+        var auth = new MacAuthenticator(stub);
+
+        var context = new RadiusAuthenticationContext
+        {
+            UserName = "d8150db1c31f",
+            Password = "D8-15-0D-B1-C3-1F",
+        };
+
+        Assert.True(auth.CanHandle(context));
+        var result = await auth.AuthenticateAsync(context, TestContext.Current.CancellationToken);
+        Assert.True(result.Succeeded);
+    }
+
+    [Fact]
+    public void MacAuthenticator_RejectsMacUserWithDifferentPassword()
+    {
+        // 用户名像 MAC、但密码不是同一个 MAC，属于真实账号的 PAP，不能当成 MAB。
+        var auth = new MacAuthenticator(new StubMacAuthenticator());
+        var context = new RadiusAuthenticationContext
+        {
+            UserName = "aabbccddeeff",
+            Password = "some-password",
+        };
+
+        Assert.False(auth.CanHandle(context));
+    }
+
+    [Fact]
+    public void MacAuthenticator_RejectsMsChapV2()
+    {
+        var auth = new MacAuthenticator(new StubMacAuthenticator());
+        var context = new RadiusAuthenticationContext
+        {
+            UserName = "aabbccddeeff",
+            MsChap2Response = new byte[50],
+        };
+
+        Assert.False(auth.CanHandle(context));
+    }
 }

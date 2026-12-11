@@ -34,6 +34,9 @@ public sealed class PeapNasTlsDriver : IDisposable
     // 客户端 TLS 状态（BouncyCastle 客户端，与服务端同源，握手确定性收敛）。
     private BouncyCastlePeapTlsClient? _client;
 
+    // 握手后台任务失败时捕获的异常（用于在「未能建立」校验处给出根本原因，而非笼统超时）。
+    private Exception? _handshakeFailure;
+
     // 认证器：首个请求用随机请求认证器，后续复用。
     private byte[] _requestAuthenticator = RadiusAuthenticator.CreateRequest();
 
@@ -151,13 +154,15 @@ public sealed class PeapNasTlsDriver : IDisposable
         // 多轮：把服务端下发的密文喂给客户端，取出客户端新密文回送服务端。
         // 服务端与客户端均为 BouncyCastle 实现，握手时序确定，ProcessHandshake 会聚合服务端
         // 一批握手消息（ServerHello + Certificate + …）并返回客户端对应产出。
+        //
+        // 时序稳健性（针对 CI 高负载 flaky）：握手完成与否由客户端后台 Connect 任务
+        // 的完成状态决定（_client.HandshakeTask），而非对 IsTlsEstablished 的空转轮询。
+        // 当某轮客户端暂不产出（返回空）时，直接 await 握手任务完成（带超时），
+        // 而非 Task.Delay 后盲目重试——这样既不依赖瞬态线程信号，也不会因空转耗尽轮次上限。
         var deadline = DateTime.UtcNow.AddSeconds(30);
-        int rounds = 0;
         byte[] pendingServerData = ExtractPeapPayload(nextEapRequest);
-        while (DateTime.UtcNow < deadline && rounds < 500)
+        while (DateTime.UtcNow < deadline)
         {
-            rounds++;
-
             // 喂入服务端握手数据，取出客户端新产出（可能为空，若客户端在等更多服务端数据）。
             // 注意：喂入后必须清空 pendingServerData，否则服务端 Finished 会被重复喂入，
             // 破坏客户端 TLS 状态（后续应用数据解密报 decode_error）。
@@ -172,13 +177,32 @@ public sealed class PeapNasTlsDriver : IDisposable
                 clientTlsData = [];
             }
 
+            // 客户端已无新产出：此时握手应已进入收尾。直接等待后台握手任务完成（带超时），
+            // 完成后退出循环；若等待超时但握手仍未完成，则视为失败（见循环后的校验）。
             if (clientTlsData.Length == 0)
             {
-                // 客户端暂无输出。若双方均已握手完成则退出，否则等待并继续尝试取客户端输出。
                 if (IsTlsEstablished)
                     break;
 
-                await Task.Delay(5, cancellationToken);
+                // 剩余 deadline 内阻塞等待握手任务完成，消除 Task.Delay 空转轮询。
+                TimeSpan remaining = deadline - DateTime.UtcNow;
+                if (remaining <= TimeSpan.Zero)
+                    break;
+                try
+                {
+                    await _client.HandshakeTask.WaitAsync(remaining, cancellationToken);
+                }
+                catch (TimeoutException)
+                {
+                    // 未在 deadline 内完成，交由循环后的校验抛「未能建立」。
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // 握手任务以异常结束（TLS 握手失败）：记录后退出，由循环后校验统一抛「未能建立」。
+                    // 不在此处直接抛出，保证失败信息统一、不掩盖握手失败的根本原因。
+                    _handshakeFailure = ex;
+                    break;
+                }
                 continue;
             }
 
@@ -196,7 +220,12 @@ public sealed class PeapNasTlsDriver : IDisposable
         }
 
         if (!IsTlsEstablished)
-            throw new InvalidOperationException($"TLS 隧道未能在 {rounds} 轮内建立。");
+        {
+            if (_handshakeFailure != null)
+                throw new InvalidOperationException($"TLS 握手失败：{_handshakeFailure.Message}", _handshakeFailure);
+
+            throw new InvalidOperationException("TLS 隧道未能在 deadline 内建立。");
+        }
 
         // 握手完成那轮，服务端仅下发服务器 Finished（收尾密文），尚未进入内层 Phase 2。
         // 按 PEAP 标准时序（draft-kamath-pppext-peapv0-00 附录 A），客户端须先回一条空

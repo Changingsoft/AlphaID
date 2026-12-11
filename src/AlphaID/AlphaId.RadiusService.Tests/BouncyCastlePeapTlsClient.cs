@@ -39,6 +39,13 @@ internal sealed class BouncyCastlePeapTlsClient : IDisposable
     /// <summary>客户端侧 TLS 握手是否已完成。</summary>
     public bool IsHandshakeComplete => _connectTask is { IsCompletedSuccessfully: true };
 
+    /// <summary>
+    /// 握手后台任务（<see cref="Task.Run"/> 执行的 <c>Connect</c>）。完成即表示握手结束
+    /// （成功或失败）。暴露它以便驱动侧直接 await 握手完成，替代对 <see cref="IsHandshakeComplete"/>
+    /// 的轮询，避免在高负载 CI 下因线程调度延迟而误判「握手未完成」。
+    /// </summary>
+    public Task HandshakeTask => _connectTask;
+
     /// <summary>取出客户端当前产出的握手密文（首轮为 ClientHello）。</summary>
     public byte[] DrainClientOutput()
         => _clientToServer.DrainWithWait(_connectTask, TimeSpan.FromSeconds(5), _serverToClient);

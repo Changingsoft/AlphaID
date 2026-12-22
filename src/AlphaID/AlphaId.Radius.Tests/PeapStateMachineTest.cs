@@ -70,7 +70,7 @@ public class PeapStateMachineTest
         byte[] response = EapMessage.Build(EapMessage.CodeResponse, 0,
             [EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
 
-        byte[] next = await machine.ProcessResponseAsync(response)!;
+        byte[] next = (await machine.ProcessResponseAsync(response))!;
 
         Assert.Equal(PeapState.PeapVersion, machine.State);
         Assert.Equal("alice", machine.UserName);
@@ -90,7 +90,7 @@ public class PeapStateMachineTest
         byte[] versionResponse = EapMessage.Build(EapMessage.CodeResponse, 1,
             [EapMessage.TypePeap, 0x00]);
 
-        byte[] next = await machine.ProcessResponseAsync(versionResponse)!;
+        byte[] next = (await machine.ProcessResponseAsync(versionResponse))!;
 
         Assert.Equal(PeapState.TlsHandshake, machine.State);
         // 下一个应是 EAP-Request/PEAP（TLS 握手数据）。
@@ -108,7 +108,7 @@ public class PeapStateMachineTest
         byte[] versionResponse = EapMessage.Build(EapMessage.CodeResponse, 1,
             [EapMessage.TypePeap, 0x01]);
 
-        byte[] next = await machine.ProcessResponseAsync(versionResponse)!;
+        byte[] next = (await machine.ProcessResponseAsync(versionResponse))!;
 
         Assert.Equal(EapMessage.CodeFailure, next[0]);
         Assert.Equal(PeapState.Failure, machine.State);
@@ -125,7 +125,7 @@ public class PeapStateMachineTest
         byte[] versionResponse = EapMessage.Build(EapMessage.CodeResponse, 1,
             [EapMessage.TypePeap, 0x02]);
 
-        byte[] next = await machine.ProcessResponseAsync(versionResponse)!;
+        byte[] next = (await machine.ProcessResponseAsync(versionResponse))!;
 
         Assert.Equal(EapMessage.CodeFailure, next[0]);
         Assert.Equal(PeapState.Failure, machine.State);
@@ -141,7 +141,7 @@ public class PeapStateMachineTest
         // 客户端回应 PEAP 类型但无 flags 字节（数据为空）。
         byte[] versionResponse = EapMessage.Build(EapMessage.CodeResponse, 1, [EapMessage.TypePeap]);
 
-        byte[] next = await machine.ProcessResponseAsync(versionResponse)!;
+        byte[] next = (await machine.ProcessResponseAsync(versionResponse))!;
 
         Assert.Equal(EapMessage.CodeFailure, next[0]);
     }
@@ -156,7 +156,7 @@ public class PeapStateMachineTest
         // 客户端在版本协商阶段回了一个非 PEAP 类型。
         byte[] versionResponse = EapMessage.Build(EapMessage.CodeResponse, 1, [EapMessage.TypeIdentity]);
 
-        byte[] next = await machine.ProcessResponseAsync(versionResponse)!;
+        byte[] next = (await machine.ProcessResponseAsync(versionResponse))!;
 
         Assert.Equal(EapMessage.CodeFailure, next[0]);
     }
@@ -173,7 +173,7 @@ public class PeapStateMachineTest
         // 客户端回 TLS 握手数据。
         byte[] tlsResponse = EapMessage.Build(EapMessage.CodeResponse, 2, [EapMessage.TypePeap, 0x16]);
 
-        byte[] next = await machine.ProcessResponseAsync(tlsResponse)!;
+        byte[] next = (await machine.ProcessResponseAsync(tlsResponse))!;
 
         // 握手完成后，服务器只发 Finished，进入 AwaitingAck（等待客户端空确认），
         // 而非立即进入 InnerIdentity（PEAP 标准两阶段时序）。
@@ -196,7 +196,7 @@ public class PeapStateMachineTest
 
         // 客户端回空确认（EAP-Response/PEAP，flags=0、无 TLS 负载），回显服务器 Finished 那轮的 id=2。
         byte[] emptyAck = EapMessage.Build(EapMessage.CodeResponse, 2, [EapMessage.TypePeap, 0x00]);
-        byte[] next = await machine.ProcessResponseAsync(emptyAck)!;
+        byte[] next = (await machine.ProcessResponseAsync(emptyAck))!;
 
         Assert.Equal(PeapState.InnerIdentity, machine.State);
     }
@@ -234,7 +234,7 @@ public class PeapStateMachineTest
         byte[] response = EapMessage.Build(EapMessage.CodeResponse, 1,
             [EapMessage.TypeIdentity, (byte)'l', (byte)'i', (byte)'u', (byte)'b', (byte)'e', (byte)'i']);
 
-        byte[] next = await machine.ProcessResponseAsync(response)!;
+        byte[] next = (await machine.ProcessResponseAsync(response))!;
 
         Assert.Equal(PeapState.PeapVersion, machine.State);
         Assert.Equal("liubei", machine.UserName);
@@ -253,7 +253,7 @@ public class PeapStateMachineTest
         byte[] response = EapMessage.Build(EapMessage.CodeResponse, 7,
             [EapMessage.TypeIdentity, (byte)'a']);
 
-        byte[] next = await machine.ProcessResponseAsync(response)!;
+        byte[] next = (await machine.ProcessResponseAsync(response))!;
 
         Assert.Equal(EapMessage.CodeFailure, next[0]);
         Assert.Equal(PeapState.Identity, machine.State); // 状态不推进
@@ -267,10 +267,10 @@ public class PeapStateMachineTest
         Assert.Equal(0, start[1]); // 首个请求 id=0
 
         // 每轮响应的标识符必须递增。
-        byte[] r1 = await machine.ProcessResponseAsync(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u']))!;
+        byte[] r1 = (await machine.ProcessResponseAsync(EapMessage.Build(EapMessage.CodeResponse, 0, [EapMessage.TypeIdentity, (byte)'u'])))!;
         Assert.Equal(1, r1[1]);
 
-        byte[] r2 = await machine.ProcessResponseAsync(EapMessage.Build(EapMessage.CodeResponse, 1, [EapMessage.TypePeap, 0x00]))!;
+        byte[] r2 = (await machine.ProcessResponseAsync(EapMessage.Build(EapMessage.CodeResponse, 1, [EapMessage.TypePeap, 0x00])))!;
         Assert.Equal(2, r2[1]);
     }
 

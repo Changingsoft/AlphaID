@@ -103,9 +103,9 @@ public sealed class PeapFragmentationOverUdpTests
 
             // 内层 EAP-Identity → MS-CHAPv2 挑战。
             byte[] innerIdentityRequest = driver.PendingInnerRequest!;
-            byte[] innerIdentityResponse = AlphaId.Radius.Eap.EapMessage.Build(
-                AlphaId.Radius.Eap.EapMessage.CodeResponse, innerIdentityRequest[1],
-                [AlphaId.Radius.Eap.EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
+            byte[] innerIdentityResponse = Radius.Eap.EapMessage.Build(
+                Radius.Eap.EapMessage.CodeResponse, innerIdentityRequest[1],
+                [Radius.Eap.EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
 
             byte[]? innerMsChapChallenge = await driver.SendInnerResponseAsync(innerIdentityResponse, TestContext.Current.CancellationToken);
             Assert.NotNull(innerMsChapChallenge);

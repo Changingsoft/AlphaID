@@ -125,7 +125,7 @@ public sealed class RadiusUdpServer(
             var clientResolver = scope.ServiceProvider.GetRequiredService<IRadiusClientResolver>();
             var authenticators = scope.ServiceProvider.GetServices<IRadiusAuthenticator>().ToList();
             var eapSessionManager = scope.ServiceProvider.GetRequiredService<EapSessionManager>();
-            var authLogStore = scope.ServiceProvider.GetRequiredService<AlphaId.RadiusService.Accounting.IRadiusAuthLogStore>();
+            var authLogStore = scope.ServiceProvider.GetRequiredService<Accounting.IRadiusAuthLogStore>();
 
             RadiusPacket request = RadiusPacketParser.Parse(receiveResult.Buffer);
 
@@ -164,7 +164,7 @@ public sealed class RadiusUdpServer(
                         client.Name, client.IpAddress, remoteEndPoint);
 
                     var rejectAttributes = new List<RadiusAttribute>();
-                    byte[] eapFailure = AlphaId.Radius.Eap.EapMessage.Build(AlphaId.Radius.Eap.EapMessage.CodeFailure, 0);
+                    byte[] eapFailure = EapMessage.Build(EapMessage.CodeFailure, 0);
                     rejectAttributes.AddRange(EapMessage.SplitIntoAttributes(eapFailure));
                     RadiusPacket rejectResponse = BuildEapResponse(RadiusCode.AccessReject, request, rejectAttributes, client.SharedSecret);
                     logger.LogDebug("发送 RADIUS 报文（{Packet}）至 {Remote}",
@@ -253,7 +253,7 @@ public sealed class RadiusUdpServer(
         }
     }
 
-    private async Task HandleEapPacketAsync(UdpClient udp, RadiusPacket request, RadiusClient client, IPEndPoint remoteEndPoint, EapSessionManager eapSessionManager, AlphaId.RadiusService.Accounting.IRadiusAuthLogStore authLogStore, CancellationToken cancellationToken)
+    private async Task HandleEapPacketAsync(UdpClient udp, RadiusPacket request, RadiusClient client, IPEndPoint remoteEndPoint, EapSessionManager eapSessionManager, Accounting.IRadiusAuthLogStore authLogStore, CancellationToken cancellationToken)
     {
         // 请求重传去重（RFC 2865 §2.5）：EAP 状态机对重复驱动是非幂等的（TLS 有状态、
         // 内层 MS-CHAPv2 每次随机生成新挑战），故须在驱动状态机之前先查响应缓存，
@@ -275,12 +275,12 @@ public sealed class RadiusUdpServer(
         if (result.Kind == EapRoundKind.Challenge)
         {
             logger.LogDebug("EAP 多轮认证（PEAP）中间轮：对来自 {Remote} 的请求返回 Access-Challenge（分片 {FragmentCount} 片）",
-                remoteEndPoint, AlphaId.Radius.Eap.PeapFragmentation.Fragment(result.EapMessage!).Count);
+                remoteEndPoint, PeapFragmentation.Fragment(result.EapMessage!).Count);
 
             // Access-Challenge + EAP-Message + State。
             // 当 PEAP TLS 数据超过单报文承载能力时，按 RFC 2716 拆成多个 Access-Challenge 分片逐个发送。
             byte[] eapMessage = result.EapMessage!;
-            IReadOnlyList<byte[]> fragments = AlphaId.Radius.Eap.PeapFragmentation.Fragment(eapMessage);
+            IReadOnlyList<byte[]> fragments = PeapFragmentation.Fragment(eapMessage);
 
             var responseBytesList = new List<byte[]>(fragments.Count);
             foreach (byte[] fragment in fragments)
@@ -321,8 +321,8 @@ public sealed class RadiusUdpServer(
 
             // EAP 最终消息（Success/Failure）。
             byte[] eapFinal = authResult.Succeeded
-                ? AlphaId.Radius.Eap.EapMessage.Build(AlphaId.Radius.Eap.EapMessage.CodeSuccess, 0)
-                : AlphaId.Radius.Eap.EapMessage.Build(AlphaId.Radius.Eap.EapMessage.CodeFailure, 0);
+                ? EapMessage.Build(EapMessage.CodeSuccess, 0)
+                : EapMessage.Build(EapMessage.CodeFailure, 0);
             attributes.AddRange(EapMessage.SplitIntoAttributes(eapFinal));
 
             // 认证成功时下发 Class，供后续计费报文回传关联（RFC 2865 §5.25）。

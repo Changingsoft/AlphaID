@@ -4,7 +4,6 @@ using AdminWebApp.Domain.Security;
 using AdminWebApp.Services;
 using AlphaId.EntityFramework.Admin;
 using AlphaId.EntityFramework.DirectoryAccountManagement;
-using AlphaId.EntityFramework.IdSubjects;
 using AlphaId.EntityFramework.SecurityAuditing;
 using AlphaId.PlatformServices.Aliyun;
 using AlphaIdPlatform;

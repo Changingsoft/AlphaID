@@ -169,7 +169,7 @@ public static class MsChapV2
         return result;
     }
 
-    /// <summary>MS-CHAPv2 Magic 常量 1（RFC 2759 §8.1）。</summary>
+    /// <summary>MS-CHAPv2 Magic 常量 1（RFC 2759 §8.7）。</summary>
     private static readonly byte[] Magic1 =
     [
         0x4D, 0x61, 0x67, 0x69, 0x63, 0x20, 0x73, 0x65, 0x72, 0x76, 0x65, 0x72, 0x20, 0x74, 0x6F,
@@ -177,7 +177,7 @@ public static class MsChapV2
         0x20, 0x63, 0x6F, 0x6E, 0x73, 0x74, 0x61, 0x6E, 0x74,
     ];
 
-    /// <summary>MS-CHAPv2 Magic 常量 2（RFC 2759 §8.1）。</summary>
+    /// <summary>MS-CHAPv2 Magic 常量 2（RFC 2759 §8.7）。</summary>
     private static readonly byte[] Magic2 =
     [
         0x50, 0x61, 0x64, 0x20, 0x74, 0x6F, 0x20, 0x6D, 0x61, 0x6B, 0x65, 0x20, 0x69, 0x74, 0x20, 0x64,
@@ -338,15 +338,13 @@ public static class MsChapV2
     // 下发这两个密钥。缺失时即便 EAP 认证通过，最终 WPA 握手也会失败（客户端报「连接失败」）。
 
     /// <summary>RFC 3079 §3.4 的 Magic1：「This is the MPPE Master Key」（27 字节，用于 GetMasterKey）。</summary>
-    private static readonly byte[] MppeMagic1 = Encoding.ASCII.GetBytes("This is the MPPE Master Key");
+    private static readonly byte[] MppeMagic1 = "This is the MPPE Master Key"u8.ToArray();
 
     /// <summary>RFC 3079 §3.3 的 Magic2：「On the client side, this is the send key; on the server side, it is the receive key.」（84 字节）。</summary>
-    private static readonly byte[] MppeMagic2 = Encoding.ASCII.GetBytes(
-        "On the client side, this is the send key; on the server side, it is the receive key.");
+    private static readonly byte[] MppeMagic2 = "On the client side, this is the send key; on the server side, it is the receive key."u8.ToArray();
 
     /// <summary>RFC 3079 §3.3 的 Magic3：「On the client side, this is the receive key; on the server side, it is the send key.」（84 字节）。</summary>
-    private static readonly byte[] MppeMagic3 = Encoding.ASCII.GetBytes(
-        "On the client side, this is the receive key; on the server side, it is the send key.");
+    private static readonly byte[] MppeMagic3 = "On the client side, this is the receive key; on the server side, it is the send key."u8.ToArray();
 
     /// <summary>RFC 3079 §3.3 的 SHSpad1（40 字节全 0x00）。</summary>
     private static readonly byte[] ShsPad1 = new byte[40];

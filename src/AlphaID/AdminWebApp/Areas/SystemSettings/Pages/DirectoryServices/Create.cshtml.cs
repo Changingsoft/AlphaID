@@ -97,16 +97,8 @@ public class CreateModel(DirectoryServiceManager directoryServiceManager) : Page
         [StringLength(20, ErrorMessage = "Validate_StringLength")]
         public string? ExternalProviderName { get; set; }
 
-        [Display(Name = "External Provider Display Name")]
-        [StringLength(20, ErrorMessage = "Validate_StringLength")]
-        public string? ExternalProviderDisplayName { get; set; }
-
         [Display(Name = "Registered Client-Id")]
         [StringLength(20, ErrorMessage = "Validate_StringLength")]
         public string? RegisteredClientId { get; set; }
-
-        [Display(Name = "Subject Generator")]
-        [StringLength(255, ErrorMessage = "Validate_StringLength")]
-        public string? SubjectGenerator { get; set; }
     }
 }

@@ -27,7 +27,7 @@ namespace AlphaId.Radius.Authentication;
 public static class MskDerivation
 {
     /// <summary>RFC 5216 的 label 字符串。</summary>
-    private static readonly byte[] ClientEapEncryptionLabel = Encoding.ASCII.GetBytes("client EAP encryption");
+    private static readonly byte[] ClientEapEncryptionLabel = "client EAP encryption"u8.ToArray();
 
     /// <summary>
     /// 由 TLS 主密钥与双方随机数派生 128 字节的 Key_Material（RFC 5216 §3.3）。

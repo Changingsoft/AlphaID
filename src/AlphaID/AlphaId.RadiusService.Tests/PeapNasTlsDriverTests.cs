@@ -58,7 +58,7 @@ public sealed class PeapNasTlsDriverTests
             NullLogger<EapSessionManager>.Instance);
 
         using var driver = new PeapNasTlsDriver(
-            new InProcessRadiusTransport(sessionManager, new AlphaId.Radius.RadiusClient("simulated-nas", "127.0.0.1", "testing123")))
+            new InProcessRadiusTransport(sessionManager, new Radius.RadiusClient("simulated-nas", "127.0.0.1", "testing123")))
         {
             UserName = "alice",
         };
@@ -71,20 +71,20 @@ public sealed class PeapNasTlsDriverTests
         // 握手完成后，服务端应已通过隧道下发内层 EAP-Identity 请求。
         Assert.NotNull(driver.PendingInnerRequest);
         byte[] innerIdentityRequest = driver.PendingInnerRequest!;
-        Assert.Equal(AlphaId.Radius.Eap.EapMessage.CodeRequest, innerIdentityRequest[0]);
-        Assert.Equal(AlphaId.Radius.Eap.EapMessage.TypeIdentity, innerIdentityRequest[4]);
+        Assert.Equal(Radius.Eap.EapMessage.CodeRequest, innerIdentityRequest[0]);
+        Assert.Equal(Radius.Eap.EapMessage.TypeIdentity, innerIdentityRequest[4]);
 
         // 客户端提交内层 EAP-Identity 响应（用户名），服务端应回内层 EAP-MSCHAPv2 挑战。
-        byte[] innerIdentityResponse = AlphaId.Radius.Eap.EapMessage.Build(
-            AlphaId.Radius.Eap.EapMessage.CodeResponse,
+        byte[] innerIdentityResponse = Radius.Eap.EapMessage.Build(
+            Radius.Eap.EapMessage.CodeResponse,
             innerIdentityRequest[1],
-            [AlphaId.Radius.Eap.EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
+            [Radius.Eap.EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
 
         byte[]? innerMsChapChallenge = await driver.SendInnerResponseAsync(innerIdentityResponse, TestContext.Current.CancellationToken);
 
         Assert.NotNull(innerMsChapChallenge);
-        Assert.Equal(AlphaId.Radius.Eap.EapMessage.CodeRequest, innerMsChapChallenge![0]);
-        Assert.Equal(AlphaId.Radius.Eap.EapMessage.TypeMsChapV2, innerMsChapChallenge[4]);
+        Assert.Equal(Radius.Eap.EapMessage.CodeRequest, innerMsChapChallenge![0]);
+        Assert.Equal(Radius.Eap.EapMessage.TypeMsChapV2, innerMsChapChallenge[4]);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class PeapNasTlsDriverTests
             NullLogger<EapSessionManager>.Instance);
 
         using var driver = new PeapNasTlsDriver(
-            new InProcessRadiusTransport(sessionManager, new AlphaId.Radius.RadiusClient("simulated-nas", "127.0.0.1", "testing123")))
+            new InProcessRadiusTransport(sessionManager, new Radius.RadiusClient("simulated-nas", "127.0.0.1", "testing123")))
         {
             UserName = "alice",
             // 与服务端 StubPasswordAuthenticator.GetNtHashAsync 返回的 NT-Hash 一致。
@@ -109,14 +109,14 @@ public sealed class PeapNasTlsDriverTests
 
         // 提交内层 EAP-Identity 响应，获得内层 EAP-MSCHAPv2 挑战。
         byte[] innerIdentityRequest = driver.PendingInnerRequest!;
-        byte[] innerIdentityResponse = AlphaId.Radius.Eap.EapMessage.Build(
-            AlphaId.Radius.Eap.EapMessage.CodeResponse,
+        byte[] innerIdentityResponse = Radius.Eap.EapMessage.Build(
+            Radius.Eap.EapMessage.CodeResponse,
             innerIdentityRequest[1],
-            [AlphaId.Radius.Eap.EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
+            [Radius.Eap.EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
 
         byte[]? innerMsChapChallenge = await driver.SendInnerResponseAsync(innerIdentityResponse, TestContext.Current.CancellationToken);
         Assert.NotNull(innerMsChapChallenge);
-        Assert.Equal(AlphaId.Radius.Eap.EapMessage.TypeMsChapV2, innerMsChapChallenge![4]);
+        Assert.Equal(Radius.Eap.EapMessage.TypeMsChapV2, innerMsChapChallenge![4]);
 
         // 构造内层 EAP-MSCHAPv2 响应（计算 NT-Response）并提交，驱动完整收尾流程直至服务端 Accept。
         byte[] innerMsChapResponse = driver.BuildInnerMsChap2Response(innerMsChapChallenge!);

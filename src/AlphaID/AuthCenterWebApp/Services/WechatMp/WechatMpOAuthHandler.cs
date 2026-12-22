@@ -62,17 +62,6 @@ public class WechatMpOAuthHandler : OAuthHandler<WechatMpAuthOptions>
         return OAuthTokenResponse.Success(JsonDocument.Parse(await response.Content.ReadAsStringAsync()));
     }
 
-    public class AccessTokenPayload
-    {
-        public string? AccessToken { get; set; }
-        public string? OpenId { get; set; }
-        public string? Scope { get; set; }
-        public int? ExpiresIn { get; set; }
-
-        public int? Errcode { get; set; }
-        public string? Errmsg { get; set; }
-    }
-
     protected override async Task<AuthenticationTicket> CreateTicketAsync(ClaimsIdentity identity, AuthenticationProperties properties, OAuthTokenResponse tokens)
     {
         var baseTicket = await base.CreateTicketAsync(identity, properties, tokens);

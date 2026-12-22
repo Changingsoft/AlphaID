@@ -26,7 +26,7 @@ public interface IRadiusAuthLogStore
     /// <param name="cancellationToken">取消令牌。</param>
     Task RecordAsync(
         RadiusAuthenticationMethod authMethod,
-        AlphaId.Radius.RadiusClient client,
+        Radius.RadiusClient client,
         IPAddress sourceIp,
         string? userName,
         string? callingStationId,

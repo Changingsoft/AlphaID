@@ -52,7 +52,7 @@ public sealed class UdpRadiusTransport : IRadiusTransport, IDisposable
 
             // 若为 PEAP 协议层分片（RFC 2716 flags 的 M 位），继续接收后续 Access-Challenge 分片，
             // 直到收齐完整 TLS 数据。
-            if (AlphaId.Radius.Eap.PeapFragmentation.NeedsFragmentation(eapMessage)
+            if (Radius.Eap.PeapFragmentation.NeedsFragmentation(eapMessage)
                 || IsPeapFragment(eapMessage))
             {
                 eapMessage = await ReassemblePeapFragmentsAsync(request, response, eapMessage, cancellationToken)
@@ -94,7 +94,7 @@ public sealed class UdpRadiusTransport : IRadiusTransport, IDisposable
     /// </summary>
     private static bool IsPeapFragment(byte[] eapMessage)
     {
-        if (eapMessage.Length < 6 || eapMessage[4] != AlphaId.Radius.Eap.EapMessage.TypePeap)
+        if (eapMessage.Length < 6 || eapMessage[4] != Radius.Eap.EapMessage.TypePeap)
             return false;
 
         byte flags = eapMessage[5];
@@ -142,7 +142,7 @@ public sealed class UdpRadiusTransport : IRadiusTransport, IDisposable
     /// 重组 EAP-Message 属性（RFC 3579：EAP-Message 可能按 253 字节拆分为多个属性，按顺序拼接）。
     /// </summary>
     private static byte[] ReassembleEapMessage(RadiusPacket packet)
-        => AlphaId.Radius.Eap.EapMessage.JoinFromAttributes(packet);
+        => Radius.Eap.EapMessage.JoinFromAttributes(packet);
 
     public void Dispose() => _udp.Dispose();
 }

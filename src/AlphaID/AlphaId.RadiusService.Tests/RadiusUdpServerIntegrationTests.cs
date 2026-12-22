@@ -98,15 +98,15 @@ public sealed class RadiusUdpServerIntegrationTests
 
             // 内层 EAP-Identity 响应 → 内层 EAP-MSCHAPv2 挑战。
             byte[] innerIdentityRequest = driver.PendingInnerRequest!;
-            Assert.Equal(AlphaId.Radius.Eap.EapMessage.TypeIdentity, innerIdentityRequest[4]);
+            Assert.Equal(Radius.Eap.EapMessage.TypeIdentity, innerIdentityRequest[4]);
 
-            byte[] innerIdentityResponse = AlphaId.Radius.Eap.EapMessage.Build(
-                AlphaId.Radius.Eap.EapMessage.CodeResponse, innerIdentityRequest[1],
-                [AlphaId.Radius.Eap.EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
+            byte[] innerIdentityResponse = Radius.Eap.EapMessage.Build(
+                Radius.Eap.EapMessage.CodeResponse, innerIdentityRequest[1],
+                [Radius.Eap.EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
 
             byte[]? innerMsChapChallenge = await driver.SendInnerResponseAsync(innerIdentityResponse, TestContext.Current.CancellationToken);
             Assert.NotNull(innerMsChapChallenge);
-            Assert.Equal(AlphaId.Radius.Eap.EapMessage.TypeMsChapV2, innerMsChapChallenge![4]);
+            Assert.Equal(Radius.Eap.EapMessage.TypeMsChapV2, innerMsChapChallenge![4]);
 
             // 内层 EAP-MSCHAPv2 响应（计算 NT-Response）→ 驱动完整收尾 → Access-Accept。
             byte[] innerMsChapResponse = driver.BuildInnerMsChap2Response(innerMsChapChallenge);
@@ -146,9 +146,9 @@ public sealed class RadiusUdpServerIntegrationTests
             IPEndPoint serverEndPoint = server.ActualEndPoint!;
 
             // 构造一个含 EAP-Message 但缺 Message-Authenticator 的 Access-Request（违反 RFC 3579 §3.3）。
-            byte[] eapIdentityResponse = AlphaId.Radius.Eap.EapMessage.Build(
-                AlphaId.Radius.Eap.EapMessage.CodeResponse, 0,
-                [AlphaId.Radius.Eap.EapMessage.TypeIdentity, (byte)'a']);
+            byte[] eapIdentityResponse = Radius.Eap.EapMessage.Build(
+                Radius.Eap.EapMessage.CodeResponse, 0,
+                [Radius.Eap.EapMessage.TypeIdentity, (byte)'a']);
 
             var attributes = new List<RadiusAttribute>
             {
@@ -404,9 +404,9 @@ public sealed class RadiusUdpServerIntegrationTests
 
             // 构造 EAP 首轮请求：EAP-Response/Identity（无 State），服务端应创建新会话并下发 PEAP 版本协商。
             byte[] requestAuthenticator = RadiusAuthenticator.CreateRequest();
-            byte[] identityResponse = AlphaId.Radius.Eap.EapMessage.Build(
-                AlphaId.Radius.Eap.EapMessage.CodeResponse, 0,
-                [AlphaId.Radius.Eap.EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
+            byte[] identityResponse = Radius.Eap.EapMessage.Build(
+                Radius.Eap.EapMessage.CodeResponse, 0,
+                [Radius.Eap.EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
 
             byte[] BuildRequest(byte identifier)
             {

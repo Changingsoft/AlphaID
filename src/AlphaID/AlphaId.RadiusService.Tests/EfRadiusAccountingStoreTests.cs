@@ -5,6 +5,7 @@ using AlphaId.RadiusService.Accounting;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using System.Net;
+// ReSharper disable StringLiteralTypo
 
 namespace AlphaId.RadiusService.Tests;
 

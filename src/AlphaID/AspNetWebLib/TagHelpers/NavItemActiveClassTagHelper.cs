@@ -37,9 +37,9 @@ public class NavItemActiveClassTagHelper : TagHelper
 
         // Merge with any existing classes; never duplicate "active".
         var classes = (output.Attributes["class"]?.Value?.ToString() ?? string.Empty)
-            .Split(' ', System.StringSplitOptions.RemoveEmptyEntries)
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .ToList();
-        if (!classes.Contains("active", System.StringComparer.Ordinal))
+        if (!classes.Contains("active", StringComparer.Ordinal))
             classes.Add("active");
         output.Attributes.SetAttribute("class", string.Join(' ', classes));
 
@@ -55,9 +55,9 @@ public class NavItemActiveClassTagHelper : TagHelper
             var page = ViewContext.RouteData.Values["page"]?.ToString()
                        ?? ViewContext.HttpContext.Request.Path.Value
                        ?? string.Empty;
-            return page.Equals(ActivePage, System.StringComparison.OrdinalIgnoreCase)
-                   || page.EndsWith("/" + ActivePage, System.StringComparison.OrdinalIgnoreCase)
-                   || page.EndsWith("/" + ActivePage + ".cshtml", System.StringComparison.OrdinalIgnoreCase);
+            return page.Equals(ActivePage, StringComparison.OrdinalIgnoreCase)
+                   || page.EndsWith("/" + ActivePage, StringComparison.OrdinalIgnoreCase)
+                   || page.EndsWith("/" + ActivePage + ".cshtml", StringComparison.OrdinalIgnoreCase);
         }
 
         var current = ViewContext.HttpContext.Request.Path.Value;
@@ -68,9 +68,9 @@ public class NavItemActiveClassTagHelper : TagHelper
         var path = Normalize(current);
 
         return exact
-            ? string.Equals(target, path, System.StringComparison.OrdinalIgnoreCase)
-            : path.Equals(target, System.StringComparison.OrdinalIgnoreCase)
-              || (target != "/" && path.StartsWith(target + "/", System.StringComparison.OrdinalIgnoreCase));
+            ? string.Equals(target, path, StringComparison.OrdinalIgnoreCase)
+            : path.Equals(target, StringComparison.OrdinalIgnoreCase)
+              || (target != "/" && path.StartsWith(target + "/", StringComparison.OrdinalIgnoreCase));
     }
 
     private static string Normalize(string value)

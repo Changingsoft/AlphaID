@@ -148,7 +148,7 @@ public class Organization
     {
         if (recordUsedName)
         {
-            UsedNames.Add(new OrganizationUsedName() { Name = this.Name, DeprecateTime = changeDate });
+            UsedNames.Add(new OrganizationUsedName() { Name = Name, DeprecateTime = changeDate });
         }
         Name = newName;
     }

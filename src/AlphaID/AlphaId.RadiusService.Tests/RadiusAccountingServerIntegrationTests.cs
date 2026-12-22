@@ -194,13 +194,13 @@ public sealed class RadiusAccountingServerIntegrationTests
     private sealed class StubPasswordAuthenticator : AlphaId.Radius.Authentication.IPasswordAuthenticator
     {
         public Task<AlphaId.Radius.Authentication.PasswordVerificationResult> VerifyAsync(string userName, string password, CancellationToken cancellationToken = default)
-            => Task.FromResult(AlphaId.Radius.Authentication.PasswordVerificationResult.Succeeded);
+            => Task.FromResult(Radius.Authentication.PasswordVerificationResult.Succeeded);
 
         public Task<string?> GetNtHashAsync(string userName, CancellationToken cancellationToken = default)
             => Task.FromResult<string?>("000102030405060708090A0B0C0D0E0F");
     }
 
-    private sealed class TestCertificateProvider : AlphaId.RadiusService.Security.ICertificateProvider
+    private sealed class TestCertificateProvider : Security.ICertificateProvider
     {
         private readonly System.Security.Cryptography.X509Certificates.X509Certificate2 _certificate = CreateSelfSigned();
 

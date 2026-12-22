@@ -3,7 +3,6 @@ using AlphaId.RadiusService;
 using AlphaId.RadiusService.Authentication;
 using AlphaId.RadiusService.Eap;
 using AlphaId.RadiusService.Security;
-using Microsoft.EntityFrameworkCore;
 using Serilog;
 
 var builder = Host.CreateApplicationBuilder(args);
@@ -82,7 +81,7 @@ builder.Services.AddSingleton<ICertificateProvider>(sp =>
     return string.Equals(certOptions.Source, "Store", StringComparison.OrdinalIgnoreCase)
         ? new StoreCertificateProvider(
             sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<PeapCertificateOptions>>(),
-            sp.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>())
+            sp.GetRequiredService<IHostEnvironment>())
         : new SelfSignedCertificateProvider();
 });
 

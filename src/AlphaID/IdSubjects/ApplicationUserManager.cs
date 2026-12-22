@@ -522,7 +522,7 @@ where T : ApplicationUser
     /// <returns>一个 <see cref="IdentityResult"/>，指示操作结果。成功时返回 <see cref="IdentityResult.Success"/>，否则返回错误结果。</returns>
     public virtual async Task<IdentityResult> SetPhoneNumberAsync(T user, string? phoneNumber, bool confirmed)
     {
-        IdentityResult result = await this.SetPhoneNumberAsync(user, phoneNumber);
+        IdentityResult result = await SetPhoneNumberAsync(user, phoneNumber);
         if (!result.Succeeded) return result;
 
         if (!string.IsNullOrEmpty(phoneNumber))

@@ -185,6 +185,8 @@ public class RadiusDbContext(DbContextOptions<RadiusDbContext> options) : DbCont
             e.HasIndex(p => p.AuthClass).IsUnique();
             e.HasIndex(p => p.SubjectId);
             e.HasIndex(p => p.WhenAuthenticated);
+            // 并发准入：按主体查未绑定的有效预留。
+            e.HasIndex(p => new { p.SubjectId, p.ReservationExpiresAt });
         });
 
         modelBuilder.Entity<RadiusQuotaPolicy>(e =>

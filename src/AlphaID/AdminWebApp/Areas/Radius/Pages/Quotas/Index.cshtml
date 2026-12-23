@@ -44,6 +44,7 @@
                     <th>@L["Uplink quota (bytes)"]</th>
                     <th>@L["Downlink quota (bytes)"]</th>
                     <th>@L["Action"]</th>
+                    <th>@L["Max concurrent terminals"]</th>
                     <th>@L["Changed at"]</th>
                     <th></th>
                 </tr>
@@ -57,6 +58,7 @@
                         <td>@(policy.UplinkQuotaBytes?.ToString() ?? L["Unlimited"].Value)</td>
                         <td>@(policy.DownlinkQuotaBytes?.ToString() ?? L["Unlimited"].Value)</td>
                         <td>@policy.Action</td>
+                        <td>@(policy.MaxConcurrentTerminals?.ToString() ?? L["Unlimited"].Value)</td>
                         <td>@policy.WhenChanged.ToLocalTime()</td>
                         <td>
                             <a asp-page="Edit" asp-route-anchor="@policy.Id" class="btn btn-sm btn-link">@SL["Edit"]</a>

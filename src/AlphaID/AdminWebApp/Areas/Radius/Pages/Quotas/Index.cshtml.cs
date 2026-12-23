@@ -55,6 +55,7 @@ public class IndexModel(RadiusDbContext context) : PageModel
                 UplinkQuotaBytes = p.UplinkQuotaBytes,
                 DownlinkQuotaBytes = p.DownlinkQuotaBytes,
                 Action = p.Action,
+                MaxConcurrentTerminals = p.MaxConcurrentTerminals,
                 WhenChanged = p.WhenChanged,
             })
             .ToListAsync(cancellationToken);
@@ -73,6 +74,8 @@ public class IndexModel(RadiusDbContext context) : PageModel
         public long? DownlinkQuotaBytes { get; set; }
 
         public QuotaAction Action { get; set; }
+
+        public int? MaxConcurrentTerminals { get; set; }
 
         public DateTimeOffset WhenChanged { get; set; }
     }

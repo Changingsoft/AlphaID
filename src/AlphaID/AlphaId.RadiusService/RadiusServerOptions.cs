@@ -67,6 +67,12 @@ public class RadiusServerOptions
     /// <summary>配额执行占用超过该时长（秒）仍未完成视为实例异常，由巡检回收重试。默认 300。</summary>
     public int EnforcementClaimTimeoutSeconds { get; set; } = 300;
 
+    /// <summary>
+    /// 并发终端准入的名额预留有效期（秒）：认证通过后写入预留，若在这段时间内计费 Start 仍未到达，
+    /// 该预留自动失效不再占用名额。默认 60。
+    /// </summary>
+    public int ConcurrencyReservationTtlSeconds { get; set; } = 60;
+
     /// <summary>动态授权（CoA / Disconnect）单次等待 NAS 响应超时（毫秒）。默认 3000。</summary>
     public int DynamicAuthorizationTimeoutMilliseconds { get; set; } = 3000;
 

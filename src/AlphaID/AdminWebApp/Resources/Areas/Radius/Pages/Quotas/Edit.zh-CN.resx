@@ -145,4 +145,7 @@
   <data name="Remark" xml:space="preserve">
 	<value>备注</value>
   </data>
+  <data name="Max concurrent terminals" xml:space="preserve">
+	<value>并发终端上限</value>
+  </data>
 </root>

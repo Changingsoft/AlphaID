@@ -135,4 +135,7 @@
   <data name="Detail of {0}" xml:space="preserve">
 	<value>{0} - 详细信息</value>
   </data>
+  <data name="Subject" xml:space="preserve">
+	<value>主体</value>
+  </data>
 </root>

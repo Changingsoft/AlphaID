@@ -250,10 +250,33 @@ public sealed class RadiusUdpServer(
                 }
             }
 
+            // 认证准入（并发终端上限）：通过则创建认证会话名额预留并返回下发给 NAS 的 Class。
+            string? authClass = null;
+            if (authResult.Succeeded && quotaRejectMessage == null)
+            {
+                Accounting.RadiusAuthAdmission admission = await authSessionStore.AdmitAsync(
+                    client,
+                    authMethod,
+                    context.UserName,
+                    context.CallingStationId,
+                    subjectId,
+                    cancellationToken);
+                if (admission.Allowed)
+                {
+                    authClass = admission.AuthClass;
+                }
+                else
+                {
+                    quotaRejectMessage = admission.RejectMessage ?? "并发终端数已达上限。";
+                    logger.LogInformation("用户 {UserName}（主体 {SubjectId}）准入被拒绝：{Reason}，NAS={Client}",
+                        context.UserName, subjectId, quotaRejectMessage, client.Name);
+                }
+            }
+
             bool allowed = authResult.Succeeded && quotaRejectMessage == null;
 
             // 记录认证日志（每次真实执行认证落一条，重传命中缓存不会走到这里）。
-            // 凭证通过但配额拒绝时记为失败，失败原因区分「用量已超出配额」与凭证错误。
+            // 凭证通过但配额/准入拒绝时记为失败，失败原因区分具体拒绝原因与凭证错误。
             await authLogStore.RecordAsync(
                 authMethod,
                 client,
@@ -263,19 +286,6 @@ public sealed class RadiusUdpServer(
                 allowed,
                 allowed ? null : quotaRejectMessage ?? authResult.ReplyMessage,
                 cancellationToken);
-
-            // 放行时创建认证会话记录并生成 Class 属性值（计费报文回传后用于关联归属主体）。
-            string? authClass = null;
-            if (allowed)
-            {
-                authClass = await authSessionStore.CreateAsync(
-                    client,
-                    authMethod,
-                    context.UserName,
-                    context.CallingStationId,
-                    subjectId,
-                    cancellationToken);
-            }
 
             // 构造响应并缓存，供重传请求直接复用。
             RadiusPacket response = BuildResponse(request, client, authResult, allowed, authClass, policyAttributes, quotaRejectMessage);
@@ -371,6 +381,29 @@ public sealed class RadiusUdpServer(
                 }
             }
 
+            // 认证准入（并发终端上限）：通过则创建认证会话名额预留并返回下发给 NAS 的 Class。
+            string? authClass = null;
+            if (authResult.Succeeded && quotaRejectMessage == null)
+            {
+                Accounting.RadiusAuthAdmission admission = await authSessionStore.AdmitAsync(
+                    client,
+                    RadiusAuthenticationMethod.Peap,
+                    eapUserName,
+                    callingStationId,
+                    subjectId,
+                    cancellationToken);
+                if (admission.Allowed)
+                {
+                    authClass = admission.AuthClass;
+                }
+                else
+                {
+                    quotaRejectMessage = admission.RejectMessage ?? "并发终端数已达上限。";
+                    logger.LogInformation("用户 {UserName}（主体 {SubjectId}）准入被拒绝：{Reason}，NAS={Client}",
+                        eapUserName, subjectId, quotaRejectMessage, client.Name);
+                }
+            }
+
             bool allowed = authResult.Succeeded && quotaRejectMessage == null;
             var attributes = new List<RadiusAttribute>();
 
@@ -391,17 +424,10 @@ public sealed class RadiusUdpServer(
                 : EapMessage.Build(EapMessage.CodeFailure, 0);
             attributes.AddRange(EapMessage.SplitIntoAttributes(eapFinal));
 
-            // 放行时创建认证会话记录并下发 Class，供后续计费报文回传关联（RFC 2865 §5.25）。
+            // 放行时下发 Class（后续计费报文回传关联）与策略/准入附加属性。
             if (allowed)
             {
-                string authClass = await authSessionStore.CreateAsync(
-                    client,
-                    RadiusAuthenticationMethod.Peap,
-                    eapUserName,
-                    callingStationId,
-                    subjectId,
-                    cancellationToken);
-                attributes.Add(new RadiusAttribute(RadiusAttributeType.Class, authClass));
+                attributes.Add(new RadiusAttribute(RadiusAttributeType.Class, authClass!));
                 AddAcctInterimInterval(attributes);
                 if (policyAttributes != null)
                     attributes.AddRange(policyAttributes);

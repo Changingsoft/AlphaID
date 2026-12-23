@@ -42,6 +42,11 @@
         <label asp-for="Input.Action" class="form-label"></label>
         <select asp-for="Input.Action" class="form-select" asp-items="Html.GetEnumSelectList<QuotaAction>()"></select>
     </div>
+    <div class="mb-3">
+        <label asp-for="Input.MaxConcurrentTerminals" class="form-label"></label>
+        <input asp-for="Input.MaxConcurrentTerminals" class="form-control"/>
+        <span asp-validation-for="Input.MaxConcurrentTerminals" class="text-danger"></span>
+    </div>
 
     <fieldset class="mb-3">
         <legend class="form-label">@L["Throttle"]</legend>

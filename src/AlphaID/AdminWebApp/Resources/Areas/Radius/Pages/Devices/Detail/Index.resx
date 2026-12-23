@@ -115,4 +115,7 @@
   <data name="Detail of {0}" xml:space="preserve">
 	<value>Detail of {0}</value>
   </data>
+  <data name="Subject" xml:space="preserve">
+	<value>Subject</value>
+  </data>
 </root>

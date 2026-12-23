@@ -130,4 +130,7 @@
   <data name="Add device" xml:space="preserve">
 	<value>Add device</value>
   </data>
+  <data name="Subject" xml:space="preserve">
+	<value>Subject</value>
+  </data>
 </root>

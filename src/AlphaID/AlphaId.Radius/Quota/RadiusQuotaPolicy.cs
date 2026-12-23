@@ -57,6 +57,9 @@ public class RadiusQuotaPolicy
     /// <summary>仅留认证页使用 Cisco URL 重定向时的门户地址。</summary>
     public string? PortalUrl { get; set; }
 
+    /// <summary>并发在线终端上限（按终端 MAC 去重）；null 或 ≤0 表示不限制。</summary>
+    public int? MaxConcurrentTerminals { get; set; }
+
     /// <summary>备注。</summary>
     public string? Remark { get; set; }
 

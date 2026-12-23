@@ -46,13 +46,14 @@ public sealed class RadiusQuotaEnforcementIntegrationTests
             => Task.FromResult(RadiusAuthenticationResult.Success());
     }
 
-    private static async Task<(RadiusPacket Response, InMemoryRadiusAuthLogStore LogStore, InMemoryRadiusAuthSessionStore SessionStore)> SendPapRequestAsync(
+    private static async Task<(RadiusPacket Response, InMemoryRadiusAuthLogStore LogStore)> SendPapRequestAsync(
         RadiusClient client,
         IRadiusQuotaEvaluator quotaEvaluator,
-        IRadiusSubjectResolver subjectResolver)
+        IRadiusSubjectResolver subjectResolver,
+        IRadiusAuthSessionStore? authSessionStore = null)
     {
         var logStore = new InMemoryRadiusAuthLogStore();
-        var sessionStore = new InMemoryRadiusAuthSessionStore();
+        var sessionStore = authSessionStore ?? new InMemoryRadiusAuthSessionStore();
         var (scopeFactory, _) = RadiusTestServiceFactory.Build(
             client, new StubPasswordAuthenticator(), new TestCertificateProvider(),
             [new StubPapAuthenticator()],
@@ -87,7 +88,7 @@ public sealed class RadiusQuotaEnforcementIntegrationTests
             using var udp = new UdpClient(AddressFamily.InterNetwork);
             await udp.SendAsync(request.Encode(), serverEndPoint, TestContext.Current.CancellationToken);
             UdpReceiveResult response = await udp.ReceiveAsync(TestContext.Current.CancellationToken);
-            return (RadiusPacketParser.Parse(response.Buffer), logStore, sessionStore);
+            return (RadiusPacketParser.Parse(response.Buffer), logStore);
         }
         finally
         {
@@ -105,8 +106,9 @@ public sealed class RadiusQuotaEnforcementIntegrationTests
                 ? RadiusQuotaOutcome.Reject(EfRadiusQuotaEvaluator.QuotaExceededMessage)
                 : RadiusQuotaOutcome.Allow());
 
-        (RadiusPacket response, InMemoryRadiusAuthLogStore logStore, InMemoryRadiusAuthSessionStore sessionStore) =
-            await SendPapRequestAsync(client, quotaEvaluator, subjectResolver);
+        var sessionStore = new InMemoryRadiusAuthSessionStore();
+        (RadiusPacket response, InMemoryRadiusAuthLogStore logStore) =
+            await SendPapRequestAsync(client, quotaEvaluator, subjectResolver, sessionStore);
 
         Assert.Equal(RadiusCode.AccessReject, response.Code);
         Assert.Null(response.GetAttribute(RadiusAttributeType.Class));
@@ -127,8 +129,9 @@ public sealed class RadiusQuotaEnforcementIntegrationTests
         IRadiusQuotaEvaluator quotaEvaluator = new InMemoryRadiusQuotaEvaluator((_, _) =>
             RadiusQuotaOutcome.Allow([RadiusQuotaAttributeBuilder.BuildSessionTimeout(120)]));
 
-        (RadiusPacket response, InMemoryRadiusAuthLogStore logStore, InMemoryRadiusAuthSessionStore sessionStore) =
-            await SendPapRequestAsync(client, quotaEvaluator, subjectResolver);
+        var sessionStore = new InMemoryRadiusAuthSessionStore();
+        (RadiusPacket response, InMemoryRadiusAuthLogStore logStore) =
+            await SendPapRequestAsync(client, quotaEvaluator, subjectResolver, sessionStore);
 
         Assert.Equal(RadiusCode.AccessAccept, response.Code);
         RadiusAttribute? classAttr = response.GetAttribute(RadiusAttributeType.Class);
@@ -144,5 +147,38 @@ public sealed class RadiusQuotaEnforcementIntegrationTests
 
         AuthLogRecord log = Assert.Single(logStore.Records);
         Assert.True(log.Succeeded);
+    }
+
+    private sealed class RejectingAuthSessionStore(string reason) : IRadiusAuthSessionStore
+    {
+        public Task<RadiusAuthAdmission> AdmitAsync(
+            RadiusClient client,
+            RadiusAuthenticationMethod authMethod,
+            string? userName,
+            string? callingStationId,
+            string? subjectId,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(RadiusAuthAdmission.Rejected(reason));
+    }
+
+    [Fact]
+    public async Task PapRequest_AdmissionRejected_ReturnsAccessRejectWithReplyMessage_AndNoClass()
+    {
+        // 凭证与配额都通过，但并发终端准入拒绝：应返回 Access-Reject + 拒绝消息、不下发 Class、认证日志记失败。
+        var client = new RadiusClient("simulated-nas", "127.0.0.1", SharedSecret);
+        IRadiusSubjectResolver subjectResolver = new InMemoryRadiusSubjectResolver((_, _, _) => "person-1");
+        IRadiusQuotaEvaluator quotaEvaluator = new InMemoryRadiusQuotaEvaluator((_, _) => RadiusQuotaOutcome.Allow());
+        const string rejectReason = "并发终端数已达上限（1）。";
+
+        (RadiusPacket response, InMemoryRadiusAuthLogStore logStore) =
+            await SendPapRequestAsync(client, quotaEvaluator, subjectResolver, new RejectingAuthSessionStore(rejectReason));
+
+        Assert.Equal(RadiusCode.AccessReject, response.Code);
+        Assert.Null(response.GetAttribute(RadiusAttributeType.Class));
+        Assert.Equal(rejectReason, response.GetString(RadiusAttributeType.ReplyMessage));
+
+        AuthLogRecord log = Assert.Single(logStore.Records);
+        Assert.False(log.Succeeded);
+        Assert.Equal(rejectReason, log.FailureReason);
     }
 }

@@ -145,4 +145,7 @@
   <data name="No records" xml:space="preserve">
 	<value>No records</value>
   </data>
+  <data name="Max concurrent terminals" xml:space="preserve">
+	<value>Max concurrent terminals</value>
+  </data>
 </root>

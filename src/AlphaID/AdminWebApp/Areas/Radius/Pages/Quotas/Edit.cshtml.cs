@@ -39,6 +39,7 @@ public class EditModel(RadiusDbContext context, IStringLocalizer<SharedResource>
                 PortalFilterId = policy.PortalFilterId,
                 PortalVlanId = policy.PortalVlanId,
                 PortalUrl = policy.PortalUrl,
+                MaxConcurrentTerminals = policy.MaxConcurrentTerminals,
                 Remark = policy.Remark,
             };
         }
@@ -97,6 +98,7 @@ public class EditModel(RadiusDbContext context, IStringLocalizer<SharedResource>
         policy.PortalFilterId = NullIfWhiteSpace(Input.PortalFilterId);
         policy.PortalVlanId = Input.PortalVlanId;
         policy.PortalUrl = NullIfWhiteSpace(Input.PortalUrl);
+        policy.MaxConcurrentTerminals = Input.MaxConcurrentTerminals;
         policy.Remark = NullIfWhiteSpace(Input.Remark);
         policy.WhenChanged = DateTimeOffset.UtcNow;
 
@@ -145,6 +147,10 @@ public class EditModel(RadiusDbContext context, IStringLocalizer<SharedResource>
         [Display(Name = "Portal URL")]
         [StringLength(512, ErrorMessage = "Validate_StringLength")]
         public string? PortalUrl { get; set; }
+
+        [Display(Name = "Max concurrent terminals")]
+        [Range(1, int.MaxValue, ErrorMessage = "Validate_Range")]
+        public int? MaxConcurrentTerminals { get; set; }
 
         [Display(Name = "Remark")]
         [StringLength(200, ErrorMessage = "Validate_StringLength")]

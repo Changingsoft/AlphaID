@@ -217,6 +217,9 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
                     b.Property<int>("ClientId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("ReservationExpiresAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("SubjectId")
                         .HasMaxLength(64)
                         .IsUnicode(false)
@@ -238,6 +241,8 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
                     b.HasIndex("SubjectId");
 
                     b.HasIndex("WhenAuthenticated");
+
+                    b.HasIndex("SubjectId", "ReservationExpiresAt");
 
                     b.ToTable("RadiusAuthSession", (string)null);
                 });
@@ -440,6 +445,9 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
 
                     b.Property<bool>("Enabled")
                         .HasColumnType("bit");
+
+                    b.Property<int?>("MaxConcurrentTerminals")
+                        .HasColumnType("int");
 
                     b.Property<string>("PortalFilterId")
                         .HasMaxLength(128)

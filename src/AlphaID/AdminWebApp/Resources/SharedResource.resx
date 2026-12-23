@@ -682,4 +682,7 @@
   <data name="Disconnect failed: {0}" xml:space="preserve">
 	<value>Disconnect failed: {0}</value>
   </data>
+  <data name="Validate_SubjectNotExists" xml:space="preserve">
+	<value>The subject does not exist.</value>
+  </data>
 </root>

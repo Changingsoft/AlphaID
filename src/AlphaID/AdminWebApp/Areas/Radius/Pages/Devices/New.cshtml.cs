@@ -1,4 +1,6 @@
 using AlphaId.Radius.Authentication;
+using AlphaIdPlatform.Identity;
+using IdSubjects;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
 using System.ComponentModel.DataAnnotations;
@@ -6,7 +8,10 @@ using System.Text.RegularExpressions;
 
 namespace AdminWebApp.Areas.Radius.Pages.Devices;
 
-public partial class NewModel(RadiusDbContext context, IStringLocalizer<SharedResource> localizer) : PageModel
+public partial class NewModel(
+    RadiusDbContext context,
+    IStringLocalizer<SharedResource> localizer,
+    ApplicationUserManager<NaturalPerson> userManager) : PageModel
 {
     [BindProperty]
     public InputModel Input { get; set; } = null!;
@@ -22,6 +27,10 @@ public partial class NewModel(RadiusDbContext context, IStringLocalizer<SharedRe
     {
         if (!MacRegex().IsMatch(Input.MacAddress))
             ModelState.AddModelError(nameof(Input.MacAddress), localizer["Validate_MacAddress"]);
+
+        string? subjectId = string.IsNullOrWhiteSpace(Input.SubjectId) ? null : Input.SubjectId.Trim();
+        if (subjectId != null && await userManager.FindByIdAsync(subjectId) == null)
+            ModelState.AddModelError(nameof(Input.SubjectId), localizer["Validate_SubjectNotExists"]);
 
         if (!ModelState.IsValid)
             return Page();
@@ -39,6 +48,7 @@ public partial class NewModel(RadiusDbContext context, IStringLocalizer<SharedRe
         var device = new RadiusDevice(Input.MacAddress, Input.Name)
         {
             Owner = Input.Owner,
+            SubjectId = subjectId,
             Remark = Input.Remark,
         };
 
@@ -65,6 +75,10 @@ public partial class NewModel(RadiusDbContext context, IStringLocalizer<SharedRe
         [Display(Name = "Owner")]
         [StringLength(100, ErrorMessage = "Validate_StringLength")]
         public string? Owner { get; set; }
+
+        [Display(Name = "Subject")]
+        [StringLength(64, ErrorMessage = "Validate_StringLength")]
+        public string? SubjectId { get; set; }
 
         [Display(Name = "Remark")]
         [StringLength(200, ErrorMessage = "Validate_StringLength")]

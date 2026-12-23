@@ -6,6 +6,7 @@ namespace AlphaId.RadiusService.Accounting;
 
 /// <summary>
 /// 内存认证会话存储：把认证会话保存在内存列表中，用于测试与演示，不真正持久化。
+/// 准入始终通过（不检查并发终端上限）。
 /// </summary>
 public sealed class InMemoryRadiusAuthSessionStore : IRadiusAuthSessionStore
 {
@@ -15,7 +16,7 @@ public sealed class InMemoryRadiusAuthSessionStore : IRadiusAuthSessionStore
     public IReadOnlyList<RadiusAuthSession> Sessions => _sessions.ToArray();
 
     /// <inheritdoc />
-    public Task<string> CreateAsync(
+    public Task<RadiusAuthAdmission> AdmitAsync(
         RadiusClient client,
         RadiusAuthenticationMethod authMethod,
         string? userName,
@@ -33,7 +34,8 @@ public sealed class InMemoryRadiusAuthSessionStore : IRadiusAuthSessionStore
             userName,
             callingStationId,
             subjectId,
-            DateTimeOffset.UtcNow));
-        return Task.FromResult(authClass);
+            DateTimeOffset.UtcNow,
+            DateTime.UtcNow.AddSeconds(60)));
+        return Task.FromResult(RadiusAuthAdmission.Approved(authClass));
     }
 }

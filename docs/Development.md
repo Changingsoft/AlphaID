@@ -3,7 +3,7 @@
 ## 开发环境要求
 
 * [.NET](https://dotnet.microsoft.com/)
-  * 本项目跟随 .NET LTS 策略，当前支持 dotnet 8.0。
+  * 项目多目标框架为 `net8.0;net10.0`，需要 .NET SDK 10.0（或更高版本）进行构建；运行/发布 `net8.0` 目标需安装 .NET 8 运行时，`net10.0` 目标需安装 .NET 10 运行时。
 
 > 可选要求
 >
@@ -16,7 +16,7 @@
 
 集成开发环境（IDE）：
 
-我们推荐使用 [Visual Studio 2022](https://visualstudio.microsoft.com/) ，推荐使用 [ReSharper](https://www.jetbrains.com/resharper/) 协助开发活动。
+我们推荐使用支持 .NET 10 的 [Visual Studio](https://visualstudio.microsoft.com/)（如 Visual Studio 2026 或更高版本），推荐使用 [ReSharper](https://www.jetbrains.com/resharper/) 协助开发活动。
 
 ### 针对国际化和本地化的开发活动
 
@@ -68,8 +68,10 @@ AlphaID将在以下条件满足时触发微信公众平台网页授权：
 在sln所在目录运行如下命令以进行构建：
 
 ``` powershell
-dotnet build -c
+dotnet build src/AlphaID/AlphaID.slnx -c Release
 ```
+
+也可在 `src/AlphaID` 目录下执行 `dotnet build -c Release`；项目多目标 `net8.0;net10.0`，不带 `-f` 时两个目标都会构建。
 
 你可以在 Visual Studio 中使用“生成解决方案”的方式构建项目。
 
@@ -99,7 +101,7 @@ dotnet build -c
   两者都与各自的 `DbContext` 同处一个程序集，因此 EF Core 无需 `MigrationsAssembly(...)` 即可找到迁移
   （Duende 的两个上下文除外，它们统一经 `UseAlphaIdSqlServer(...)` 指定）。
 * **额外校验**：灌完内置数据后会再跑一次 `EnsureAsync`，要求零插入、零告警——证明数据经数据库往返后仍与代码定义一致；
-  同时逐个确认八个上下文都已装配且可连接。
+  同时逐个确认九个上下文（`ManagedContextTypes`：IdentityServer 配置/授权库、身份库、目录登录库、实名库、管理库、审计日志库、平台库与 RADIUS 库）都已装配且可连接。
 * **环境**：测试仍以 `Development` 环境启动，以复用开发期的模拟外部服务（不实际发信/发短信、验证码总是通过、不实际执行 OCR）；
   但连接字符串被整体重定向到自建库，**不会读写 `appsettings.Development.json` 中的开发库**。
 

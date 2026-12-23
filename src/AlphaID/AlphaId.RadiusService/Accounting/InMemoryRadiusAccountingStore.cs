@@ -1,3 +1,4 @@
+using AlphaId.Radius;
 using AlphaId.Radius.Accounting;
 using System.Collections.Concurrent;
 
@@ -21,7 +22,7 @@ public sealed class InMemoryRadiusAccountingStore : IRadiusAccountingStore
     public event Action<AccountingRecord>? Recorded;
 
     /// <inheritdoc />
-    public Task RecordAsync(RadiusAccountingRequest request, System.Net.IPAddress nasIpAddress, CancellationToken cancellationToken = default)
+    public Task RecordAsync(RadiusAccountingRequest request, RadiusClient client, System.Net.IPAddress nasIpAddress, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 

@@ -1,4 +1,5 @@
 using AlphaId.Radius.Authentication;
+using AlphaId.Radius.Quota;
 using System.Net;
 
 namespace AlphaId.Radius;
@@ -72,6 +73,30 @@ public class RadiusClient
     /// <c>AllowedProtocols</c> 三个字段，作为「允许哪些认证方法」的单一事实来源。
     /// </remarks>
     public RadiusAuthenticationMethodFlags AllowedAuthenticationMethods { get; set; }
+
+    /// <summary>
+    /// 限速能力：超限动作为「限速」时决定下发何种限速属性。默认 <see cref="ThrottleMode.None"/>（无法表达，超限降级为拒绝）。
+    /// </summary>
+    public ThrottleMode ThrottleMode { get; set; }
+
+    /// <summary>
+    /// 「仅留认证页」能力：超限动作为「仅留认证页」时决定下发何种门户属性。默认 <see cref="PortalMode.None"/>（无法表达，超限降级为拒绝）。
+    /// </summary>
+    public PortalMode PortalMode { get; set; }
+
+    /// <summary>
+    /// 是否支持 RFC 5176 动态授权（Disconnect-Request / CoA-Request）。默认 false：
+    /// 超限只能靠 <c>Session-Timeout</c> 让 NAS 重新认证后收敛，无法立即中断在线会话。
+    /// </summary>
+    public bool SupportsCoA { get; set; }
+
+    /// <summary>动态授权（CoA / Disconnect）UDP 端口，RFC 5176 默认 3799。</summary>
+    public int CoAPort { get; set; } = 3799;
+
+    /// <summary>
+    /// 动态授权（CoA / Disconnect）使用的独立共享密钥；为空时沿用 <see cref="SharedSecret"/>。
+    /// </summary>
+    public string? CoASharedSecret { get; set; }
 
     /// <summary>
     /// 新建客户端默认允许的认证方法：账号密码三件套（PAP / MS-CHAPv2 / PEAP）。

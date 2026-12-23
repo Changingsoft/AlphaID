@@ -1,0 +1,89 @@
+@page "{anchor:long?}"
+@model AdminWebApp.Areas.Radius.Pages.Quotas.EditModel
+@using AlphaId.Radius.Quota
+@using AdminWebApp
+@{
+    ViewBag.Title = (Model.IsNew ? L["New quota policy"] : L["Edit quota policy"]).Value;
+}
+@section Breadcrumb
+{
+    <li class="breadcrumb-item">
+        <a asp-page="/Quotas/Index">@L["Quotas"]</a>
+    </li>
+    <li class="breadcrumb-item active">@(Model.IsNew ? L["New"] : L["Edit"])</li>
+}
+@section PageHeader
+{
+    <h1>@(Model.IsNew ? L["New quota policy"] : L["Edit quota policy"])</h1>
+}
+
+<form method="post">
+    <div class="mb-3">
+        <label asp-for="Input.SubjectId" class="form-label"></label>
+        <input asp-for="Input.SubjectId" class="form-control"/>
+        <span asp-validation-for="Input.SubjectId" class="text-danger"></span>
+    </div>
+    <div class="form-check mb-3">
+        <input asp-for="Input.Enabled" class="form-check-input"/>
+        <label asp-for="Input.Enabled" class="form-check-label"></label>
+    </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label asp-for="Input.UplinkQuotaBytes" class="form-label"></label>
+            <input asp-for="Input.UplinkQuotaBytes" class="form-control"/>
+            <span asp-validation-for="Input.UplinkQuotaBytes" class="text-danger"></span>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label asp-for="Input.DownlinkQuotaBytes" class="form-label"></label>
+            <input asp-for="Input.DownlinkQuotaBytes" class="form-control"/>
+            <span asp-validation-for="Input.DownlinkQuotaBytes" class="text-danger"></span>
+        </div>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.Action" class="form-label"></label>
+        <select asp-for="Input.Action" class="form-select" asp-items="SL.LocalizedEnumSelectList<QuotaAction>()"></select>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.MaxConcurrentTerminals" class="form-label"></label>
+        <input asp-for="Input.MaxConcurrentTerminals" class="form-control"/>
+        <span asp-validation-for="Input.MaxConcurrentTerminals" class="text-danger"></span>
+    </div>
+
+    <fieldset class="mb-3">
+        <legend class="form-label">@L["Throttle"]</legend>
+        <div class="mb-3">
+            <label asp-for="Input.ThrottleFilterId" class="form-label"></label>
+            <input asp-for="Input.ThrottleFilterId" class="form-control"/>
+            <span asp-validation-for="Input.ThrottleFilterId" class="text-danger"></span>
+        </div>
+    </fieldset>
+
+    <fieldset class="mb-3">
+        <legend class="form-label">@L["Portal only"]</legend>
+        <div class="mb-3">
+            <label asp-for="Input.PortalFilterId" class="form-label"></label>
+            <input asp-for="Input.PortalFilterId" class="form-control"/>
+            <span asp-validation-for="Input.PortalFilterId" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Input.PortalVlanId" class="form-label"></label>
+            <input asp-for="Input.PortalVlanId" class="form-control"/>
+            <span asp-validation-for="Input.PortalVlanId" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Input.PortalUrl" class="form-label"></label>
+            <input asp-for="Input.PortalUrl" class="form-control"/>
+            <span asp-validation-for="Input.PortalUrl" class="text-danger"></span>
+        </div>
+    </fieldset>
+
+    <div class="mb-3">
+        <label asp-for="Input.Remark" class="form-label"></label>
+        <input asp-for="Input.Remark" class="form-control"/>
+        <span asp-validation-for="Input.Remark" class="text-danger"></span>
+    </div>
+
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <button type="submit" class="btn btn-primary">@SL["Save"]</button>
+    <a asp-page="Index" class="btn btn-link">@SL["Cancel"]</a>
+</form>

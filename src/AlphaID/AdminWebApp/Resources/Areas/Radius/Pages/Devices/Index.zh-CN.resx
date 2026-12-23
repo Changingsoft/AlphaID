@@ -150,4 +150,7 @@
   <data name="Add device" xml:space="preserve">
 	<value>添加设备</value>
   </data>
+  <data name="Subject" xml:space="preserve">
+	<value>主体</value>
+  </data>
 </root>

@@ -1,6 +1,5 @@
 @page
 @model AdminWebApp.Areas.Radius.Pages.AuthLogs.IndexModel
-@using AlphaId.Radius.Accounting
 @{
     ViewBag.Title = L["Authentication logs"].Value;
 }
@@ -66,7 +65,7 @@
                 @foreach (var log in Model.Logs)
                 {
                     <tr>
-                        <td>@log.WhenRecorded.ToLocalTime()</td>
+                        <td>@Html.DisplayFor(x => log.WhenRecorded, "DateTimeOffset")</td>
                         <td>@log.AuthMethod</td>
                         <td>@log.ClientName</td>
                         <td>@log.SourceIp</td>

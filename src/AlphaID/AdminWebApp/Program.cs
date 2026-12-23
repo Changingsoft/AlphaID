@@ -4,7 +4,6 @@ using AdminWebApp.Domain.Security;
 using AdminWebApp.Services;
 using AlphaId.EntityFramework.Admin;
 using AlphaId.EntityFramework.DirectoryAccountManagement;
-using AlphaId.EntityFramework.IdSubjects;
 using AlphaId.EntityFramework.SecurityAuditing;
 using AlphaId.PlatformServices.Aliyun;
 using AlphaIdPlatform;
@@ -206,6 +205,7 @@ builder.Services.AddDbContext<OperationalDbContext>(options =>
 });
 
 //DbContext for RADIUS（客户端 / MAB 设备 / 计费会话）。
+builder.Services.AddSingleton<AlphaId.Radius.CoA.IRadiusDynamicAuthorizationSender, AlphaId.Radius.CoA.RadiusDynamicAuthorizationSender>();
 builder.Services.AddDbContext<RadiusDbContext>(options =>
 {
     options.UseLazyLoadingProxies();

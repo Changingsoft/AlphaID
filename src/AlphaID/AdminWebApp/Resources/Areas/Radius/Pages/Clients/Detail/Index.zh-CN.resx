@@ -135,4 +135,19 @@
   <data name="Detail of {0}" xml:space="preserve">
 	<value>{0} - 详细信息</value>
   </data>
+  <data name="Throttle mode" xml:space="preserve">
+	<value>限速能力</value>
+  </data>
+  <data name="Portal mode" xml:space="preserve">
+	<value>仅留认证页能力</value>
+  </data>
+  <data name="CoA support" xml:space="preserve">
+	<value>支持 CoA</value>
+  </data>
+  <data name="CoA port" xml:space="preserve">
+	<value>CoA 端口</value>
+  </data>
+  <data name="CoA shared secret" xml:space="preserve">
+	<value>CoA 共享密钥</value>
+  </data>
 </root>

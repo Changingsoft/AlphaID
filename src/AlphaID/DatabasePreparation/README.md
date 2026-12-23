@@ -23,7 +23,7 @@ DatabasePreparation（通用抽象，零业务依赖）
         ▲
         │  ProjectReference
         │
-AlphaId.DatabasePreparation（AlphaID 适配层：八个上下文 + 内置数据 + 样例数据）
+AlphaId.DatabasePreparation（AlphaID 适配层：九个上下文 + 内置数据 + 样例数据）
         ▲
         ├── DatabaseTool
         └── IntegrationTestUtilities
@@ -113,7 +113,7 @@ new DbContextInitializer<OrderDbContext>(
 ```
 
 **边界很重要**：抽象层不认识「样例数据」住在哪。把它接进来是调用方的决定，
-于是样例数据不会顺着抽象进入生产程序集（`AlphaId/` 子目录就是那层「调用方的决定」）。
+于是样例数据不会顺着抽象进入生产程序集（`AlphaId.DatabasePreparation` 工程就是那层「调用方的决定」）。
 
 若开了 `AddTestingData` 却**没有任何**单元声明该职责，执行器会在动手**之前**抛异常——
 而不是静默地什么也不写，让问题在很远的地方以断言失败的形式冒出来。
@@ -151,7 +151,7 @@ services.AddScoped<DatabasePreparationExecutor>();
 ## 4. AlphaID 侧怎么用的
 
 本工程对此一无所知——那正是设计意图。AlphaID 的装配在 **`AlphaId.DatabasePreparation`** 工程，
-它把八个 `DbContext`（六个自有上下文 + IdentityServer 的配置库与授权库）、内置数据与样例数据
+它把九个 `DbContext`（七个自有上下文 + IdentityServer 的配置库与授权库）、内置数据与样例数据
 接到执行器上：
 
 ```csharp

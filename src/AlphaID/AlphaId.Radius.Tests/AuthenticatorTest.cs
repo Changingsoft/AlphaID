@@ -66,7 +66,7 @@ public class AuthenticatorTest
 
         byte[] authenticatorChallenge = "0123456789abcdef0123456789abcdef".ToHexBytes();
         byte[] peerChallenge = "fedcba9876543210fedcba9876543210".ToHexBytes();
-        byte[] ntResponse = AlphaId.Radius.Authentication.MsChapV2.ChallengeResponse(authenticatorChallenge, peerChallenge, userName, password);
+        byte[] ntResponse = MsChapV2.ChallengeResponse(authenticatorChallenge, peerChallenge, userName, password);
 
         // 构造 50 字节 Ms-Chap2-Response。
         var response = new byte[50];

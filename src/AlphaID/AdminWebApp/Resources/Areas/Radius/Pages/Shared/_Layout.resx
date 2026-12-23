@@ -115,4 +115,13 @@
   <data name="Toggle navigation" xml:space="preserve">
 	<value>Toggle navigation</value>
   </data>
+  <data name="Sessions" xml:space="preserve">
+	<value>Sessions</value>
+  </data>
+  <data name="Usage" xml:space="preserve">
+	<value>Usage</value>
+  </data>
+  <data name="Quotas" xml:space="preserve">
+	<value>Quotas</value>
+  </data>
 </root>

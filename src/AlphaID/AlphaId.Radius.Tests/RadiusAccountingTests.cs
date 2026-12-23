@@ -1,4 +1,6 @@
 using AlphaId.Radius.Accounting;
+using System.Security.Cryptography;
+using System.Text;
 using Xunit;
 
 namespace AlphaId.Radius.Tests;
@@ -70,12 +72,20 @@ public class RadiusAccountingTests
     }
 
     [Fact]
-    public void ComputeAccountingResponse_EchoesRequestAuthenticator()
+    public void ComputeAccountingResponse_MatchesRfc2866ResponseAuthenticator()
     {
+        // RFC 2866 §4.1：MD5(Code + Identifier + Length + RequestAuthenticator + Attributes + SharedSecret)，
+        // 响应无属性，Length = 20。注意不是请求认证器的原样回显。
+        byte identifier = 7;
         byte[] requestAuth = RadiusAuthenticator.CreateRequest();
-        byte[] responseAuth = RadiusAuthenticator.ComputeAccountingResponse(requestAuth);
+        byte[] responseAuth = RadiusAuthenticator.ComputeAccountingResponse(identifier, requestAuth, SharedSecret);
 
-        Assert.Equal(requestAuth, responseAuth);
+        byte[] secretBytes = Encoding.UTF8.GetBytes(SharedSecret);
+        byte[] payload = [0x05, identifier, 0x00, 20, .. requestAuth, .. secretBytes];
+        byte[] expected = MD5.HashData(payload);
+
+        Assert.Equal(expected, responseAuth);
+        Assert.NotEqual(requestAuth, responseAuth);
     }
 
     [Fact]
@@ -134,6 +144,84 @@ public class RadiusAccountingTests
         Assert.Equal(AccountingStatusType.Stop, result.StatusType);
         Assert.Equal(AccountingTerminateCause.IdleTimeout, result.TerminateCause);
         Assert.Equal(300u, result.SessionTime);
+    }
+
+    [Fact]
+    public void Parse_StatusTypeAsFourByteInteger_IsAccepted()
+    {
+        // 真机（如 H3C/Comware）按 RFC 2866 §5.1 发送 4 字节 Acct-Status-Type：0x00000001 = Start。
+        var packet = new RadiusPacket(
+            RadiusCode.AccountingRequest,
+            1,
+            RadiusAuthenticator.CreateRequest(),
+            [
+                new RadiusAttribute(RadiusAttributeType.AcctStatusType, new byte[] { 0, 0, 0, 1 }),
+                new RadiusAttribute(RadiusAttributeType.AcctSessionId, "00000037"),
+                new RadiusAttribute(RadiusAttributeType.UserName, "liubei"),
+                new RadiusAttribute(RadiusAttributeType.AcctInputOctets, new byte[] { 0, 0, 0, 123 }),
+                new RadiusAttribute(RadiusAttributeType.AcctOutputOctets, new byte[] { 0, 0, 1, 200 }),
+            ]);
+
+        RadiusAccountingRequest result = RadiusAccountingRequest.Parse(packet);
+
+        Assert.Equal(AccountingStatusType.Start, result.StatusType);
+        Assert.Equal("00000037", result.SessionId);
+        Assert.Equal("liubei", result.UserName);
+        Assert.Equal(123u, result.InputOctets);
+        Assert.Equal(456u, result.OutputOctets);
+    }
+
+    [Fact]
+    public void Parse_FourByteStatusTypeAndTerminateCause_StopIsAccepted()
+    {
+        var packet = new RadiusPacket(
+            RadiusCode.AccountingRequest,
+            2,
+            RadiusAuthenticator.CreateRequest(),
+            [
+                new RadiusAttribute(RadiusAttributeType.AcctStatusType, new byte[] { 0, 0, 0, 2 }),
+                new RadiusAttribute(RadiusAttributeType.AcctSessionId, "sess-4b"),
+                new RadiusAttribute(RadiusAttributeType.AcctTerminateCause, new byte[] { 0, 0, 0, 4 }),
+            ]);
+
+        RadiusAccountingRequest result = RadiusAccountingRequest.Parse(packet);
+
+        Assert.Equal(AccountingStatusType.Stop, result.StatusType);
+        Assert.Equal(AccountingTerminateCause.IdleTimeout, result.TerminateCause);
+    }
+
+    [Fact]
+    public void Parse_OneByteStatusTypeAndTerminateCause_AreStillAccepted()
+    {
+        var packet = new RadiusPacket(
+            RadiusCode.AccountingRequest,
+            3,
+            RadiusAuthenticator.CreateRequest(),
+            [
+                new RadiusAttribute(RadiusAttributeType.AcctStatusType, [2]),
+                new RadiusAttribute(RadiusAttributeType.AcctSessionId, "sess-1b"),
+                new RadiusAttribute(RadiusAttributeType.AcctTerminateCause, [4]),
+            ]);
+
+        RadiusAccountingRequest result = RadiusAccountingRequest.Parse(packet);
+
+        Assert.Equal(AccountingStatusType.Stop, result.StatusType);
+        Assert.Equal(AccountingTerminateCause.IdleTimeout, result.TerminateCause);
+    }
+
+    [Fact]
+    public void Parse_UnknownStatusType_Throws()
+    {
+        var packet = new RadiusPacket(
+            RadiusCode.AccountingRequest,
+            4,
+            RadiusAuthenticator.CreateRequest(),
+            [
+                new RadiusAttribute(RadiusAttributeType.AcctStatusType, new byte[] { 0, 0, 0, 99 }),
+                new RadiusAttribute(RadiusAttributeType.AcctSessionId, "sess-bad"),
+            ]);
+
+        Assert.Throws<RadiusFormatException>(() => RadiusAccountingRequest.Parse(packet));
     }
 
     [Fact]

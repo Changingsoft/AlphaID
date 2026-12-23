@@ -70,13 +70,14 @@ public sealed class RadiusAccountingRequest
         if (statusAttr == null)
             throw new RadiusFormatException("Accounting-Request 缺少 Acct-Status-Type 属性。");
 
-        int statusValue = statusAttr.Value.Length > 0 ? statusAttr.Value[0] : -1;
-        if (!Enum.IsDefined(typeof(AccountingStatusType), statusValue))
-            throw new RadiusFormatException($"Acct-Status-Type 值非法：{statusValue}。");
+        // RFC 2866 §5.1 规定 Acct-Status-Type 为 4 字节整数；部分 NAS 只发 1 字节，两种写法都接受。
+        uint? statusValue = ReadUInt32(statusAttr.Value);
+        if (statusValue is null || statusValue.Value > int.MaxValue || !Enum.IsDefined(typeof(AccountingStatusType), (int)statusValue.Value))
+            throw new RadiusFormatException($"Acct-Status-Type 值非法：{statusValue?.ToString() ?? "空"}。");
 
         return new RadiusAccountingRequest
         {
-            StatusType = (AccountingStatusType)statusValue,
+            StatusType = (AccountingStatusType)statusValue.Value,
             SessionId = packet.GetString(RadiusAttributeType.AcctSessionId),
             UserName = packet.GetString(RadiusAttributeType.UserName),
             SessionTime = GetUInt32(packet, RadiusAttributeType.AcctSessionTime),
@@ -97,19 +98,31 @@ public sealed class RadiusAccountingRequest
     }
 
     private static uint? GetUInt32(RadiusPacket packet, byte type)
+        => ReadUInt32(packet.GetAttribute(type)?.Value);
+
+    /// <summary>
+    /// 读取无符号整型属性值。RFC 2866 规定为 4 字节大端整数，但部分 NAS 只发 1~2 字节
+    /// （例如 Acct-Status-Type 只发 1 字节），这里对 1~4 字节统一按大端整数解析。
+    /// </summary>
+    private static uint? ReadUInt32(byte[]? value)
     {
-        byte[]? value = packet.GetAttribute(type)?.Value;
-        return value is { Length: 4 } ? (uint)((value[0] << 24) | (value[1] << 16) | (value[2] << 8) | value[3]) : null;
+        if (value is not { Length: > 0 and <= 4 })
+            return null;
+
+        uint result = 0;
+        foreach (byte b in value)
+            result = (result << 8) | b;
+        return result;
     }
 
     private static AccountingTerminateCause? GetTerminateCause(RadiusPacket packet)
     {
-        byte[]? value = packet.GetAttribute(RadiusAttributeType.AcctTerminateCause)?.Value;
-        if (value is not { Length: 4 })
+        uint? cause = ReadUInt32(packet.GetAttribute(RadiusAttributeType.AcctTerminateCause)?.Value);
+        if (cause is null || cause.Value > int.MaxValue)
             return null;
 
-        int cause = (value[0] << 24) | (value[1] << 16) | (value[2] << 8) | value[3];
-        return Enum.IsDefined(typeof(AccountingTerminateCause), cause) ? (AccountingTerminateCause)cause : null;
+        int value = (int)cause.Value;
+        return Enum.IsDefined(typeof(AccountingTerminateCause), value) ? (AccountingTerminateCause)value : null;
     }
 
     private static IPAddress? GetIpAddress(RadiusPacket packet, byte type)

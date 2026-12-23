@@ -41,6 +41,7 @@
                     <th>@L["MAC address"]</th>
                     <th>@L["Name"]</th>
                     <th>@L["Owner"]</th>
+                    <th>@L["Subject"]</th>
                     <th>@L["Enabled"]</th>
                     <th>@L["Changed"]</th>
                 </tr>
@@ -54,8 +55,9 @@
                         </td>
                         <td>@device.Name</td>
                         <td>@device.Owner</td>
+                        <td class="text-muted small">@device.SubjectId</td>
                         <td>@(device.Enabled ? L["Yes"].Value : L["No"].Value)</td>
-                        <td>@device.WhenChanged.ToLocalTime()</td>
+                        <td>@Html.DisplayFor(x => device.WhenChanged, "DateTimeOffset")</td>
                     </tr>
                 }
                 </tbody>

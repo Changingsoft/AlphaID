@@ -6,26 +6,28 @@
 
 实名认证在某些企业应用中较为重要，能够明确建立起账户身份与自然人个体之间的明确关系，有助于溯源和人力资源管理。
 
-截至目前，实名认证特性尚未完全使用于GDPR，我们正在努力改进。
-
 ## 实现
 
-实名认证功能特性是一个扩展特性，你可以在系统中打开或关闭这一功能特性。
-
-实名认证功能被设计为可扩展的，您可以在此基础上添加多种实名认证手段和证明材料种类。
+实名认证功能是一个可扩展的特性，通过 `IdSubjects.RealName` 项目提供领域模型，`AlphaId.EntityFramework/RealName` 提供 EF Core 存储（`RealNameDbContext`）。核心组件：
 
 ### 实名认证管理
 
-实名认证管理的核心是RealNameManager。每个自然人的实名认证信息用 RealNameAuthentication 表示，每个自然人可以有多个 RealNameAuthentication 。
+- `RealNameManager<T>`：管理自然人的实名认证信息。每个自然人的实名认证信息用派生自 `RealNameAuthentication` 的类型表示（如 `DocumentedRealNameAuthentication`，其证明材料为 `IdentityDocument`，具体如中国居民身份证 `ChineseIdCardDocument`）。一个自然人可以有多个实名认证记录。
+- `RealNameAuthentication` 记录 `PersonName`、`ValidatedAt`、`ValidatedBy`、`ExpiresAt`（可空）、`Remarks` 等信息，其本身不会验证个人真实性与有效性——创建认证时即视为信息已经审核通过。
+- `RealNameManager<T>.AuthenticateAsync(person, authentication)` 在保存认证记录的同时，会把认证中的姓名写回自然人的 `FamilyName` / `GivenName` / `MiddleName` / `Name`。
+- `RealNameManager<T>.IsAuthenticated(personId)` 当前只判断该自然人是否存在实名认证记录，**不检查 `ExpiresAt` 是否过期**；需要判断有效期时请由调用方检查 `ExpiresAt`。
+- `RealNameManager<T>.ResetAsync(personId)` 会删除该自然人的全部实名认证记录。
 
-RealNameAuthentication 本身不会去验证个人的真实性和有效性，这项工作应该在创建 RealNameAuthentication 之前就完成了。为用户创建 Authentication 时，意味着组成 Authentication 的信息是已经被认可实名的。个人用户只要持有任意一个尚处于有效期内的 RealNameAuthentication 时，即被认为已通过实名认证。
+### 实名认证请求与审核
 
-个人实名信息的真实性和有效性验证由 RealNameRequestManager 来实施，详见下文。鉴于实名认证的复杂多样性，您也可以给予您的条件和业务规则，编写适合您组织的实名信息审核业务逻辑。
+`RealNameRequestManager<T>` 负责实名认证的申请与审核：
+
+- 创建请求（`CreateAsync`）会写入 `WhenCommitted`；若配置了 `IRealNameRequestAuditorProvider`，会依次调用各 `IRealNameRequestAuditor` 自动审核，全部通过则自动走 `AcceptAsync`。
+- `AcceptAsync` 设置审核结果与 `AuditTime`，并调用 `request.CreateAuthentication()` 生成 `RealNameAuthentication` 后交由 `RealNameManager<T>.AuthenticateAsync` 生效；`RefuseAsync` 记录拒绝审核结果。
+- 具体请求类型如 `ChineseIdCardRealNameRequest`（中国居民身份证），请求记录与证明材料（`IdentityDocumentAttachment` 等）保存在 `RealNameDbContext`。
+
+鉴于实名认证的复杂多样性，可以基于 `IRealNameRequestAuditor` 等扩展点实现适合组织的审核业务逻辑；管理端页面位于 `AdminWebApp/Areas/RealName`。
 
 ### 个人信息更改约束
 
-用户通过实名认证后，某些个人信息（如姓名、性别等）就不再允许更改。为实现这一约束，实名认证扩展会在更新个人信息时进行检查并应用个人信息更改约束。
-
-如果启用了实名认证扩展，它会插入一个RealNameInterceptor拦截器，在更新用户时执行检查，阻止不允许的更改。
-
-> 拦截器是 Alpha ID 的一种程序机制，允许在某些关键业务环节执行额外自定义操作或拦截更改操作行为。详见[拦截器]()。
+目前**没有**领域层的全局实名认证拦截器（不存在 `RealNameInterceptor` 之类的统一 SaveChanges 拦截器）。现有限制仅体现在 `AuthCenterWebApp` 用户设置 → 个人资料 → 姓名修改页面：页面加载时检查是否存在实名认证记录，若存在则返回错误提示禁止修改姓名。其他入口（如管理中心的个人资料维护、API）不自动受此限制，如需全局约束应在业务层或新的拦截器机制中统一实现。

@@ -1,5 +1,7 @@
 using AlphaId.Radius;
+using AlphaId.Radius.Accounting;
 using AlphaId.Radius.Authentication;
+using AlphaId.RadiusService.Accounting;
 using AlphaId.RadiusService.Security;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -98,15 +100,15 @@ public sealed class RadiusUdpServerIntegrationTests
 
             // 内层 EAP-Identity 响应 → 内层 EAP-MSCHAPv2 挑战。
             byte[] innerIdentityRequest = driver.PendingInnerRequest!;
-            Assert.Equal(AlphaId.Radius.Eap.EapMessage.TypeIdentity, innerIdentityRequest[4]);
+            Assert.Equal(Radius.Eap.EapMessage.TypeIdentity, innerIdentityRequest[4]);
 
-            byte[] innerIdentityResponse = AlphaId.Radius.Eap.EapMessage.Build(
-                AlphaId.Radius.Eap.EapMessage.CodeResponse, innerIdentityRequest[1],
-                [AlphaId.Radius.Eap.EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
+            byte[] innerIdentityResponse = Radius.Eap.EapMessage.Build(
+                Radius.Eap.EapMessage.CodeResponse, innerIdentityRequest[1],
+                [Radius.Eap.EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
 
             byte[]? innerMsChapChallenge = await driver.SendInnerResponseAsync(innerIdentityResponse, TestContext.Current.CancellationToken);
             Assert.NotNull(innerMsChapChallenge);
-            Assert.Equal(AlphaId.Radius.Eap.EapMessage.TypeMsChapV2, innerMsChapChallenge![4]);
+            Assert.Equal(Radius.Eap.EapMessage.TypeMsChapV2, innerMsChapChallenge![4]);
 
             // 内层 EAP-MSCHAPv2 响应（计算 NT-Response）→ 驱动完整收尾 → Access-Accept。
             byte[] innerMsChapResponse = driver.BuildInnerMsChap2Response(innerMsChapChallenge);
@@ -146,9 +148,9 @@ public sealed class RadiusUdpServerIntegrationTests
             IPEndPoint serverEndPoint = server.ActualEndPoint!;
 
             // 构造一个含 EAP-Message 但缺 Message-Authenticator 的 Access-Request（违反 RFC 3579 §3.3）。
-            byte[] eapIdentityResponse = AlphaId.Radius.Eap.EapMessage.Build(
-                AlphaId.Radius.Eap.EapMessage.CodeResponse, 0,
-                [AlphaId.Radius.Eap.EapMessage.TypeIdentity, (byte)'a']);
+            byte[] eapIdentityResponse = Radius.Eap.EapMessage.Build(
+                Radius.Eap.EapMessage.CodeResponse, 0,
+                [Radius.Eap.EapMessage.TypeIdentity, (byte)'a']);
 
             var attributes = new List<RadiusAttribute>
             {
@@ -261,11 +263,13 @@ public sealed class RadiusUdpServerIntegrationTests
     public async Task PapRequest_Success_ReturnsClassAttribute_ForAccountingCorrelation()
     {
         // 认证成功时 Access-Accept 应下发 Class 属性（认证会话标识），供 NAS 在后续
-        // Accounting-Request 中回传以关联计费记录（RFC 2865 §5.25）。
+        // Accounting-Request 中回传以关联计费记录（RFC 2865 §5.25）；同时应落一条认证会话记录。
         var client = new RadiusClient("simulated-nas", "127.0.0.1", SharedSecret);
+        var authSessionStore = new InMemoryRadiusAuthSessionStore();
         var (scopeFactory, _) = RadiusTestServiceFactory.Build(
             client, new StubPasswordAuthenticator(), new TestCertificateProvider(),
-            [new CountingPapAuthenticator()]);
+            [new CountingPapAuthenticator()],
+            authSessionStore: authSessionStore);
 
         var server = new RadiusUdpServer(
             scopeFactory,
@@ -305,6 +309,11 @@ public sealed class RadiusUdpServerIntegrationTests
             string classValue = classAttr!.GetString();
             Assert.StartsWith("auth-", classValue);
             Assert.Equal(37, classValue.Length); // "auth-" (5) + 32 hex
+
+            // 认证会话记录与响应中的 Class 一一对应。
+            RadiusAuthSession recorded = Assert.Single(authSessionStore.Sessions);
+            Assert.Equal(classValue, recorded.AuthClass);
+            Assert.Equal("alice", recorded.UserName);
         }
         finally
         {
@@ -404,9 +413,9 @@ public sealed class RadiusUdpServerIntegrationTests
 
             // 构造 EAP 首轮请求：EAP-Response/Identity（无 State），服务端应创建新会话并下发 PEAP 版本协商。
             byte[] requestAuthenticator = RadiusAuthenticator.CreateRequest();
-            byte[] identityResponse = AlphaId.Radius.Eap.EapMessage.Build(
-                AlphaId.Radius.Eap.EapMessage.CodeResponse, 0,
-                [AlphaId.Radius.Eap.EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
+            byte[] identityResponse = Radius.Eap.EapMessage.Build(
+                Radius.Eap.EapMessage.CodeResponse, 0,
+                [Radius.Eap.EapMessage.TypeIdentity, (byte)'a', (byte)'l', (byte)'i', (byte)'c', (byte)'e']);
 
             byte[] BuildRequest(byte identifier)
             {

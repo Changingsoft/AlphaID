@@ -1,0 +1,198 @@
+@page
+@model AdminWebApp.Areas.UserManagement.Pages.Detail.RadiusModel
+@using AlphaId.Radius.Quota
+@using AdminWebApp
+@{
+    ViewBag.Title = L["RADIUS billing"].Value;
+}
+
+<h2>@L["RADIUS billing"]</h2>
+
+@if (!string.IsNullOrEmpty(Model.ResultMessage))
+{
+    <div class="alert alert-success">@Model.ResultMessage</div>
+}
+
+<h3>@L["Current period usage"] (@Model.PeriodKey)</h3>
+<div class="datagrid mb-4">
+    <div class="datagrid-item">
+        <div class="datagrid-title">@L["Uplink"]</div>
+        <div class="datagrid-content">@Html.DisplayFor(m => m.Usage.UplinkOctets, "ByteSize")</div>
+    </div>
+    <div class="datagrid-item">
+        <div class="datagrid-title">@L["Downlink"]</div>
+        <div class="datagrid-content">@Html.DisplayFor(m => m.Usage.DownlinkOctets, "ByteSize")</div>
+    </div>
+    <div class="datagrid-item">
+        <div class="datagrid-title">@L["Sessions"]</div>
+        <div class="datagrid-content">@Model.Usage.SessionCount</div>
+    </div>
+    <div class="datagrid-item">
+        <div class="datagrid-title">@L["Online"]</div>
+        <div class="datagrid-content">@Model.Usage.OnlineCount</div>
+    </div>
+    <div class="datagrid-item">
+        <div class="datagrid-title">@L["Duration"]</div>
+        <div class="datagrid-content">@Html.DisplayFor(m => m.Usage.TotalSeconds, "Duration")</div>
+    </div>
+</div>
+
+<h3>@L["Online terminals"]</h3>
+@if (Model.OnlineSessions.Count == 0)
+{
+    <p class="text-muted">@L["No records"]</p>
+}
+else
+{
+    <div class="table-responsive mb-4">
+        <table class="table">
+            <thead>
+            <tr>
+                <th>@L["MAC address"]</th>
+                <th>@L["User name"]</th>
+                <th>@L["Framed IP"]</th>
+                <th>@L["NAS IP"]</th>
+                <th>@L["Session ID"]</th>
+                <th>@L["Started at"]</th>
+                <th>@L["Last seen at"]</th>
+                <th>@L["Input"]</th>
+                <th>@L["Output"]</th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var session in Model.OnlineSessions)
+            {
+                <tr>
+                    <td>@session.CallingStationId</td>
+                    <td>@session.UserName</td>
+                    <td>@session.FramedIpAddress</td>
+                    <td>@session.NasIpAddress</td>
+                    <td>@session.AcctSessionId</td>
+                    <td>@Html.DisplayFor(x => session.StartedAt, "DateTimeOffset")</td>
+                    <td>@Html.DisplayFor(x => session.LastSeenAt, "DateTimeOffset")</td>
+                    <td>@Html.DisplayFor(x => session.InputOctets, "ByteSize")</td>
+                    <td>@Html.DisplayFor(x => session.OutputOctets, "ByteSize")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
+
+<h3>@L["Quota policy"]</h3>
+@if (!Model.HasPolicy)
+{
+    <p class="text-muted">@L["No quota policy"]</p>
+}
+<form method="post" asp-route-anchor="@Model.Anchor">
+    <div class="form-check mb-3">
+        <input asp-for="Input.Enabled" class="form-check-input"/>
+        <label asp-for="Input.Enabled" class="form-check-label"></label>
+    </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label asp-for="Input.UplinkQuotaBytes" class="form-label"></label>
+            <input asp-for="Input.UplinkQuotaBytes" class="form-control"/>
+            <span asp-validation-for="Input.UplinkQuotaBytes" class="text-danger"></span>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label asp-for="Input.DownlinkQuotaBytes" class="form-label"></label>
+            <input asp-for="Input.DownlinkQuotaBytes" class="form-control"/>
+            <span asp-validation-for="Input.DownlinkQuotaBytes" class="text-danger"></span>
+        </div>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.Action" class="form-label"></label>
+        <select asp-for="Input.Action" class="form-select" asp-items="SL.LocalizedEnumSelectList<QuotaAction>()"></select>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.MaxConcurrentTerminals" class="form-label"></label>
+        <input asp-for="Input.MaxConcurrentTerminals" class="form-control"/>
+        <span asp-validation-for="Input.MaxConcurrentTerminals" class="text-danger"></span>
+    </div>
+
+    <fieldset class="mb-3">
+        <legend class="form-label">@L["Throttle"]</legend>
+        <div class="mb-3">
+            <label asp-for="Input.ThrottleFilterId" class="form-label"></label>
+            <input asp-for="Input.ThrottleFilterId" class="form-control"/>
+            <span asp-validation-for="Input.ThrottleFilterId" class="text-danger"></span>
+        </div>
+    </fieldset>
+
+    <fieldset class="mb-3">
+        <legend class="form-label">@L["Portal only"]</legend>
+        <div class="mb-3">
+            <label asp-for="Input.PortalFilterId" class="form-label"></label>
+            <input asp-for="Input.PortalFilterId" class="form-control"/>
+            <span asp-validation-for="Input.PortalFilterId" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Input.PortalVlanId" class="form-label"></label>
+            <input asp-for="Input.PortalVlanId" class="form-control"/>
+            <span asp-validation-for="Input.PortalVlanId" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Input.PortalUrl" class="form-label"></label>
+            <input asp-for="Input.PortalUrl" class="form-control"/>
+            <span asp-validation-for="Input.PortalUrl" class="text-danger"></span>
+        </div>
+    </fieldset>
+
+    <div class="mb-3">
+        <label asp-for="Input.Remark" class="form-label"></label>
+        <input asp-for="Input.Remark" class="form-control"/>
+        <span asp-validation-for="Input.Remark" class="text-danger"></span>
+    </div>
+
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <button type="submit" class="btn btn-primary">@SL["Save"]</button>
+</form>
+
+@if (Model.HasPolicy)
+{
+    <hr/>
+    <form method="post" asp-page-handler="Remove" asp-route-anchor="@Model.Anchor"
+          onsubmit="return confirm('@L["Remove quota policy confirmation"]');">
+        <button type="submit" class="btn btn-danger">@L["Remove quota policy"]</button>
+    </form>
+}
+
+@if (Model.RecentEnforcements.Count > 0)
+{
+    <h3 class="mt-4">@L["Enforcement logs"]</h3>
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+            <tr>
+                <th>@L["When"]</th>
+                <th>@L["Kind"]</th>
+                <th>@L["Result"]</th>
+                <th>@L["Session ID"]</th>
+                <th>@L["Failure reason"]</th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var log in Model.RecentEnforcements)
+            {
+                <tr>
+                    <td>@Html.DisplayFor(x => log.WhenRecordedUtc, "DateTimeOffset")</td>
+                    <td>@SL.LocalizedText(log.Kind)</td>
+                    <td>
+                        @if (log.Succeeded)
+                        {
+                            <span class="text-success">@L["Succeeded"]</span>
+                        }
+                        else
+                        {
+                            <span class="text-danger">@L["Failed"]</span>
+                        }
+                    </td>
+                    <td>@log.AcctSessionId</td>
+                    <td class="small">@log.FailureReason</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

@@ -57,6 +57,11 @@ public class RadiusDevice
     public string? Owner { get; set; }
 
     /// <summary>
+    /// 归属主体（<c>NaturalPerson.Id</c>）。用量与并发上限按主体统计，MAB 设备需分配归属人才能计入个人用量。
+    /// </summary>
+    public string? SubjectId { get; set; }
+
+    /// <summary>
     /// 备注。
     /// </summary>
     public string? Remark { get; set; }

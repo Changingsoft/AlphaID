@@ -21,7 +21,7 @@ public sealed class InMemoryRadiusAuthLogStore : IRadiusAuthLogStore
     /// <inheritdoc />
     public Task RecordAsync(
         RadiusAuthenticationMethod authMethod,
-        AlphaId.Radius.RadiusClient client,
+        Radius.RadiusClient client,
         IPAddress sourceIp,
         string? userName,
         string? callingStationId,
@@ -41,7 +41,7 @@ public sealed class InMemoryRadiusAuthLogStore : IRadiusAuthLogStore
 /// </summary>
 public sealed record AuthLogRecord(
     RadiusAuthenticationMethod AuthMethod,
-    AlphaId.Radius.RadiusClient Client,
+    Radius.RadiusClient Client,
     IPAddress SourceIp,
     string? UserName,
     string? CallingStationId,

@@ -135,4 +135,16 @@
   <data name="Parameters" xml:space="preserve">
 	<value>参数</value>
   </data>
+  <data name="Sessions" xml:space="preserve">
+	<value>会话</value>
+  </data>
+  <data name="Usage" xml:space="preserve">
+	<value>用量</value>
+  </data>
+  <data name="Quotas" xml:space="preserve">
+	<value>配额</value>
+  </data>
+  <data name="Enforcement logs" xml:space="preserve">
+	<value>执行日志</value>
+  </data>
 </root>

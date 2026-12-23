@@ -1,0 +1,12 @@
+@using System.Globalization
+@using AdminWebApp
+@model long?
+
+@if (Model.HasValue)
+{
+    <span class="text-nowrap" title="@Model.Value.ToString("N0", CultureInfo.InvariantCulture) B">@ByteSizeFormatter.Format(Model.Value)</span>
+}
+else
+{
+    <span>@SL["N/A"]</span>
+}

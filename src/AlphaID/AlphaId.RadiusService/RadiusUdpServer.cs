@@ -2,7 +2,9 @@ using AlphaId.Radius;
 using AlphaId.Radius.Accounting;
 using AlphaId.Radius.Authentication;
 using AlphaId.Radius.Eap;
+using AlphaId.Radius.Quota;
 using AlphaId.RadiusService.Eap;
+using AlphaId.RadiusService.Quota;
 using Microsoft.Extensions.Options;
 using System.Net;
 using System.Net.Sockets;
@@ -125,7 +127,10 @@ public sealed class RadiusUdpServer(
             var clientResolver = scope.ServiceProvider.GetRequiredService<IRadiusClientResolver>();
             var authenticators = scope.ServiceProvider.GetServices<IRadiusAuthenticator>().ToList();
             var eapSessionManager = scope.ServiceProvider.GetRequiredService<EapSessionManager>();
-            var authLogStore = scope.ServiceProvider.GetRequiredService<AlphaId.RadiusService.Accounting.IRadiusAuthLogStore>();
+            var authLogStore = scope.ServiceProvider.GetRequiredService<Accounting.IRadiusAuthLogStore>();
+            var authSessionStore = scope.ServiceProvider.GetRequiredService<Accounting.IRadiusAuthSessionStore>();
+            var subjectResolver = scope.ServiceProvider.GetRequiredService<Accounting.IRadiusSubjectResolver>();
+            var quotaEvaluator = scope.ServiceProvider.GetRequiredService<IRadiusQuotaEvaluator>();
 
             RadiusPacket request = RadiusPacketParser.Parse(receiveResult.Buffer);
 
@@ -164,7 +169,7 @@ public sealed class RadiusUdpServer(
                         client.Name, client.IpAddress, remoteEndPoint);
 
                     var rejectAttributes = new List<RadiusAttribute>();
-                    byte[] eapFailure = AlphaId.Radius.Eap.EapMessage.Build(AlphaId.Radius.Eap.EapMessage.CodeFailure, 0);
+                    byte[] eapFailure = EapMessage.Build(EapMessage.CodeFailure, 0);
                     rejectAttributes.AddRange(EapMessage.SplitIntoAttributes(eapFailure));
                     RadiusPacket rejectResponse = BuildEapResponse(RadiusCode.AccessReject, request, rejectAttributes, client.SharedSecret);
                     logger.LogDebug("发送 RADIUS 报文（{Packet}）至 {Remote}",
@@ -173,7 +178,7 @@ public sealed class RadiusUdpServer(
                     return;
                 }
 
-                await HandleEapPacketAsync(udp, request, client, remoteEndPoint, eapSessionManager, authLogStore, cancellationToken);
+                await HandleEapPacketAsync(udp, request, client, remoteEndPoint, eapSessionManager, authLogStore, authSessionStore, subjectResolver, quotaEvaluator, cancellationToken);
                 return;
             }
 
@@ -193,6 +198,7 @@ public sealed class RadiusUdpServer(
 
             var context = BuildAuthenticationContext(request, client);
             IRadiusAuthenticator? authenticator = authenticators.FirstOrDefault(a => a.CanHandle(context));
+            RadiusAuthenticationMethod authMethod = ResolveAuthMethod(authenticator);
             RadiusAuthenticationResult authResult;
             if (authenticator == null)
             {
@@ -220,23 +226,69 @@ public sealed class RadiusUdpServer(
                 {
                     authResult = await authenticator.AuthenticateAsync(context, cancellationToken);
                     logger.LogDebug("认证结果：{Result}（User-Name={UserName}，方法={Method}）",
-                        authResult.Succeeded ? "成功" : "失败", context.UserName, ResolveAuthMethod(authenticator));
+                        authResult.Succeeded ? "成功" : "失败", context.UserName, authMethod);
                 }
             }
 
+            // 配额判定：必须在凭证校验通过之后做，避免向未通过认证的请求泄露策略状态。
+            string? subjectId = null;
+            IReadOnlyList<RadiusAttribute>? policyAttributes = null;
+            string? quotaRejectMessage = null;
+            if (authResult.Succeeded)
+            {
+                subjectId = await subjectResolver.ResolveAsync(authMethod, context.UserName, context.CallingStationId, cancellationToken);
+                RadiusQuotaOutcome quotaOutcome = await quotaEvaluator.EvaluateAsync(client, subjectId, cancellationToken);
+                if (quotaOutcome.Allowed)
+                {
+                    policyAttributes = quotaOutcome.Attributes;
+                }
+                else
+                {
+                    quotaRejectMessage = quotaOutcome.ReplyMessage ?? "用量已超出配额";
+                    logger.LogInformation("用户 {UserName}（主体 {SubjectId}）用量超出配额，拒绝接入，NAS={Client}",
+                        context.UserName, subjectId, client.Name);
+                }
+            }
+
+            // 认证准入（并发终端上限）：通过则创建认证会话名额预留并返回下发给 NAS 的 Class。
+            string? authClass = null;
+            if (authResult.Succeeded && quotaRejectMessage == null)
+            {
+                Accounting.RadiusAuthAdmission admission = await authSessionStore.AdmitAsync(
+                    client,
+                    authMethod,
+                    context.UserName,
+                    context.CallingStationId,
+                    subjectId,
+                    cancellationToken);
+                if (admission.Allowed)
+                {
+                    authClass = admission.AuthClass;
+                }
+                else
+                {
+                    quotaRejectMessage = admission.RejectMessage ?? "并发终端数已达上限。";
+                    logger.LogInformation("用户 {UserName}（主体 {SubjectId}）准入被拒绝：{Reason}，NAS={Client}",
+                        context.UserName, subjectId, quotaRejectMessage, client.Name);
+                }
+            }
+
+            bool allowed = authResult.Succeeded && quotaRejectMessage == null;
+
             // 记录认证日志（每次真实执行认证落一条，重传命中缓存不会走到这里）。
+            // 凭证通过但配额/准入拒绝时记为失败，失败原因区分具体拒绝原因与凭证错误。
             await authLogStore.RecordAsync(
-                ResolveAuthMethod(authenticator),
+                authMethod,
                 client,
                 remoteEndPoint.Address,
                 context.UserName,
                 context.CallingStationId,
-                authResult.Succeeded,
-                authResult.Succeeded ? null : authResult.ReplyMessage,
+                allowed,
+                allowed ? null : quotaRejectMessage ?? authResult.ReplyMessage,
                 cancellationToken);
 
             // 构造响应并缓存，供重传请求直接复用。
-            RadiusPacket response = BuildResponse(request, client, authResult);
+            RadiusPacket response = BuildResponse(request, client, authResult, allowed, authClass, policyAttributes, quotaRejectMessage);
             byte[] responseBytes = response.Encode();
             _responseCache.Store(fingerprint, responseBytes);
             logger.LogDebug("发送 RADIUS 报文（{Packet}）至 {Remote}",
@@ -253,7 +305,7 @@ public sealed class RadiusUdpServer(
         }
     }
 
-    private async Task HandleEapPacketAsync(UdpClient udp, RadiusPacket request, RadiusClient client, IPEndPoint remoteEndPoint, EapSessionManager eapSessionManager, AlphaId.RadiusService.Accounting.IRadiusAuthLogStore authLogStore, CancellationToken cancellationToken)
+    private async Task HandleEapPacketAsync(UdpClient udp, RadiusPacket request, RadiusClient client, IPEndPoint remoteEndPoint, EapSessionManager eapSessionManager, Accounting.IRadiusAuthLogStore authLogStore, Accounting.IRadiusAuthSessionStore authSessionStore, Accounting.IRadiusSubjectResolver subjectResolver, IRadiusQuotaEvaluator quotaEvaluator, CancellationToken cancellationToken)
     {
         // 请求重传去重（RFC 2865 §2.5）：EAP 状态机对重复驱动是非幂等的（TLS 有状态、
         // 内层 MS-CHAPv2 每次随机生成新挑战），故须在驱动状态机之前先查响应缓存，
@@ -275,12 +327,12 @@ public sealed class RadiusUdpServer(
         if (result.Kind == EapRoundKind.Challenge)
         {
             logger.LogDebug("EAP 多轮认证（PEAP）中间轮：对来自 {Remote} 的请求返回 Access-Challenge（分片 {FragmentCount} 片）",
-                remoteEndPoint, AlphaId.Radius.Eap.PeapFragmentation.Fragment(result.EapMessage!).Count);
+                remoteEndPoint, PeapFragmentation.Fragment(result.EapMessage!).Count);
 
             // Access-Challenge + EAP-Message + State。
             // 当 PEAP TLS 数据超过单报文承载能力时，按 RFC 2716 拆成多个 Access-Challenge 分片逐个发送。
             byte[] eapMessage = result.EapMessage!;
-            IReadOnlyList<byte[]> fragments = AlphaId.Radius.Eap.PeapFragmentation.Fragment(eapMessage);
+            IReadOnlyList<byte[]> fragments = PeapFragmentation.Fragment(eapMessage);
 
             var responseBytesList = new List<byte[]>(fragments.Count);
             foreach (byte[] fragment in fragments)
@@ -304,8 +356,55 @@ public sealed class RadiusUdpServer(
         {
             // 最终：Access-Accept（EAP-Success）或 Access-Reject（EAP-Failure）。
             var authResult = result.FinalResult!;
+            string? eapUserName = GetEapUserName(request);
+            string? callingStationId = request.GetString(RadiusAttributeType.CallingStationId);
             logger.LogDebug("EAP 多轮认证（PEAP）最终轮：{Result}（User-Name={UserName}）",
-                authResult.Succeeded ? "成功" : "失败", GetEapUserName(request));
+                authResult.Succeeded ? "成功" : "失败", eapUserName);
+
+            // 配额判定：内层凭证校验通过后再做。
+            string? subjectId = null;
+            IReadOnlyList<RadiusAttribute>? policyAttributes = null;
+            string? quotaRejectMessage = null;
+            if (authResult.Succeeded)
+            {
+                subjectId = await subjectResolver.ResolveAsync(RadiusAuthenticationMethod.Peap, eapUserName, callingStationId, cancellationToken);
+                RadiusQuotaOutcome quotaOutcome = await quotaEvaluator.EvaluateAsync(client, subjectId, cancellationToken);
+                if (quotaOutcome.Allowed)
+                {
+                    policyAttributes = quotaOutcome.Attributes;
+                }
+                else
+                {
+                    quotaRejectMessage = quotaOutcome.ReplyMessage ?? "用量已超出配额";
+                    logger.LogInformation("用户 {UserName}（主体 {SubjectId}）用量超出配额，拒绝接入，NAS={Client}",
+                        eapUserName, subjectId, client.Name);
+                }
+            }
+
+            // 认证准入（并发终端上限）：通过则创建认证会话名额预留并返回下发给 NAS 的 Class。
+            string? authClass = null;
+            if (authResult.Succeeded && quotaRejectMessage == null)
+            {
+                Accounting.RadiusAuthAdmission admission = await authSessionStore.AdmitAsync(
+                    client,
+                    RadiusAuthenticationMethod.Peap,
+                    eapUserName,
+                    callingStationId,
+                    subjectId,
+                    cancellationToken);
+                if (admission.Allowed)
+                {
+                    authClass = admission.AuthClass;
+                }
+                else
+                {
+                    quotaRejectMessage = admission.RejectMessage ?? "并发终端数已达上限。";
+                    logger.LogInformation("用户 {UserName}（主体 {SubjectId}）准入被拒绝：{Reason}，NAS={Client}",
+                        eapUserName, subjectId, quotaRejectMessage, client.Name);
+                }
+            }
+
+            bool allowed = authResult.Succeeded && quotaRejectMessage == null;
             var attributes = new List<RadiusAttribute>();
 
             // 记录认证日志（PEAP 最终轮，每次真实执行认证落一条）。
@@ -313,27 +412,33 @@ public sealed class RadiusUdpServer(
                 RadiusAuthenticationMethod.Peap,
                 client,
                 remoteEndPoint.Address,
-                GetEapUserName(request),
-                request.GetString(RadiusAttributeType.CallingStationId),
-                authResult.Succeeded,
-                authResult.Succeeded ? null : authResult.ReplyMessage,
+                eapUserName,
+                callingStationId,
+                allowed,
+                allowed ? null : quotaRejectMessage ?? authResult.ReplyMessage,
                 cancellationToken);
 
             // EAP 最终消息（Success/Failure）。
-            byte[] eapFinal = authResult.Succeeded
-                ? AlphaId.Radius.Eap.EapMessage.Build(AlphaId.Radius.Eap.EapMessage.CodeSuccess, 0)
-                : AlphaId.Radius.Eap.EapMessage.Build(AlphaId.Radius.Eap.EapMessage.CodeFailure, 0);
+            byte[] eapFinal = allowed
+                ? EapMessage.Build(EapMessage.CodeSuccess, 0)
+                : EapMessage.Build(EapMessage.CodeFailure, 0);
             attributes.AddRange(EapMessage.SplitIntoAttributes(eapFinal));
 
-            // 认证成功时下发 Class，供后续计费报文回传关联（RFC 2865 §5.25）。
-            if (authResult.Succeeded)
+            // 放行时下发 Class（后续计费报文回传关联）与策略/准入附加属性。
+            if (allowed)
             {
-                attributes.Add(new RadiusAttribute(RadiusAttributeType.Class, BuildAuthenticationClass()));
+                attributes.Add(new RadiusAttribute(RadiusAttributeType.Class, authClass!));
                 AddAcctInterimInterval(attributes);
+                if (policyAttributes != null)
+                    attributes.AddRange(policyAttributes);
                 AddMppeKeyAttributes(attributes, authResult, request, client.SharedSecret);
             }
+            else if (quotaRejectMessage != null)
+            {
+                attributes.Add(new RadiusAttribute(RadiusAttributeType.ReplyMessage, quotaRejectMessage));
+            }
 
-            RadiusCode code = authResult.Succeeded ? RadiusCode.AccessAccept : RadiusCode.AccessReject;
+            RadiusCode code = allowed ? RadiusCode.AccessAccept : RadiusCode.AccessReject;
             RadiusPacket response = BuildEapResponse(code, request, attributes, client.SharedSecret);
 
             byte[] responseBytes = response.Encode();
@@ -459,27 +564,38 @@ public sealed class RadiusUdpServer(
         };
     }
 
-    private RadiusPacket BuildResponse(RadiusPacket request, RadiusClient client, RadiusAuthenticationResult authResult)
+    private RadiusPacket BuildResponse(
+        RadiusPacket request,
+        RadiusClient client,
+        RadiusAuthenticationResult authResult,
+        bool allowed,
+        string? authClass,
+        IReadOnlyList<RadiusAttribute>? policyAttributes,
+        string? quotaRejectMessage)
     {
-        RadiusCode code = authResult.Succeeded ? RadiusCode.AccessAccept : RadiusCode.AccessReject;
+        RadiusCode code = allowed ? RadiusCode.AccessAccept : RadiusCode.AccessReject;
 
         var attributes = new List<RadiusAttribute>();
 
-        // 认证成功时下发 Class 属性，承载本次认证的会话标识；NAS 会在后续 Accounting-Request
+        // 放行时下发 Class 属性，承载本次认证的会话标识；NAS 会在后续 Accounting-Request
         // 中按 RFC 2865 §5.25 原样回传该 Class，从而把计费记录关联到本次认证。
-        if (authResult.Succeeded)
+        // 同时下发策略附加属性（Session-Timeout 兜底、超限后的限速 / 仅留认证页属性）。
+        if (allowed && authClass != null)
         {
-            attributes.Add(new RadiusAttribute(RadiusAttributeType.Class, BuildAuthenticationClass()));
+            attributes.Add(new RadiusAttribute(RadiusAttributeType.Class, authClass));
             AddAcctInterimInterval(attributes);
+            if (policyAttributes != null)
+                attributes.AddRange(policyAttributes);
             AddMppeKeyAttributes(attributes, authResult, request, client.SharedSecret);
         }
 
-        // 回复消息。
-        if (authResult.ReplyMessage != null)
-            attributes.Add(new RadiusAttribute(RadiusAttributeType.ReplyMessage, authResult.ReplyMessage));
+        // 回复消息：凭证失败 / 客户端策略拒绝用认证结果消息，配额拒绝用配额消息。
+        string? replyMessage = quotaRejectMessage ?? authResult.ReplyMessage;
+        if (replyMessage != null)
+            attributes.Add(new RadiusAttribute(RadiusAttributeType.ReplyMessage, replyMessage));
 
-        // MS-CHAPv2 成功/错误载荷（经 Vendor-Specific，Vendor-Id=311 承载）。
-        if (authResult.MsChapSuccess != null)
+        // MS-CHAPv2 成功载荷仅在放行时下发（经 Vendor-Specific，Vendor-Id=311 承载）。
+        if (allowed && authResult.MsChapSuccess != null)
             attributes.Add(BuildMsChapVendorAttribute(MsChapVendorTypes.MsChapSuccess, authResult.MsChapSuccess));
 
         // 计算响应认证器。
@@ -488,15 +604,6 @@ public sealed class RadiusUdpServer(
 
         return new RadiusPacket(code, request.Identifier, responseAuthenticator, attributes);
     }
-
-    /// <summary>
-    /// 生成一个认证会话标识（Class 属性值），用于在认证成功时下发、并在计费报文中回传关联。
-    /// </summary>
-    /// <remarks>
-    /// 采用带前缀的 GUID（无连字符小写十六进制），保证全局唯一且可辨识来源。
-    /// 该标识同时是未来「认证会话表」的潜在关联键。
-    /// </remarks>
-    private static string BuildAuthenticationClass() => $"auth-{Guid.NewGuid():N}";
 
     /// <summary>
     /// 认证成功时，若配置了计费更新间隔，则下发 Acct-Interim-Interval 属性（RFC 2869 §5.28），

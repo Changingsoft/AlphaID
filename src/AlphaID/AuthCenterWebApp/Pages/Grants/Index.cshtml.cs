@@ -33,7 +33,7 @@ public class Index(
             Client? client = await clients.FindClientByIdAsync(grant.ClientId);
             if (client != null)
             {
-                Duende.IdentityServer.Models.Resources? resources =
+                Resources? resources =
                     await resourceStore.FindResourcesByScopeAsync(grant.Scopes);
 
                 var item = new GrantViewModel

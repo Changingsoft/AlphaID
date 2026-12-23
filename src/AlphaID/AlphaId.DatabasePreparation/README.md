@@ -18,7 +18,7 @@ DatabasePreparation（通用抽象，零业务依赖）
         │ ProjectReference
         │
 AlphaId.DatabasePreparation（本工程 = 策略）
-  策略：八个 DbContext、内置数据、样例数据
+  策略：九个 DbContext、内置数据、样例数据
         ▲
         ├── DatabaseTool
         └── IntegrationTestUtilities
@@ -30,10 +30,10 @@ AlphaId.DatabasePreparation（本工程 = 策略）
 
 `AddAlphaIdDatabasePreparation(services, connectionString)` 一句话完成：
 
-1. 装配六个自有上下文（经 `AddAlphaIdPlatform().AddEntityFramework(...)`）；
+1. 装配七个自有上下文（身份库、平台库、管理库、目录登录库、实名库、审计日志库、RADIUS 库，经 `AddAlphaIdPlatform().AddEntityFramework(...)` 及各自注册）；
 2. 装配 IdentityServer 的配置库与授权库；
-3. 为八个上下文各注册一个 `IDatabaseInitializer`——
-   `ConfigurationDbContext` 负责补齐内置数据，三个库负责灌样例数据，其余四个只参与删库与迁移；
+3. 为九个上下文各注册一个 `IDatabaseInitializer`——
+   `ConfigurationDbContext` 负责补齐内置数据，身份库、平台库、管理库（`OperationalDbContext`）三个库负责灌样例数据，其余五个（`PersistedGrantDbContext`、`RadiusDbContext`、`DirectoryLogonDbContext`、`RealNameDbContext`、`LoggingDbContext`）只参与删库与迁移；
 4. 注册 `DatabasePreparationExecutor`。
 
 `DatabaseTool` 与集成测试都只调用这一个入口，因此两者的建库流程不可能长偏。
@@ -63,7 +63,7 @@ services.AddScoped<IDatabaseInitializer>(sp => new DbContextInitializer<NewDbCon
 
 | 位置 | 内容 |
 |---|---|
-| `AlphaId.EntityFramework/Migrations/` | 八个上下文的 EF 迁移（与 DbContext 同程序集） |
+| `AlphaId.EntityFramework/Migrations/` | 九个上下文的 EF 迁移（与 DbContext 同程序集） |
 | `AlphaId.EntityFramework/InitData/` | IdentityServer 内置数据的定义与幂等写入 |
 | `AlphaId.TestingData/` | 样例数据，仅开发调试与集成测试使用 |
-| `AlphaId.EntityFramework/AlphaIdSqlServerOptionsExtensions.cs` | 八处 `UseSqlServer` 收敛到一处 |
+| `AlphaId.EntityFramework/AlphaIdSqlServerOptionsExtensions.cs` | 数据库准备/迁移装配中各上下文的 `UseSqlServer` 配置收敛到一处 |

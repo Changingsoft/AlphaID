@@ -56,6 +56,7 @@ public class IndexModel(RadiusDbContext context) : PageModel
                 Name = d.Name,
                 Enabled = d.Enabled,
                 Owner = d.Owner,
+                SubjectId = d.SubjectId,
                 WhenChanged = d.WhenChanged,
             })
             .ToListAsync(cancellationToken);
@@ -72,6 +73,8 @@ public class IndexModel(RadiusDbContext context) : PageModel
         public bool Enabled { get; set; }
 
         public string? Owner { get; set; }
+
+        public string? SubjectId { get; set; }
 
         public DateTimeOffset WhenChanged { get; set; }
     }

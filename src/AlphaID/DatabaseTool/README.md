@@ -90,8 +90,8 @@ Alpha ID 数据库迁移工具。用于初始化数据库，升级迁移数据�
 2. 迁移必须早于任何数据写入，否则表还不存在；
 3. 内置数据必须早于样例数据——样例数据往往引用内置数据里的记录。
 
-装配在 `AlphaId.DatabasePreparation/AlphaIdDatabasePreparation.cs`：它注册八个 `DbContext`
-（六个自有上下文 + IdentityServer 的配置库与授权库）以及对应的 `IDatabaseInitializer`。
+装配在 `AlphaId.DatabasePreparation/AlphaIdDatabasePreparation.cs`：它注册九个 `DbContext`
+（七个自有上下文：身份库、平台库、管理库、目录登录库、实名库、审计日志库、RADIUS 库，加上 IdentityServer 的配置库与授权库）以及对应的 `IDatabaseInitializer`。
 新增一个 `DbContext` 只需在那里加一个初始化单元，工具与集成测试**同时**获得它，不必改动任何一方。
 
 ### 2.1.1 内置数据的位置
@@ -171,7 +171,7 @@ dotnet tool update --global dotnet-ef
 由于 `AlphaId.EntityFramework` 多目标（`net8.0;net10.0`），`dotnet ef` 还必须显式指定 `--framework`；
 并用 `--startup-project` 指向 `DatabaseTool`——类库不能作为启动工程，由本工具提供各 `DbContext` 的装配与连接字符串。
 
-`AlphaId.EntityFramework/Add-Migrations.ps1` 保存了同一份 `DbContext` → 输出目录 映射，可一次性生成全部 8 条迁移，无需逐条输入：
+`AlphaId.EntityFramework/Add-Migrations.ps1` 保存了同一份 `DbContext` → 输出目录 映射，可一次性生成全部 9 条迁移，无需逐条输入：
 
 ``` powershell
 .\Add-Migrations.ps1 <Migration Title>
@@ -218,5 +218,8 @@ dotnet ef migrations list --context AlphaIdDbContext --project ../AlphaId.Entity
 options.UseAlphaIdSqlServer(connectionString);
 ```
 
-它统一指定迁移程序集与 NTS 拓扑扩展。八个上下文必须给出完全一致的配置——
+它统一指定迁移程序集与 NTS 拓扑扩展。数据库准备/迁移装配中的各上下文必须给出完全一致的配置——
 少一处的 `MigrationsAssembly` 或 `UseNetTopologySuite`，那个上下文就会静默地迁移出与别人不同的 schema。
+（Web 应用运行时的 DbContext 注册不执行迁移，可直接使用 `UseSqlServer`。）
+
+连接字符串不要包含 `MultipleActiveResultSets=True`：EF Core 不需要 MARS，开启后显式事务中的 `SaveChanges` 会触发 Savepoints 警告并失去自动回滚保护。

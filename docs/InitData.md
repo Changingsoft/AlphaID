@@ -32,10 +32,10 @@ Alpha ID 正常工作需要一些内置数据。没有系统工具支持编辑�
 |Name|Client ID|Grant Types|PKCE|Redirect URIs|Scopes|Description|
 |---|---|---|---|---|---|---|
 |AlphaID Management Center|d70700eb-c4d8-4742-a79a-6ecf2064b27c|authorization_code, client_credentials, password|是|https://localhost:49728/signin-oidc|openid, profile, public|Used for current web application.|
-|AlphaID AuthCenter Swagger UI|43670b09-b161-46ca-b59a-c0fbde526394|authorization_code|是|https://localhost:49726/api-docs/oauth2-redirect.html、https://oauth.pstmn.io/v1/callback|openid, profile, membership|AuthCenter 的 Swagger UI 使用。|
+|AlphaID AuthCenter Swagger UI|43670b09-b161-46ca-b59a-c0fbde526394|authorization_code|是|https://localhost:49726/api-docs/oauth2-redirect.html、https://oauth.pstmn.io/v1/callback|openid, profile, membership|AuthCenter 的 Swagger UI 使用（密钥配置在 `AuthCenterWebApp/appsettings.Development.json` 的 `SwaggerOauthOptions` 节）。|
 
 客户端的 `ClientSecret` 以 `base64(SHA256(明文))` 形式存储。两处明文分别配置在
-`AdminWebApp/appsettings.json` 的 `OidcClient` 节与 `AuthCenterWebApp/appsettings.Development.json` 的 `Swagger` 节。
+`AdminWebApp/appsettings.json` 的 `OidcClient` 节与 `AuthCenterWebApp/appsettings.Development.json` 的 `SwaggerOauthOptions` 节。
 
 > `AlphaIdWebAPI` 使用的客户端（`5aa8bed6-4f57-47ac-82e9-08b5874c64e3`）**不属于内置数据**：
 > 它从未出现在历史脚本中，而是通过管理界面创建的，属于「部署时配置」。

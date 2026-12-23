@@ -23,11 +23,11 @@
                     </div>
                     <div class="datagrid-item">
                         <div class="datagrid-title">Accepted at</div>
-                        <div class="datagrid-content">@authentication.ValidatedAt</div>
+                        <div class="datagrid-content">@Html.DisplayFor(m => authentication.ValidatedAt, "DateTimeOffset")</div>
                     </div>
                     <div class="datagrid-item">
                         <div class="datagrid-title">Expires at</div>
-                        <div class="datagrid-content">@authentication.ExpiresAt</div>
+                        <div class="datagrid-content">@Html.DisplayFor(m => authentication.ExpiresAt, "DateTimeOffset")</div>
                     </div>
                     <div class="datagrid-item">
                         <div class="datagrid-title">Passed by</div>

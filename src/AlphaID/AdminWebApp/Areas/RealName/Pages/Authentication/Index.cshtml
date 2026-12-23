@@ -16,7 +16,7 @@
             </div>
             <div class="datagrid-item">
                 <div class="datagrid-title">@L["Validated At"]</div>
-                <div class="datagrid-content">@Model.Data.ValidatedAt</div>
+                <div class="datagrid-content">@Html.DisplayFor(m => m.Data.ValidatedAt, "DateTimeOffset")</div>
             </div>
             <div class="datagrid-item">
                 <div class="datagrid-title">@L["Validated By"]</div>

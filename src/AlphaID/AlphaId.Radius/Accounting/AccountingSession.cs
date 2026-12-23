@@ -32,7 +32,9 @@ public class AccountingSession
     /// </summary>
     /// <param name="request">计费请求上下文。</param>
     /// <param name="nasIpAddress">发起请求的 NAS 客户端来源 IP（报文套接字源地址）。</param>
-    public AccountingSession(RadiusAccountingRequest request, IPAddress nasIpAddress)
+    /// <param name="clientId">NAS 客户端标识；未知时为 null。</param>
+    /// <param name="radiusSessionId">对应的会话聚合记录标识；尚未归并时为 null。</param>
+    public AccountingSession(RadiusAccountingRequest request, IPAddress nasIpAddress, int? clientId = null, long? radiusSessionId = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(nasIpAddress);
@@ -56,6 +58,8 @@ public class AccountingSession
         NasIpAddress = request.NasIpAddress ?? nasIpAddress;
         NasSourceIpAddress = nasIpAddress;
         SessionClass = request.SessionClass;
+        ClientId = clientId;
+        RadiusSessionId = radiusSessionId;
         WhenRecorded = DateTimeOffset.UtcNow;
     }
 
@@ -112,6 +116,12 @@ public class AccountingSession
 
     /// <summary>认证时下发的 Class 属性值，用于关联认证会话（RFC 2865 §5.25）。</summary>
     public string? SessionClass { get; protected set; }
+
+    /// <summary>NAS 客户端标识（<see cref="RadiusClient.Id"/>）；历史记录可能为 null。</summary>
+    public int? ClientId { get; protected set; }
+
+    /// <summary>对应的会话聚合记录标识（<see cref="RadiusSession.Id"/>）；无法归并时为 null。</summary>
+    public long? RadiusSessionId { get; protected set; }
 
     /// <summary>记录写入时间（UTC）。</summary>
     public DateTimeOffset WhenRecorded { get; protected set; }

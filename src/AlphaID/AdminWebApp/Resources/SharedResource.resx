@@ -667,4 +667,142 @@
   <data name="Device saved." xml:space="preserve">
 	<value>Device saved.</value>
   </data>
+  <data name="Validate_Range" xml:space="preserve">
+	<value>The value of {0} must be between {1} and {2}.</value>
+  </data>
+  <data name="Validate_SubjectQuotaPolicyExists" xml:space="preserve">
+	<value>A quota policy for this subject already exists.</value>
+  </data>
+  <data name="Quota policy saved." xml:space="preserve">
+	<value>Quota policy saved.</value>
+  </data>
+  <data name="Disconnect succeeded." xml:space="preserve">
+	<value>Disconnect succeeded.</value>
+  </data>
+  <data name="Disconnect failed: {0}" xml:space="preserve">
+	<value>Disconnect failed: {0}</value>
+  </data>
+  <data name="Validate_SubjectNotExists" xml:space="preserve">
+	<value>The subject does not exist.</value>
+  </data>
+  <data name="Quota policy removed." xml:space="preserve">
+	<value>Quota policy removed.</value>
+  </data>
+  <data name="Duration_Day" xml:space="preserve">
+	<value>d</value>
+  </data>
+  <data name="Duration_Hour" xml:space="preserve">
+	<value>h</value>
+  </data>
+  <data name="Duration_Minute" xml:space="preserve">
+	<value>min</value>
+  </data>
+  <data name="Duration_Second" xml:space="preserve">
+	<value>s</value>
+  </data>
+  <data name="Enum_QuotaAction_Reject" xml:space="preserve">
+	<value>Reject</value>
+  </data>
+  <data name="Enum_QuotaAction_Throttle" xml:space="preserve">
+	<value>Throttle</value>
+  </data>
+  <data name="Enum_QuotaAction_PortalOnly" xml:space="preserve">
+	<value>Portal only</value>
+  </data>
+  <data name="Enum_ThrottleMode_None" xml:space="preserve">
+	<value>None</value>
+  </data>
+  <data name="Enum_ThrottleMode_FilterId" xml:space="preserve">
+	<value>Filter-Id</value>
+  </data>
+  <data name="Enum_PortalMode_None" xml:space="preserve">
+	<value>None</value>
+  </data>
+  <data name="Enum_PortalMode_FilterId" xml:space="preserve">
+	<value>Filter-Id</value>
+  </data>
+  <data name="Enum_PortalMode_DynamicVlan" xml:space="preserve">
+	<value>Dynamic VLAN</value>
+  </data>
+  <data name="Enum_PortalMode_CiscoUrlRedirect" xml:space="preserve">
+	<value>Cisco URL redirect</value>
+  </data>
+  <data name="Enum_RadiusEnforcementKind_Disconnect" xml:space="preserve">
+	<value>Disconnect</value>
+  </data>
+  <data name="Enum_RadiusEnforcementKind_CoaUpdate" xml:space="preserve">
+	<value>CoA update</value>
+  </data>
+  <data name="Enum_RadiusEnforcementKind_ManualDisconnect" xml:space="preserve">
+	<value>Manual disconnect</value>
+  </data>
+  <data name="Enum_RadiusSessionStatus_Online" xml:space="preserve">
+	<value>Online</value>
+  </data>
+  <data name="Enum_RadiusSessionStatus_Closed" xml:space="preserve">
+	<value>Closed</value>
+  </data>
+  <data name="Enum_RadiusSessionStatus_Stale" xml:space="preserve">
+	<value>Stale</value>
+  </data>
+  <data name="Session is no longer online." xml:space="preserve">
+	<value>Session is no longer online.</value>
+  </data>
+  <data name="NAS client for the session does not exist." xml:space="preserve">
+	<value>NAS client for the session does not exist.</value>
+  </data>
+  <data name="The NAS client does not support CoA; it cannot be disconnected remotely." xml:space="preserve">
+	<value>The NAS client does not support CoA; it cannot be disconnected remotely.</value>
+  </data>
+  <data name="Unable to determine the NAS address." xml:space="preserve">
+	<value>Unable to determine the NAS address.</value>
+  </data>
+  <data name="Subject" xml:space="preserve">
+	<value>Subject</value>
+  </data>
+  <data name="Action" xml:space="preserve">
+	<value>Action</value>
+  </data>
+  <data name="Uplink quota (bytes)" xml:space="preserve">
+	<value>Uplink quota (bytes)</value>
+  </data>
+  <data name="Downlink quota (bytes)" xml:space="preserve">
+	<value>Downlink quota (bytes)</value>
+  </data>
+  <data name="Max concurrent terminals" xml:space="preserve">
+	<value>Max concurrent terminals</value>
+  </data>
+  <data name="Throttle Filter-Id" xml:space="preserve">
+	<value>Throttle Filter-Id</value>
+  </data>
+  <data name="Portal Filter-Id" xml:space="preserve">
+	<value>Portal Filter-Id</value>
+  </data>
+  <data name="Portal VLAN ID" xml:space="preserve">
+	<value>Portal VLAN ID</value>
+  </data>
+  <data name="Portal URL" xml:space="preserve">
+	<value>Portal URL</value>
+  </data>
+  <data name="Throttle mode" xml:space="preserve">
+	<value>Throttle mode</value>
+  </data>
+  <data name="Portal mode" xml:space="preserve">
+	<value>Portal mode</value>
+  </data>
+  <data name="CoA support" xml:space="preserve">
+	<value>CoA support</value>
+  </data>
+  <data name="CoA port" xml:space="preserve">
+	<value>CoA port</value>
+  </data>
+  <data name="CoA shared secret" xml:space="preserve">
+	<value>CoA shared secret</value>
+  </data>
+  <data name="Kind" xml:space="preserve">
+	<value>Kind</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+	<value>Status</value>
+  </data>
 </root>

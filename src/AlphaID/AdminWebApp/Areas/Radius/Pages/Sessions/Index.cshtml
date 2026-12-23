@@ -1,0 +1,119 @@
+@page
+@model AdminWebApp.Areas.Radius.Pages.Sessions.IndexModel
+@using AlphaId.Radius.Accounting
+@using AdminWebApp
+@{
+    ViewBag.Title = L["Sessions"].Value;
+}
+@section Breadcrumb
+{
+    <li class="breadcrumb-item">
+        <a asp-page="/Sessions/Index">@L["Sessions"]</a>
+    </li>
+}
+@section PageHeader
+{
+    <h1>@L["Sessions"]</h1>
+}
+
+@if (!string.IsNullOrEmpty(Model.ResultMessage))
+{
+    <div class="alert alert-info">@Model.ResultMessage</div>
+}
+
+<div class="card">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end mb-3">
+            <div class="col-auto">
+                <label asp-for="UserName" class="form-label"></label>
+                <input asp-for="UserName" class="form-control"/>
+            </div>
+            <div class="col-auto">
+                <label asp-for="CallingStationId" class="form-label"></label>
+                <input asp-for="CallingStationId" class="form-control"/>
+            </div>
+            <div class="col-auto">
+                <label asp-for="Status" class="form-label"></label>
+                <select asp-for="Status" class="form-select" asp-items="SL.LocalizedEnumSelectList<RadiusSessionStatus>()">
+                    <option value="">@L["All"]</option>
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">@SL["Search"]</button>
+                <a asp-page="Index" class="btn btn-link">@SL["Reset"]</a>
+            </div>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                <tr>
+                    <th>@L["Status"]</th>
+                    <th>@L["User name"]</th>
+                    <th>@L["Subject"]</th>
+                    <th>@L["MAC address"]</th>
+                    <th>@L["NAS IP"]</th>
+                    <th>@L["Framed IP"]</th>
+                    <th>@L["Session ID"]</th>
+                    <th>@L["Started at"]</th>
+                    <th>@L["Last seen at"]</th>
+                    <th>@L["Duration"]</th>
+                    <th>@L["Input"]</th>
+                    <th>@L["Output"]</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var session in Model.Sessions)
+                {
+                    <tr>
+                        <td>@SL.LocalizedText(session.Status)</td>
+                        <td>@session.UserName</td>
+                        <td class="text-muted small">@session.SubjectId</td>
+                        <td>@session.CallingStationId</td>
+                        <td>@session.NasIpAddress</td>
+                        <td>@session.FramedIpAddress</td>
+                        <td>@session.AcctSessionId</td>
+                        <td>@Html.DisplayFor(x => session.StartedAt, "DateTimeOffset")</td>
+                        <td>@Html.DisplayFor(x => session.LastSeenAt, "DateTimeOffset")</td>
+                        <td>@Html.DisplayFor(x => session.SessionTime, "Duration")</td>
+                        <td>@Html.DisplayFor(x => session.InputOctets, "ByteSize")</td>
+                        <td>@Html.DisplayFor(x => session.OutputOctets, "ByteSize")</td>
+                        <td>
+                            @if (session.Status == RadiusSessionStatus.Online)
+                            {
+                                <form method="post" asp-page-handler="Disconnect" asp-route-anchor="@session.Id" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">@L["Disconnect"]</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav>
+                <ul class="pagination">
+                    @for (int i = 1; i <= Model.TotalPages; i++)
+                    {
+                        <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                            <a class="page-link" asp-page="Index"
+                               asp-route-pagenumber="@i"
+                               asp-route-username="@Model.UserName"
+                               asp-route-callingstationid="@Model.CallingStationId"
+                               asp-route-status="@Model.Status">@i</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        }
+
+        @if (Model.TotalCount == 0)
+        {
+            <p class="text-muted">@L["No records"]</p>
+        }
+    </div>
+</div>

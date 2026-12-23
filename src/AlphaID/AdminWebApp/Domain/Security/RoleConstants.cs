@@ -25,8 +25,4 @@ public class RoleConstants
     /// </summary>
     public static Role AdministratorsRole => Roles.First(p => p.Name == "Administrators");
 
-    /// <summary>
-    /// 应用程序管理角色。
-    /// </summary>
-    public static Role ApplicationAdminRole => Roles.First(p => p.Name == "ApplicationAdmin");
 }

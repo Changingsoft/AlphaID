@@ -72,6 +72,21 @@ public sealed partial class MacAuthenticator(IMacAuthenticator macAuthenticator)
         return mac.Replace(":", "").Replace("-", "").Replace(".", "").ToLowerInvariant();
     }
 
+    /// <summary>
+    /// 尝试把输入解析为合法 MAC 地址并归一化；不是合法 MAC 时返回 <c>false</c>。
+    /// </summary>
+    /// <param name="value">待解析文本（如 <c>AA:BB:CC:DD:EE:FF</c>）。</param>
+    /// <param name="normalized">归一化结果（小写无分隔符）。</param>
+    public static bool TryNormalizeMac(string? value, out string normalized)
+    {
+        normalized = string.Empty;
+        if (string.IsNullOrWhiteSpace(value) || !MacRegex().IsMatch(value))
+            return false;
+
+        normalized = NormalizeMac(value);
+        return true;
+    }
+
     [GeneratedRegex(@"^[0-9A-Fa-f]{2}([:-]?)[0-9A-Fa-f]{2}(\1[0-9A-Fa-f]{2}){4}$")]
     private static partial Regex MacRegex();
 }

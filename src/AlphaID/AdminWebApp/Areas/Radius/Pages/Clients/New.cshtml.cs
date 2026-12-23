@@ -1,4 +1,5 @@
 using AlphaId.Radius.Authentication;
+using AlphaId.Radius.Quota;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
 using System.ComponentModel.DataAnnotations;
@@ -38,6 +39,11 @@ public class NewModel(RadiusDbContext context, IStringLocalizer<SharedResource> 
         var client = new RadiusClient(Input.Name, Input.IpAddress, Input.SharedSecret)
         {
             AllowedAuthenticationMethods = BuildMethodFlags(),
+            ThrottleMode = Input.ThrottleMode,
+            PortalMode = Input.PortalMode,
+            SupportsCoA = Input.SupportsCoA,
+            CoAPort = Input.CoAPort,
+            CoASharedSecret = string.IsNullOrWhiteSpace(Input.CoASharedSecret) ? null : Input.CoASharedSecret,
             Remark = Input.Remark,
         };
 
@@ -109,6 +115,24 @@ public class NewModel(RadiusDbContext context, IStringLocalizer<SharedResource> 
 
         [Display(Name = "Allow MAB")]
         public bool AllowMab { get; set; }
+
+        [Display(Name = "Throttle mode")]
+        public ThrottleMode ThrottleMode { get; set; }
+
+        [Display(Name = "Portal mode")]
+        public PortalMode PortalMode { get; set; }
+
+        [Display(Name = "CoA support")]
+        public bool SupportsCoA { get; set; }
+
+        [Display(Name = "CoA port")]
+        [Range(1, 65535, ErrorMessage = "Validate_Range")]
+        public int CoAPort { get; set; } = 3799;
+
+        [Display(Name = "CoA shared secret")]
+        [StringLength(256, ErrorMessage = "Validate_StringLength")]
+        [DataType(DataType.Password)]
+        public string? CoASharedSecret { get; set; }
 
         [Display(Name = "Remark")]
         [StringLength(200, ErrorMessage = "Validate_StringLength")]

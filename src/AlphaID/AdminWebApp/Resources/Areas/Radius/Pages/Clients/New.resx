@@ -115,4 +115,19 @@
   <data name="Cancel" xml:space="preserve">
 	<value>Cancel</value>
   </data>
+  <data name="Throttle mode" xml:space="preserve">
+	<value>Throttle mode</value>
+  </data>
+  <data name="Portal mode" xml:space="preserve">
+	<value>Portal mode</value>
+  </data>
+  <data name="CoA support" xml:space="preserve">
+	<value>CoA support</value>
+  </data>
+  <data name="CoA port" xml:space="preserve">
+	<value>CoA port</value>
+  </data>
+  <data name="CoA shared secret" xml:space="preserve">
+	<value>CoA shared secret</value>
+  </data>
 </root>

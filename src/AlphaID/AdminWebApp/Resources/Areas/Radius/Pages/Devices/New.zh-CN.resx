@@ -132,4 +132,7 @@
   <data name="Cancel" xml:space="preserve">
 	<value>取消</value>
   </data>
+  <data name="Subject" xml:space="preserve">
+	<value>主体</value>
+  </data>
 </root>

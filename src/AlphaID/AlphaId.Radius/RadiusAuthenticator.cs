@@ -70,24 +70,16 @@ public static class RadiusAuthenticator
     }
 
     /// <summary>
-    /// 计算 Accounting-Request 报文的认证器（RFC 2866 §3）。
+    /// 计算「请求认证器字段为 MD5 摘要」类请求报文的认证器：RFC 2866 的 Accounting-Request
+    /// 与 RFC 5176 的 Disconnect-Request / CoA-Request 使用同一公式：
+    /// <c>MD5(Code + Identifier + Length + 16 字节零 + Attributes + SharedSecret)</c>。
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Accounting-Request 的认证器与 Access-Request 不同：它不是随机数，而是
-    /// <c>MD5(Code + Identifier + Length + 16 字节零 + Attributes + SharedSecret)</c>，
-    /// 其中「16 字节零」对应报文头中认证器字段的位置（计算时置零）。
-    /// </para>
-    /// <para>
-    /// Accounting-Response 的认证器则是请求认证器的原样回显（见
-    /// <see cref="ComputeAccountingResponse"/>），因此这里无需为响应单独计算。
-    /// </para>
-    /// </remarks>
+    /// <param name="code">报文类型（AccountingRequest / DisconnectRequest / CoaRequest）。</param>
     /// <param name="identifier">报文标识。</param>
-    /// <param name="attributes">Accounting-Request 携带的全部属性。</param>
+    /// <param name="attributes">请求携带的全部属性。</param>
     /// <param name="sharedSecret">共享密钥。</param>
-    /// <returns>16 字节的 Accounting-Request 认证器。</returns>
-    public static byte[] ComputeAccountingRequest(byte identifier,
+    public static byte[] ComputeRequestAuthenticator(RadiusCode code,
+        byte identifier,
         IReadOnlyList<RadiusAttribute> attributes,
         string sharedSecret)
     {
@@ -97,7 +89,7 @@ public static class RadiusAuthenticator
         var buffer = new byte[packetLength + Encoding.UTF8.GetByteCount(sharedSecret)];
         int offset = 0;
 
-        buffer[offset++] = (byte)RadiusCode.AccountingRequest;
+        buffer[offset++] = (byte)code;
         buffer[offset++] = identifier;
         buffer[offset++] = (byte)(packetLength >> 8);
         buffer[offset++] = (byte)(packetLength & 0xFF);
@@ -118,6 +110,29 @@ public static class RadiusAuthenticator
     }
 
     /// <summary>
+    /// 计算 Accounting-Request 报文的认证器（RFC 2866 §3）。
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Accounting-Request 的认证器与 Access-Request 不同：它不是随机数，而是
+    /// <c>MD5(Code + Identifier + Length + 16 字节零 + Attributes + SharedSecret)</c>，
+    /// 其中「16 字节零」对应报文头中认证器字段的位置（计算时置零）。
+    /// </para>
+    /// <para>
+    /// Accounting-Response 的认证器则是请求认证器的原样回显（见
+    /// <see cref="ComputeAccountingResponse"/>），因此这里无需为响应单独计算。
+    /// </para>
+    /// </remarks>
+    /// <param name="identifier">报文标识。</param>
+    /// <param name="attributes">Accounting-Request 携带的全部属性。</param>
+    /// <param name="sharedSecret">共享密钥。</param>
+    /// <returns>16 字节的 Accounting-Request 认证器。</returns>
+    public static byte[] ComputeAccountingRequest(byte identifier,
+        IReadOnlyList<RadiusAttribute> attributes,
+        string sharedSecret)
+        => ComputeRequestAuthenticator(RadiusCode.AccountingRequest, identifier, attributes, sharedSecret);
+
+    /// <summary>
     /// 校验 Accounting-Request 的认证器是否正确（RFC 2866 §3）。
     /// </summary>
     public static bool VerifyAccountingRequest(byte identifier,
@@ -133,16 +148,36 @@ public static class RadiusAuthenticator
     }
 
     /// <summary>
-    /// 计算 Accounting-Response 的认证器（RFC 2866 §4.1：请求认证器的原样回显）。
+    /// 计算 Accounting-Response 的认证器（RFC 2866 §4.1）。
     /// </summary>
     /// <remarks>
-    /// Accounting-Response 的 Authenticator 字段直接复制自对应 Accounting-Request 的 Authenticator，
-    /// 无需重新计算 MD5。本方法提供语义明确的封装，便于调用方理解。
+    /// <para>
+    /// 与 Access-Accept 等响应报文相同：
+    /// <c>MD5(Code + Identifier + Length + RequestAuthenticator + Attributes + SharedSecret)</c>，
+    /// 其中 <c>RequestAuthenticator</c> 取自对应 Accounting-Request 的 Authenticator 字段，
+    /// <c>Attributes</c> 为响应报文自身的属性（通常为空）。
+    /// </para>
+    /// <para>
+    /// 注意：不是把请求认证器原样复制到响应中——那样 NAS 计算的响应认证器会与服务端不一致，
+    /// 从而丢弃响应并持续重传同一计费请求。
+    /// </para>
     /// </remarks>
+    /// <param name="identifier">报文标识（与请求一致）。</param>
     /// <param name="requestAuthenticator">Accounting-Request 的 16 字节认证器。</param>
-    /// <returns>Accounting-Response 的认证器（与请求认证器相同）。</returns>
-    public static byte[] ComputeAccountingResponse(ReadOnlySpan<byte> requestAuthenticator)
-        => requestAuthenticator.ToArray();
+    /// <param name="sharedSecret">共享密钥。</param>
+    /// <param name="attributes">Accounting-Response 携带的属性；无属性时为 <c>null</c>。</param>
+    /// <returns>16 字节的响应认证器。</returns>
+    public static byte[] ComputeAccountingResponse(
+        byte identifier,
+        ReadOnlySpan<byte> requestAuthenticator,
+        string sharedSecret,
+        IReadOnlyList<RadiusAttribute>? attributes = null)
+        => ComputeResponse(
+            RadiusCode.AccountingResponse,
+            identifier,
+            requestAuthenticator,
+            attributes ?? [],
+            sharedSecret);
 
     /// <summary>
     /// 计算 EAP 报文要求的 Message-Authenticator（RFC 3579）。

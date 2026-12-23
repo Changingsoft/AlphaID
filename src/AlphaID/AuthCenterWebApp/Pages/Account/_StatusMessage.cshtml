@@ -1,17 +1,17 @@
-﻿@model string?
+@model string?
 
 @if (!string.IsNullOrEmpty(Model))
 {
     @* Status messages are localized strings; do not infer severity from an
        English-only "Error" prefix, otherwise Chinese errors render green. *@
     var message = Model!;
-    var isError = message.StartsWith("Error", System.StringComparison.OrdinalIgnoreCase)
-                  || message.Contains("错误", System.StringComparison.Ordinal)
-                  || message.Contains("失败", System.StringComparison.Ordinal)
-                  || message.StartsWith("未", System.StringComparison.Ordinal)
-                  || message.StartsWith("没有", System.StringComparison.Ordinal)
-                  || message.Contains("was not ", System.StringComparison.OrdinalIgnoreCase)
-                  || message.Contains("could not ", System.StringComparison.OrdinalIgnoreCase);
+    var isError = message.StartsWith("Error", StringComparison.OrdinalIgnoreCase)
+                  || message.Contains("错误", StringComparison.Ordinal)
+                  || message.Contains("失败", StringComparison.Ordinal)
+                  || message.StartsWith("未", StringComparison.Ordinal)
+                  || message.StartsWith("没有", StringComparison.Ordinal)
+                  || message.Contains("was not ", StringComparison.OrdinalIgnoreCase)
+                  || message.Contains("could not ", StringComparison.OrdinalIgnoreCase);
     <div class="alert alert-@(isError ? "danger" : "success") alert-dismissible" role="alert" aria-live="polite">
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label='@(SL["Close"].Value)'></button>
         @Model

@@ -41,8 +41,8 @@
                 <tr>
                     <th>@L["Subject"]</th>
                     <th>@L["Enabled"]</th>
-                    <th>@L["Uplink quota (bytes)"]</th>
-                    <th>@L["Downlink quota (bytes)"]</th>
+                    <th>@L["Uplink quota"]</th>
+                    <th>@L["Downlink quota"]</th>
                     <th>@L["Action"]</th>
                     <th>@L["Max concurrent terminals"]</th>
                     <th>@L["Changed at"]</th>
@@ -57,8 +57,26 @@
                             <a asp-area="UserManagement" asp-page="/Detail/Radius" asp-route-anchor="@policy.SubjectId">@policy.SubjectId</a>
                         </td>
                         <td>@(policy.Enabled ? L["Yes"] : L["No"])</td>
-                        <td>@(policy.UplinkQuotaBytes?.ToString() ?? L["Unlimited"].Value)</td>
-                        <td>@(policy.DownlinkQuotaBytes?.ToString() ?? L["Unlimited"].Value)</td>
+                        <td>
+                            @if (policy.UplinkQuotaBytes.HasValue)
+                            {
+                                @Html.DisplayFor(x => policy.UplinkQuotaBytes, "ByteSize")
+                            }
+                            else
+                            {
+                                @L["Unlimited"]
+                            }
+                        </td>
+                        <td>
+                            @if (policy.DownlinkQuotaBytes.HasValue)
+                            {
+                                @Html.DisplayFor(x => policy.DownlinkQuotaBytes, "ByteSize")
+                            }
+                            else
+                            {
+                                @L["Unlimited"]
+                            }
+                        </td>
                         <td>@policy.Action</td>
                         <td>@(policy.MaxConcurrentTerminals?.ToString() ?? L["Unlimited"].Value)</td>
                         <td>@policy.WhenChanged.ToLocalTime()</td>

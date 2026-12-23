@@ -15,12 +15,12 @@
 <h3>@L["Current period usage"] (@Model.PeriodKey)</h3>
 <div class="datagrid mb-4">
     <div class="datagrid-item">
-        <div class="datagrid-title">@L["Uplink"] (B)</div>
-        <div class="datagrid-content">@Model.Usage.UplinkOctets</div>
+        <div class="datagrid-title">@L["Uplink"]</div>
+        <div class="datagrid-content">@Html.DisplayFor(m => m.Usage.UplinkOctets, "ByteSize")</div>
     </div>
     <div class="datagrid-item">
-        <div class="datagrid-title">@L["Downlink"] (B)</div>
-        <div class="datagrid-content">@Model.Usage.DownlinkOctets</div>
+        <div class="datagrid-title">@L["Downlink"]</div>
+        <div class="datagrid-content">@Html.DisplayFor(m => m.Usage.DownlinkOctets, "ByteSize")</div>
     </div>
     <div class="datagrid-item">
         <div class="datagrid-title">@L["Sessions"]</div>
@@ -54,8 +54,8 @@ else
                 <th>@L["Session ID"]</th>
                 <th>@L["Started at"]</th>
                 <th>@L["Last seen at"]</th>
-                <th>@L["Input"] (B)</th>
-                <th>@L["Output"] (B)</th>
+                <th>@L["Input"]</th>
+                <th>@L["Output"]</th>
             </tr>
             </thead>
             <tbody>
@@ -69,8 +69,8 @@ else
                     <td>@session.AcctSessionId</td>
                     <td>@session.StartedAt.ToLocalTime()</td>
                     <td>@session.LastSeenAt.ToLocalTime()</td>
-                    <td>@session.InputOctets</td>
-                    <td>@session.OutputOctets</td>
+                    <td>@Html.DisplayFor(x => session.InputOctets, "ByteSize")</td>
+                    <td>@Html.DisplayFor(x => session.OutputOctets, "ByteSize")</td>
                 </tr>
             }
             </tbody>

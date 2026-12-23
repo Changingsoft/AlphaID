@@ -56,8 +56,8 @@
                     <th>@L["MAC address"]</th>
                     <th>@L["Session ID"]</th>
                     <th>@L["Duration"] (s)</th>
-                    <th>@L["Input"] (B)</th>
-                    <th>@L["Output"] (B)</th>
+                    <th>@L["Input"]</th>
+                    <th>@L["Output"]</th>
                     <th>@L["NAS IP"]</th>
                     <th>@L["Terminate cause"]</th>
                 </tr>
@@ -72,8 +72,8 @@
                         <td>@session.CallingStationId</td>
                         <td>@session.AcctSessionId</td>
                         <td>@session.SessionTime</td>
-                        <td>@session.InputOctets</td>
-                        <td>@session.OutputOctets</td>
+                        <td>@Html.DisplayFor(x => session.InputOctets, "ByteSize")</td>
+                        <td>@Html.DisplayFor(x => session.OutputOctets, "ByteSize")</td>
                         <td>@session.NasIpAddress</td>
                         <td>@session.TerminateCause</td>
                     </tr>

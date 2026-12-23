@@ -41,8 +41,8 @@
                     <th>@L["Subject"]</th>
                     <th>@L["Sessions"]</th>
                     <th>@L["Online"]</th>
-                    <th>@L["Input"] (B)</th>
-                    <th>@L["Output"] (B)</th>
+                    <th>@L["Input"]</th>
+                    <th>@L["Output"]</th>
                     <th>@L["Duration"] (s)</th>
                 </tr>
                 </thead>
@@ -54,8 +54,8 @@
                         <td class="text-muted small">@(usage.SubjectId ?? "-")</td>
                         <td>@usage.SessionCount</td>
                         <td>@usage.OnlineCount</td>
-                        <td>@usage.InputOctets</td>
-                        <td>@usage.OutputOctets</td>
+                        <td>@Html.DisplayFor(x => usage.InputOctets, "ByteSize")</td>
+                        <td>@Html.DisplayFor(x => usage.OutputOctets, "ByteSize")</td>
                         <td>@usage.SessionTime</td>
                     </tr>
                 }

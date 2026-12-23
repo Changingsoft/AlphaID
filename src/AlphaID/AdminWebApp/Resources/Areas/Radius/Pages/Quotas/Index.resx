@@ -148,4 +148,10 @@
   <data name="Max concurrent terminals" xml:space="preserve">
 	<value>Max concurrent terminals</value>
   </data>
+  <data name="Uplink quota" xml:space="preserve">
+	<value>Uplink quota</value>
+  </data>
+  <data name="Downlink quota" xml:space="preserve">
+	<value>Downlink quota</value>
+  </data>
 </root>

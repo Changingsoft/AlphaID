@@ -57,8 +57,8 @@
                     <th>@L["Started at"]</th>
                     <th>@L["Last seen at"]</th>
                     <th>@L["Duration"] (s)</th>
-                    <th>@L["Input"] (B)</th>
-                    <th>@L["Output"] (B)</th>
+                    <th>@L["Input"]</th>
+                    <th>@L["Output"]</th>
                     <th></th>
                 </tr>
                 </thead>
@@ -76,8 +76,8 @@
                         <td>@session.StartedAt.ToLocalTime()</td>
                         <td>@session.LastSeenAt.ToLocalTime()</td>
                         <td>@session.SessionTime</td>
-                        <td>@session.InputOctets</td>
-                        <td>@session.OutputOctets</td>
+                        <td>@Html.DisplayFor(x => session.InputOctets, "ByteSize")</td>
+                        <td>@Html.DisplayFor(x => session.OutputOctets, "ByteSize")</td>
                         <td>
                             @if (session.Status == RadiusSessionStatus.Online)
                             {

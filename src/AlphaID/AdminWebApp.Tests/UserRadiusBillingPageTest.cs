@@ -1,4 +1,6 @@
 using AlphaId.EntityFramework;
+using AlphaId.Radius;
+using AlphaId.Radius.Accounting;
 using AlphaId.Radius.Quota;
 using AlphaIdPlatform.Identity;
 using IdSubjects;
@@ -127,6 +129,54 @@ public class UserRadiusBillingPageTest(AdminWebAppFactory factory)
         }
     }
 
+    [Fact]
+    public async Task UserDetailRadiusPage_DisplaysUsageWithAdaptiveByteUnits()
+    {
+        string personId = await CreatePersonAsync();
+        try
+        {
+            using (IServiceScope scope = factory.Services.CreateScope())
+            {
+                RadiusDbContext db = scope.ServiceProvider.GetRequiredService<RadiusDbContext>();
+                // 上行 1.5 MB、下行 1 kB。
+                db.RadiusSessions.Add(CreateSession(personId, inputOctets: 1572864, outputOctets: 1024));
+                await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            }
+
+            HttpClient client = factory.CreateAuthenticatedClient();
+            string html = await client.GetStringAsync($"/UserManagement/Detail/{personId}/Radius", TestContext.Current.CancellationToken);
+
+            // 用量汇总与在线终端列表均通过 ByteSize DisplayTemplate 渲染。
+            Assert.Contains("1.5 MB", html, StringComparison.Ordinal);
+            Assert.Contains(">1 kB<", html, StringComparison.Ordinal);
+            Assert.Contains("title=\"1,572,864 B\"", html, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await CleanupAsync(personId);
+        }
+    }
+
+    private static RadiusSession CreateSession(string subjectId, long inputOctets, long outputOctets)
+    {
+        var attributes = new List<RadiusAttribute>
+        {
+            new(RadiusAttributeType.AcctStatusType, [(byte)AccountingStatusType.Start]),
+            new(RadiusAttributeType.AcctSessionId, "sess-" + Guid.NewGuid().ToString("N")[..8]),
+            new(RadiusAttributeType.UserName, "liubei"),
+            new(RadiusAttributeType.CallingStationId, "AA-BB-CC-DD-EE-01"),
+            new(RadiusAttributeType.AcctInputOctets, UInt32Bytes((uint)inputOctets)),
+            new(RadiusAttributeType.AcctOutputOctets, UInt32Bytes((uint)outputOctets)),
+        };
+        RadiusAccountingRequest request = RadiusAccountingRequest.Parse(
+            new RadiusPacket(RadiusCode.AccountingRequest, 1, new byte[16], attributes));
+        string periodKey = BillingPeriod.GetPeriodKey(DateTimeOffset.UtcNow, BillingPeriod.ResolveTimeZone(null));
+        return new RadiusSession(0, request, IPAddress.Parse("10.200.8.189"), subjectId, DateTimeOffset.UtcNow, periodKey);
+    }
+
+    private static byte[] UInt32Bytes(uint value)
+        => [(byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value];
+
     private async Task<string> CreatePersonAsync()
     {
         using IServiceScope scope = factory.Services.CreateScope();
@@ -142,6 +192,15 @@ public class UserRadiusBillingPageTest(AdminWebAppFactory factory)
     {
         using IServiceScope scope = factory.Services.CreateScope();
         RadiusDbContext db = scope.ServiceProvider.GetRequiredService<RadiusDbContext>();
+        List<RadiusSession> sessions = await db.RadiusSessions
+            .Where(s => s.SubjectId == personId)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        if (sessions.Count > 0)
+        {
+            db.RadiusSessions.RemoveRange(sessions);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
         RadiusQuotaPolicy? policy = await db.RadiusQuotaPolicies
             .FirstOrDefaultAsync(p => p.SubjectId == personId, TestContext.Current.CancellationToken);
         if (policy != null)

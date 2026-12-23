@@ -148,4 +148,10 @@
   <data name="Max concurrent terminals" xml:space="preserve">
 	<value>并发终端上限</value>
   </data>
+  <data name="Uplink quota" xml:space="preserve">
+	<value>上行配额</value>
+  </data>
+  <data name="Downlink quota" xml:space="preserve">
+	<value>下行配额</value>
+  </data>
 </root>

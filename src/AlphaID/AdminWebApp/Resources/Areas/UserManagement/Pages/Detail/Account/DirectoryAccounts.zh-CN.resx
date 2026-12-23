@@ -138,4 +138,10 @@
   <data name="Directory" xml:space="preserve">
 	  <value>目录</value>
   </data>
+  <data name="Operations" xml:space="preserve">
+	<value>操作</value>
+  </data>
+  <data name="Unlink confirmation" xml:space="preserve">
+	<value>确定解除该托管账户的关联？目录中的账号不会被删除。</value>
+  </data>
 </root>

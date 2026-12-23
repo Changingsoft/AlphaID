@@ -786,4 +786,10 @@
   <data name="Status" xml:space="preserve">
 	<value>状态</value>
   </data>
+  <data name="Directory account unlinked." xml:space="preserve">
+	<value>托管账户已解除关联。</value>
+  </data>
+  <data name="Unlink failed: {0}" xml:space="preserve">
+	<value>解除关联失败：{0}</value>
+  </data>
 </root>

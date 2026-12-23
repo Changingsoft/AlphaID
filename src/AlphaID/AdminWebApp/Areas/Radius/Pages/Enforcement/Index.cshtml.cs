@@ -74,6 +74,9 @@ public class IndexModel(RadiusDbContext context) : PageModel
 
         public DateTime WhenRecorded { get; set; }
 
+        /// <summary>展示用时的时间（标记为 UTC，交由 DateTimeOffset 显示模板换算到用户时区）。</summary>
+        public DateTimeOffset WhenRecordedUtc => new(DateTime.SpecifyKind(WhenRecorded, DateTimeKind.Utc));
+
         public string? SubjectId { get; set; }
 
         public string? PeriodKey { get; set; }

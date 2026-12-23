@@ -4,6 +4,6 @@
         <a asp-page="Authentication/Index" asp-route-anchor="@Model.Id">@Model.PersonName.FullName</a>
     </td>
     <td>@Model.ValidatedBy</td>
-    <td>@Model.ValidatedAt</td>
-    <td>@Model.ExpiresAt</td>
+    <td>@Html.DisplayFor(m => m.ValidatedAt, "DateTimeOffset")</td>
+    <td>@Html.DisplayFor(m => m.ExpiresAt, "DateTimeOffset")</td>
 </tr>

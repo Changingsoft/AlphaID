@@ -80,7 +80,7 @@
                         </td>
                         <td>@SL.LocalizedText(policy.Action)</td>
                         <td>@(policy.MaxConcurrentTerminals?.ToString() ?? L["Unlimited"].Value)</td>
-                        <td>@policy.WhenChanged.ToLocalTime()</td>
+                        <td>@Html.DisplayFor(x => policy.WhenChanged, "DateTimeOffset")</td>
                         <td>
                             <a asp-page="Edit" asp-route-anchor="@policy.Id" class="btn btn-sm btn-link">@SL["Edit"]</a>
                         </td>

@@ -56,7 +56,7 @@
                 @foreach (var log in Model.Logs)
                 {
                     <tr>
-                        <td>@log.WhenRecorded.ToLocalTime()</td>
+                        <td>@Html.DisplayFor(x => log.WhenRecordedUtc, "DateTimeOffset")</td>
                         <td class="text-muted small">@(log.SubjectId ?? "-")</td>
                         <td>@log.PeriodKey</td>
                         <td>@SL.LocalizedText(log.Kind)</td>

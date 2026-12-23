@@ -74,8 +74,8 @@
                         <td>@session.NasIpAddress</td>
                         <td>@session.FramedIpAddress</td>
                         <td>@session.AcctSessionId</td>
-                        <td>@session.StartedAt.ToLocalTime()</td>
-                        <td>@session.LastSeenAt.ToLocalTime()</td>
+                        <td>@Html.DisplayFor(x => session.StartedAt, "DateTimeOffset")</td>
+                        <td>@Html.DisplayFor(x => session.LastSeenAt, "DateTimeOffset")</td>
                         <td>@Html.DisplayFor(x => session.SessionTime, "Duration")</td>
                         <td>@Html.DisplayFor(x => session.InputOctets, "ByteSize")</td>
                         <td>@Html.DisplayFor(x => session.OutputOctets, "ByteSize")</td>

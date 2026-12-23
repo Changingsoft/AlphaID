@@ -57,7 +57,7 @@
                         <td>@device.Owner</td>
                         <td class="text-muted small">@device.SubjectId</td>
                         <td>@(device.Enabled ? L["Yes"].Value : L["No"].Value)</td>
-                        <td>@device.WhenChanged.ToLocalTime()</td>
+                        <td>@Html.DisplayFor(x => device.WhenChanged, "DateTimeOffset")</td>
                     </tr>
                 }
                 </tbody>

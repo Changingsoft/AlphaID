@@ -68,8 +68,8 @@ else
                     <td>@session.FramedIpAddress</td>
                     <td>@session.NasIpAddress</td>
                     <td>@session.AcctSessionId</td>
-                    <td>@session.StartedAt.ToLocalTime()</td>
-                    <td>@session.LastSeenAt.ToLocalTime()</td>
+                    <td>@Html.DisplayFor(x => session.StartedAt, "DateTimeOffset")</td>
+                    <td>@Html.DisplayFor(x => session.LastSeenAt, "DateTimeOffset")</td>
                     <td>@Html.DisplayFor(x => session.InputOctets, "ByteSize")</td>
                     <td>@Html.DisplayFor(x => session.OutputOctets, "ByteSize")</td>
                 </tr>
@@ -176,7 +176,7 @@ else
             @foreach (var log in Model.RecentEnforcements)
             {
                 <tr>
-                    <td>@log.WhenRecorded.ToLocalTime()</td>
+                    <td>@Html.DisplayFor(x => log.WhenRecordedUtc, "DateTimeOffset")</td>
                     <td>@SL.LocalizedText(log.Kind)</td>
                     <td>
                         @if (log.Succeeded)

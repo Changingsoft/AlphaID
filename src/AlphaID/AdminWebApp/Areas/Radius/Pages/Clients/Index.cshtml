@@ -49,8 +49,6 @@
                 <tbody>
                 @foreach (var client in Model.Clients)
                 {
-                    @* 历史数据的 WhenChanged 可能是 default(DateTimeOffset)，回退到创建时间显示。 *@
-                    DateTimeOffset changed = client.WhenChanged == default ? client.WhenCreated : client.WhenChanged;
                     @* 属性值里不能再嵌一对引号，先取成本地变量。 *@
                     string statusText = client.Enabled ? L["Enabled"].Value : L["Disabled"].Value;
                     string statusClass = client.Enabled ? "status-dot-enabled" : "status-dot-disabled";
@@ -90,7 +88,7 @@
                                 }
                             }
                         </td>
-                        <td class="text-nowrap">@changed.ToLocalTime().ToString("g")</td>
+                        <td class="text-nowrap">@Html.DisplayFor(x => client.LastChanged, "DateTimeOffset")</td>
                     </tr>
                 }
                 </tbody>

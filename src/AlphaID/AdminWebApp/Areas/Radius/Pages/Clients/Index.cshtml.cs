@@ -78,5 +78,10 @@ public class IndexModel(RadiusDbContext context) : PageModel
         public DateTimeOffset WhenCreated { get; set; }
 
         public DateTimeOffset WhenChanged { get; set; }
+
+        /// <summary>
+        /// 展示用修改时间：历史数据的 <see cref="WhenChanged"/> 可能是 default(DateTimeOffset)，回退到创建时间。
+        /// </summary>
+        public DateTimeOffset LastChanged => WhenChanged == default ? WhenCreated : WhenChanged;
     }
 }

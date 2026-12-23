@@ -805,4 +805,10 @@
   <data name="Status" xml:space="preserve">
 	<value>Status</value>
   </data>
+  <data name="Directory account unlinked." xml:space="preserve">
+	<value>Directory account unlinked.</value>
+  </data>
+  <data name="Unlink failed: {0}" xml:space="preserve">
+	<value>Unlink failed: {0}</value>
+  </data>
 </root>

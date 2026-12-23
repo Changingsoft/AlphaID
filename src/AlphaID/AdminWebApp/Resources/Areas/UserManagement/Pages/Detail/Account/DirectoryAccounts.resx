@@ -120,4 +120,10 @@
 	  <value>Object Id</value>
 	  <comment>Object Id</comment>
   </data>
+  <data name="Operations" xml:space="preserve">
+	<value>Operations</value>
+  </data>
+  <data name="Unlink confirmation" xml:space="preserve">
+	<value>Unlink this directory account? The account in the directory will not be deleted.</value>
+  </data>
 </root>

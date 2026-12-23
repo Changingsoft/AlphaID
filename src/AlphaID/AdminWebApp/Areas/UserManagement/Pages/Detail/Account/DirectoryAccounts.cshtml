@@ -5,12 +5,18 @@
 }
 <h2>@ViewBag.Title</h2>
 
+@if (!string.IsNullOrEmpty(Model.ResultMessage))
+{
+    <div class="alert alert-info">@Model.ResultMessage</div>
+}
+
 <div class="table-responsive">
 <table class="table">
     <thead>
     <tr>
         <th>@L["Directory"]</th>
         <th>@L["Object Id"]</th>
+        <th>@L["Operations"]</th>
     </tr>
     </thead>
     <tbody>
@@ -19,6 +25,16 @@
         <tr>
             <td>@account.DirectoryService.Name</td>
             <td>@account.ObjectId</td>
+            <td>
+                <form method="post" class="d-inline">
+                    <button type="submit" class="btn btn-danger btn-sm"
+                            asp-page-handler="Unlink"
+                            asp-route-anchor="@Model.Person.Id"
+                            asp-route-serviceId="@account.ServiceId"
+                            asp-route-objectId="@account.ObjectId"
+                            onclick="return confirm('@L["Unlink confirmation"]');">@SL["Remove"]</button>
+                </form>
+            </td>
         </tr>
     }
     </tbody>

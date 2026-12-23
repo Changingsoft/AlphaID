@@ -121,4 +121,7 @@
   <data name="Usage" xml:space="preserve">
 	<value>Usage</value>
   </data>
+  <data name="Quotas" xml:space="preserve">
+	<value>Quotas</value>
+  </data>
 </root>

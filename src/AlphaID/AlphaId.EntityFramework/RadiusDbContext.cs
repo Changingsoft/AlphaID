@@ -1,5 +1,6 @@
 using AlphaId.Radius;
 using AlphaId.Radius.Accounting;
+using AlphaId.Radius.Quota;
 using Microsoft.EntityFrameworkCore;
 using System.Net;
 
@@ -40,6 +41,11 @@ public class RadiusDbContext(DbContextOptions<RadiusDbContext> options) : DbCont
     /// </summary>
     public DbSet<RadiusAuthSession> RadiusAuthSessions { get; protected set; } = null!;
 
+    /// <summary>
+    /// RADIUS 用量配额策略（按主体，自然月上下行配额与超限动作）。
+    /// </summary>
+    public DbSet<RadiusQuotaPolicy> RadiusQuotaPolicies { get; protected set; } = null!;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<RadiusClient>(e =>
@@ -50,6 +56,8 @@ public class RadiusDbContext(DbContextOptions<RadiusDbContext> options) : DbCont
             e.Property(p => p.IpAddress).HasMaxLength(64).IsUnicode(false);
             e.Property(p => p.SharedSecret).HasMaxLength(256).IsUnicode(false);
             e.Property(p => p.AllowedAuthenticationMethods).HasConversion<int>();
+            e.Property(p => p.ThrottleMode).HasConversion<int>();
+            e.Property(p => p.PortalMode).HasConversion<int>();
             e.Property(p => p.Remark).HasMaxLength(200);
             e.HasIndex(p => p.Name);
             e.HasIndex(p => p.IpAddress);
@@ -165,6 +173,22 @@ public class RadiusDbContext(DbContextOptions<RadiusDbContext> options) : DbCont
             e.HasIndex(p => p.AuthClass).IsUnique();
             e.HasIndex(p => p.SubjectId);
             e.HasIndex(p => p.WhenAuthenticated);
+        });
+
+        modelBuilder.Entity<RadiusQuotaPolicy>(e =>
+        {
+            e.ToTable("RadiusQuotaPolicy");
+            e.HasKey(p => p.Id);
+
+            e.Property(p => p.Action).HasConversion<int>();
+            e.Property(p => p.SubjectId).HasMaxLength(64).IsUnicode(false);
+            e.Property(p => p.ThrottleFilterId).HasMaxLength(128);
+            e.Property(p => p.PortalFilterId).HasMaxLength(128);
+            e.Property(p => p.PortalUrl).HasMaxLength(512);
+            e.Property(p => p.Remark).HasMaxLength(200);
+
+            // 一个主体至多一条策略。
+            e.HasIndex(p => p.SubjectId).IsUnique();
         });
 
         modelBuilder.Entity<RadiusAuthLog>(e =>

@@ -667,4 +667,13 @@
   <data name="Device saved." xml:space="preserve">
 	<value>Device saved.</value>
   </data>
+  <data name="Validate_Range" xml:space="preserve">
+	<value>The value of {0} must be between {1} and {2}.</value>
+  </data>
+  <data name="Validate_SubjectQuotaPolicyExists" xml:space="preserve">
+	<value>A quota policy for this subject already exists.</value>
+  </data>
+  <data name="Quota policy saved." xml:space="preserve">
+	<value>Quota policy saved.</value>
+  </data>
 </root>

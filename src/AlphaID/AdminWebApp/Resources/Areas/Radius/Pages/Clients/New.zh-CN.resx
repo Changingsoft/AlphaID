@@ -135,4 +135,10 @@
   <data name="Cancel" xml:space="preserve">
 	<value>取消</value>
   </data>
+  <data name="Throttle mode" xml:space="preserve">
+	<value>限速能力</value>
+  </data>
+  <data name="Portal mode" xml:space="preserve">
+	<value>仅留认证页能力</value>
+  </data>
 </root>

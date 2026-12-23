@@ -1,4 +1,5 @@
 using AlphaId.Radius.Authentication;
+using AlphaId.Radius.Quota;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
 using System.ComponentModel.DataAnnotations;
@@ -40,6 +41,8 @@ public class IndexModel(RadiusDbContext context, IStringLocalizer<SharedResource
             AllowMsChapV2 = client.AllowedAuthenticationMethods.HasFlag(RadiusAuthenticationMethodFlags.MsChapV2),
             AllowPeap = client.AllowedAuthenticationMethods.HasFlag(RadiusAuthenticationMethodFlags.Peap),
             AllowMab = client.AllowedAuthenticationMethods.HasFlag(RadiusAuthenticationMethodFlags.Mab),
+            ThrottleMode = client.ThrottleMode,
+            PortalMode = client.PortalMode,
             Remark = client.Remark,
         };
         return Page();
@@ -64,6 +67,8 @@ public class IndexModel(RadiusDbContext context, IStringLocalizer<SharedResource
         client.IpAddress = Input.IpAddress;
         client.Enabled = Input.Enabled;
         client.AllowedAuthenticationMethods = BuildMethodFlags();
+        client.ThrottleMode = Input.ThrottleMode;
+        client.PortalMode = Input.PortalMode;
         client.Remark = Input.Remark;
 
         // 仅当填写了新密钥时才重置；留空表示保持原密钥不变。
@@ -141,6 +146,12 @@ public class IndexModel(RadiusDbContext context, IStringLocalizer<SharedResource
 
         [Display(Name = "Allow MAB")]
         public bool AllowMab { get; set; }
+
+        [Display(Name = "Throttle mode")]
+        public ThrottleMode ThrottleMode { get; set; }
+
+        [Display(Name = "Portal mode")]
+        public PortalMode PortalMode { get; set; }
 
         [Display(Name = "Remark")]
         [StringLength(200, ErrorMessage = "Validate_StringLength")]

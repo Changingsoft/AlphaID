@@ -648,4 +648,13 @@
   <data name="Device saved." xml:space="preserve">
 	<value>设备已保存。</value>
   </data>
+  <data name="Validate_Range" xml:space="preserve">
+	<value>{0}必须在 {1} 到 {2} 之间。</value>
+  </data>
+  <data name="Validate_SubjectQuotaPolicyExists" xml:space="preserve">
+	<value>该主体已存在配额策略。</value>
+  </data>
+  <data name="Quota policy saved." xml:space="preserve">
+	<value>配额策略已保存。</value>
+  </data>
 </root>

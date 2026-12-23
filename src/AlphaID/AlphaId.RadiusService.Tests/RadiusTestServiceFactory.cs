@@ -2,6 +2,7 @@ using AlphaId.Radius;
 using AlphaId.Radius.Authentication;
 using AlphaId.RadiusService.Accounting;
 using AlphaId.RadiusService.Eap;
+using AlphaId.RadiusService.Quota;
 using AlphaId.RadiusService.Security;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -25,7 +26,9 @@ internal static class RadiusTestServiceFactory
         IRadiusAuthenticator[] authenticators,
         IRadiusAccountingStore? accountingStore = null,
         IRadiusAuthLogStore? authLogStore = null,
-        IRadiusAuthSessionStore? authSessionStore = null)
+        IRadiusAuthSessionStore? authSessionStore = null,
+        IRadiusSubjectResolver? subjectResolver = null,
+        IRadiusQuotaEvaluator? quotaEvaluator = null)
     {
         var services = new ServiceCollection();
 
@@ -48,6 +51,12 @@ internal static class RadiusTestServiceFactory
 
         // 认证会话存储（scoped）。默认内存桩，测试可注入自定义实例以断言下发的 Class。
         services.AddScoped<IRadiusAuthSessionStore>(_ => authSessionStore ?? new InMemoryRadiusAuthSessionStore());
+
+        // 主体解析（scoped）。默认内存桩返回 null（视为未识别主体）。
+        services.AddScoped<IRadiusSubjectResolver>(_ => subjectResolver ?? new InMemoryRadiusSubjectResolver());
+
+        // 配额判定（scoped）。默认内存桩始终放行且不附加属性。
+        services.AddScoped<IRadiusQuotaEvaluator>(_ => quotaEvaluator ?? new InMemoryRadiusQuotaEvaluator());
 
         // EAP 会话存储（singleton，跨多轮报文共享会话状态）。
         var sessionStore = new EapSessionStore();

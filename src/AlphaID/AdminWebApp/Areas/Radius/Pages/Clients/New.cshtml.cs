@@ -1,4 +1,5 @@
 using AlphaId.Radius.Authentication;
+using AlphaId.Radius.Quota;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
 using System.ComponentModel.DataAnnotations;
@@ -38,6 +39,8 @@ public class NewModel(RadiusDbContext context, IStringLocalizer<SharedResource> 
         var client = new RadiusClient(Input.Name, Input.IpAddress, Input.SharedSecret)
         {
             AllowedAuthenticationMethods = BuildMethodFlags(),
+            ThrottleMode = Input.ThrottleMode,
+            PortalMode = Input.PortalMode,
             Remark = Input.Remark,
         };
 
@@ -109,6 +112,12 @@ public class NewModel(RadiusDbContext context, IStringLocalizer<SharedResource> 
 
         [Display(Name = "Allow MAB")]
         public bool AllowMab { get; set; }
+
+        [Display(Name = "Throttle mode")]
+        public ThrottleMode ThrottleMode { get; set; }
+
+        [Display(Name = "Portal mode")]
+        public PortalMode PortalMode { get; set; }
 
         [Display(Name = "Remark")]
         [StringLength(200, ErrorMessage = "Validate_StringLength")]

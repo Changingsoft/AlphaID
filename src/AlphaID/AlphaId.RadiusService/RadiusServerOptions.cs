@@ -48,6 +48,12 @@ public class RadiusServerOptions
     public int AccountingInterimIntervalSeconds { get; set; } = 60;
 
     /// <summary>
+    /// 配置了配额策略的用户在 Access-Accept 中下发的 Session-Timeout（秒），作为不支持 CoA 的 NAS 的兜底：
+    /// 到点强制重新认证，使拒绝 / 限速 / 仅留认证页等策略最迟在一个周期内生效。默认 120 秒；0 表示不下发。
+    /// </summary>
+    public int ReauthIntervalSeconds { get; set; } = 120;
+
+    /// <summary>
     /// 计费周期（自然月）所用的时区标识（IANA，如 <c>Asia/Shanghai</c>）。
     /// 会话开始时间换算到该时区后取 <c>yyyyMM</c> 作为周期键。未配置或无法解析时回退到 Asia/Shanghai。
     /// </summary>

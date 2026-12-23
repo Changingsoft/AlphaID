@@ -353,6 +353,65 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
                     b.ToTable("RadiusSession", (string)null);
                 });
 
+            modelBuilder.Entity("AlphaId.Radius.Quota.RadiusQuotaPolicy", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Action")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("DownlinkQuotaBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("PortalFilterId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("PortalUrl")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<int?>("PortalVlanId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Remark")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("SubjectId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("ThrottleFilterId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<long?>("UplinkQuotaBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("WhenChanged")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("WhenCreated")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubjectId")
+                        .IsUnique();
+
+                    b.ToTable("RadiusQuotaPolicy", (string)null);
+                });
+
             modelBuilder.Entity("AlphaId.Radius.RadiusClient", b =>
                 {
                     b.Property<int>("Id")
@@ -378,6 +437,9 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<int>("PortalMode")
+                        .HasColumnType("int");
+
                     b.Property<string>("Remark")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
@@ -387,6 +449,9 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
                         .HasMaxLength(256)
                         .IsUnicode(false)
                         .HasColumnType("varchar(256)");
+
+                    b.Property<int>("ThrottleMode")
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset>("WhenChanged")
                         .HasColumnType("datetimeoffset");

@@ -141,4 +141,7 @@
   <data name="Usage" xml:space="preserve">
 	<value>用量</value>
   </data>
+  <data name="Quotas" xml:space="preserve">
+	<value>配额</value>
+  </data>
 </root>

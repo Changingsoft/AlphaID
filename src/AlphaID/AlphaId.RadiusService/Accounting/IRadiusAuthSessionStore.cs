@@ -20,6 +20,7 @@ public interface IRadiusAuthSessionStore
     /// <param name="authMethod">本次认证使用的认证方式。</param>
     /// <param name="userName">用户名（User-Name）。</param>
     /// <param name="callingStationId">主叫站标识（通常是终端 MAC）。</param>
+    /// <param name="subjectId">归属主体（NaturalPerson.Id）；无法识别时为 null。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>下发给 NAS 的 Class 属性值（<c>auth-</c> + 32 位十六进制）。</returns>
     Task<string> CreateAsync(
@@ -27,5 +28,6 @@ public interface IRadiusAuthSessionStore
         RadiusAuthenticationMethod authMethod,
         string? userName,
         string? callingStationId,
+        string? subjectId,
         CancellationToken cancellationToken = default);
 }

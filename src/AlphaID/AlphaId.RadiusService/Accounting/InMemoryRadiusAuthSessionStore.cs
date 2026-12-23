@@ -20,6 +20,7 @@ public sealed class InMemoryRadiusAuthSessionStore : IRadiusAuthSessionStore
         RadiusAuthenticationMethod authMethod,
         string? userName,
         string? callingStationId,
+        string? subjectId,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(client);
@@ -31,7 +32,7 @@ public sealed class InMemoryRadiusAuthSessionStore : IRadiusAuthSessionStore
             authMethod,
             userName,
             callingStationId,
-            subjectId: null,
+            subjectId,
             DateTimeOffset.UtcNow));
         return Task.FromResult(authClass);
     }

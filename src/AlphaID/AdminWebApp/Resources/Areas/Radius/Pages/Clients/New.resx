@@ -115,4 +115,10 @@
   <data name="Cancel" xml:space="preserve">
 	<value>Cancel</value>
   </data>
+  <data name="Throttle mode" xml:space="preserve">
+	<value>Throttle mode</value>
+  </data>
+  <data name="Portal mode" xml:space="preserve">
+	<value>Portal mode</value>
+  </data>
 </root>

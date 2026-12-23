@@ -110,7 +110,7 @@ RADIUS 服务与 Alpha ID 平台共享数据库，其专属表通过 `RadiusDbCo
    ```json
    {
      "ConnectionStrings": {
-       "DefaultConnection": "Server=<DB Server>;Database=AlphaID;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true"
+       "DefaultConnection": "Server=<DB Server>;Database=AlphaID;Trusted_Connection=True;TrustServerCertificate=True"
      },
      "DatabasePreparationOptions": {
        "AddInitData": true,
@@ -141,7 +141,7 @@ RADIUS 服务的配置位于 `appsettings.json` 的 `RadiusServer` 节。完整�
 ```json
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Server=<DB Server>;Database=AlphaID;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true"
+    "DefaultConnection": "Server=<DB Server>;Database=AlphaID;Trusted_Connection=True;TrustServerCertificate=True"
   },
   "RadiusServer": {
     "ListenAddress": "0.0.0.0",

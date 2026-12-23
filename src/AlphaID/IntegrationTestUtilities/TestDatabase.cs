@@ -54,7 +54,7 @@ public sealed class TestDatabase
     public const string KeepDatabaseVariable = "ALPHAID_TEST_KEEP_DATABASE";
 
     private const string DefaultConnectionStringTemplate =
-        @"Server=(localdb)\MSSQLLocalDB;Database={Database};Trusted_Connection=True;MultipleActiveResultSets=True;Application Name=EntityFramework";
+        @"Server=(localdb)\MSSQLLocalDB;Database={Database};Trusted_Connection=True;Application Name=EntityFramework";
 
     private static readonly ConcurrentDictionary<string, Lazy<TestDatabase>> Cache = new(StringComparer.OrdinalIgnoreCase);
 

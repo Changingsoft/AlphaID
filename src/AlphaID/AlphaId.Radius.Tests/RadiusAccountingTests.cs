@@ -1,4 +1,6 @@
 using AlphaId.Radius.Accounting;
+using System.Security.Cryptography;
+using System.Text;
 using Xunit;
 
 namespace AlphaId.Radius.Tests;
@@ -70,12 +72,20 @@ public class RadiusAccountingTests
     }
 
     [Fact]
-    public void ComputeAccountingResponse_EchoesRequestAuthenticator()
+    public void ComputeAccountingResponse_MatchesRfc2866ResponseAuthenticator()
     {
+        // RFC 2866 §4.1：MD5(Code + Identifier + Length + RequestAuthenticator + Attributes + SharedSecret)，
+        // 响应无属性，Length = 20。注意不是请求认证器的原样回显。
+        byte identifier = 7;
         byte[] requestAuth = RadiusAuthenticator.CreateRequest();
-        byte[] responseAuth = RadiusAuthenticator.ComputeAccountingResponse(requestAuth);
+        byte[] responseAuth = RadiusAuthenticator.ComputeAccountingResponse(identifier, requestAuth, SharedSecret);
 
-        Assert.Equal(requestAuth, responseAuth);
+        byte[] secretBytes = Encoding.UTF8.GetBytes(SharedSecret);
+        byte[] payload = [0x05, identifier, 0x00, 20, .. requestAuth, .. secretBytes];
+        byte[] expected = MD5.HashData(payload);
+
+        Assert.Equal(expected, responseAuth);
+        Assert.NotEqual(requestAuth, responseAuth);
     }
 
     [Fact]

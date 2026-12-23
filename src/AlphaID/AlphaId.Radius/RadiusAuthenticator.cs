@@ -148,16 +148,36 @@ public static class RadiusAuthenticator
     }
 
     /// <summary>
-    /// 计算 Accounting-Response 的认证器（RFC 2866 §4.1：请求认证器的原样回显）。
+    /// 计算 Accounting-Response 的认证器（RFC 2866 §4.1）。
     /// </summary>
     /// <remarks>
-    /// Accounting-Response 的 Authenticator 字段直接复制自对应 Accounting-Request 的 Authenticator，
-    /// 无需重新计算 MD5。本方法提供语义明确的封装，便于调用方理解。
+    /// <para>
+    /// 与 Access-Accept 等响应报文相同：
+    /// <c>MD5(Code + Identifier + Length + RequestAuthenticator + Attributes + SharedSecret)</c>，
+    /// 其中 <c>RequestAuthenticator</c> 取自对应 Accounting-Request 的 Authenticator 字段，
+    /// <c>Attributes</c> 为响应报文自身的属性（通常为空）。
+    /// </para>
+    /// <para>
+    /// 注意：不是把请求认证器原样复制到响应中——那样 NAS 计算的响应认证器会与服务端不一致，
+    /// 从而丢弃响应并持续重传同一计费请求。
+    /// </para>
     /// </remarks>
+    /// <param name="identifier">报文标识（与请求一致）。</param>
     /// <param name="requestAuthenticator">Accounting-Request 的 16 字节认证器。</param>
-    /// <returns>Accounting-Response 的认证器（与请求认证器相同）。</returns>
-    public static byte[] ComputeAccountingResponse(ReadOnlySpan<byte> requestAuthenticator)
-        => requestAuthenticator.ToArray();
+    /// <param name="sharedSecret">共享密钥。</param>
+    /// <param name="attributes">Accounting-Response 携带的属性；无属性时为 <c>null</c>。</param>
+    /// <returns>16 字节的响应认证器。</returns>
+    public static byte[] ComputeAccountingResponse(
+        byte identifier,
+        ReadOnlySpan<byte> requestAuthenticator,
+        string sharedSecret,
+        IReadOnlyList<RadiusAttribute>? attributes = null)
+        => ComputeResponse(
+            RadiusCode.AccountingResponse,
+            identifier,
+            requestAuthenticator,
+            attributes ?? [],
+            sharedSecret);
 
     /// <summary>
     /// 计算 EAP 报文要求的 Message-Authenticator（RFC 3579）。

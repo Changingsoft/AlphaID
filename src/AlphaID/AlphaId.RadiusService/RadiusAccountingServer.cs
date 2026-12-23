@@ -153,11 +153,11 @@ public sealed class RadiusAccountingServer(
                 accountingRequest.StatusType, accountingRequest.SessionId, remoteEndPoint);
             await accountingStore.RecordAsync(accountingRequest, client, remoteEndPoint.Address, cancellationToken);
 
-            // 构造 Accounting-Response：回显请求 Identifier 与 Authenticator。
+            // 构造 Accounting-Response：回显请求 Identifier，认证器按 RFC 2866 §4.1 以请求认证器为输入计算 MD5。
             var response = new RadiusPacket(
                 RadiusCode.AccountingResponse,
                 request.Identifier,
-                RadiusAuthenticator.ComputeAccountingResponse(request.Authenticator));
+                RadiusAuthenticator.ComputeAccountingResponse(request.Identifier, request.Authenticator, client.SharedSecret));
 
             byte[] responseBytes = response.Encode();
             _responseCache.Store(fingerprint, responseBytes);

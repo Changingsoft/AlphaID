@@ -5,6 +5,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace AlphaId.RadiusService.Tests;
 
@@ -67,9 +69,12 @@ public sealed class RadiusAccountingServerIntegrationTests
             RadiusPacket parsed = RadiusPacketParser.Parse(response.Buffer);
             Assert.Equal(RadiusCode.AccountingResponse, parsed.Code);
             Assert.Equal((byte)1, parsed.Identifier);
-            // Accounting-Response 认证器 = 请求认证器原样回显。
+            // Accounting-Response 认证器按 RFC 2866 §4.1 计算：
+            // MD5(Code + Identifier + Length + RequestAuthenticator + Attributes + SharedSecret)，响应无属性。
             RadiusPacket requestPacket = RadiusPacketParser.Parse(requestBytes);
-            Assert.Equal(requestPacket.Authenticator, parsed.Authenticator);
+            byte[] expectedPayload = [0x05, 1, 0x00, 20, .. requestPacket.Authenticator, .. Encoding.UTF8.GetBytes(SharedSecret)];
+            Assert.Equal(MD5.HashData(expectedPayload), parsed.Authenticator);
+            Assert.NotEqual(requestPacket.Authenticator, parsed.Authenticator);
 
             // 计费存储应记录到一条 Start 记录。
             Assert.Single(accountingStore.Records);

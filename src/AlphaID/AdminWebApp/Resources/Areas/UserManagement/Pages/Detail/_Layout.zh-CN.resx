@@ -147,4 +147,7 @@
   <data name="Person name" xml:space="preserve">
 	  <value>个人名称</value>
   </data>
+  <data name="RADIUS billing" xml:space="preserve">
+	<value>RADIUS 计费</value>
+  </data>
 </root>

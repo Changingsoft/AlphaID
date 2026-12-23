@@ -685,4 +685,7 @@
   <data name="Validate_SubjectNotExists" xml:space="preserve">
 	<value>The subject does not exist.</value>
   </data>
+  <data name="Quota policy removed." xml:space="preserve">
+	<value>Quota policy removed.</value>
+  </data>
 </root>

@@ -129,4 +129,7 @@
 	  <value>Person name</value>
 	  <comment>Person name</comment>
   </data>
+  <data name="RADIUS billing" xml:space="preserve">
+	<value>RADIUS billing</value>
+  </data>
 </root>

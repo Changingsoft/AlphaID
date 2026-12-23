@@ -666,4 +666,7 @@
   <data name="Validate_SubjectNotExists" xml:space="preserve">
 	<value>指定的主体不存在。</value>
   </data>
+  <data name="Quota policy removed." xml:space="preserve">
+	<value>配额策略已移除。</value>
+  </data>
 </root>

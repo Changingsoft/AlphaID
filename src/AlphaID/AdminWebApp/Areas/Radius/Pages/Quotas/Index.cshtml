@@ -53,7 +53,9 @@
                 @foreach (var policy in Model.Policies)
                 {
                     <tr>
-                        <td>@policy.SubjectId</td>
+                        <td>
+                            <a asp-area="UserManagement" asp-page="/Detail/Radius" asp-route-anchor="@policy.SubjectId">@policy.SubjectId</a>
+                        </td>
                         <td>@(policy.Enabled ? L["Yes"] : L["No"])</td>
                         <td>@(policy.UplinkQuotaBytes?.ToString() ?? L["Unlimited"].Value)</td>
                         <td>@(policy.DownlinkQuotaBytes?.ToString() ?? L["Unlimited"].Value)</td>

@@ -688,4 +688,16 @@
   <data name="Quota policy removed." xml:space="preserve">
 	<value>Quota policy removed.</value>
   </data>
+  <data name="Duration_Day" xml:space="preserve">
+	<value>d</value>
+  </data>
+  <data name="Duration_Hour" xml:space="preserve">
+	<value>h</value>
+  </data>
+  <data name="Duration_Minute" xml:space="preserve">
+	<value>min</value>
+  </data>
+  <data name="Duration_Second" xml:space="preserve">
+	<value>s</value>
+  </data>
 </root>

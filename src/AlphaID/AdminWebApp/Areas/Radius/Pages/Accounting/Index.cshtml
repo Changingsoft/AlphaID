@@ -55,7 +55,7 @@
                     <th>@L["User name"]</th>
                     <th>@L["MAC address"]</th>
                     <th>@L["Session ID"]</th>
-                    <th>@L["Duration"] (s)</th>
+                    <th>@L["Duration"]</th>
                     <th>@L["Input"]</th>
                     <th>@L["Output"]</th>
                     <th>@L["NAS IP"]</th>
@@ -71,7 +71,7 @@
                         <td>@session.UserName</td>
                         <td>@session.CallingStationId</td>
                         <td>@session.AcctSessionId</td>
-                        <td>@session.SessionTime</td>
+                        <td>@Html.DisplayFor(x => session.SessionTime, "Duration")</td>
                         <td>@Html.DisplayFor(x => session.InputOctets, "ByteSize")</td>
                         <td>@Html.DisplayFor(x => session.OutputOctets, "ByteSize")</td>
                         <td>@session.NasIpAddress</td>

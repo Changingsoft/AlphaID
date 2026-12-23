@@ -31,8 +31,8 @@
         <div class="datagrid-content">@Model.Usage.OnlineCount</div>
     </div>
     <div class="datagrid-item">
-        <div class="datagrid-title">@L["Duration"] (s)</div>
-        <div class="datagrid-content">@Model.Usage.TotalSeconds</div>
+        <div class="datagrid-title">@L["Duration"]</div>
+        <div class="datagrid-content">@Html.DisplayFor(m => m.Usage.TotalSeconds, "Duration")</div>
     </div>
 </div>
 

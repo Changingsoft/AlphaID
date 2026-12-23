@@ -157,7 +157,36 @@ public class UserRadiusBillingPageTest(AdminWebAppFactory factory)
         }
     }
 
-    private static RadiusSession CreateSession(string subjectId, long inputOctets, long outputOctets)
+    [Fact]
+    public async Task UserDetailRadiusPage_DisplaysDurationWithAdaptiveUnits()
+    {
+        string personId = await CreatePersonAsync();
+        try
+        {
+            using (IServiceScope scope = factory.Services.CreateScope())
+            {
+                RadiusDbContext db = scope.ServiceProvider.GetRequiredService<RadiusDbContext>();
+                // 会话时长 3661 秒（1 小时 1 分）。
+                db.RadiusSessions.Add(CreateSession(personId, inputOctets: 0, outputOctets: 0, sessionTime: 3661));
+                await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            }
+
+            HttpClient client = factory.CreateAuthenticatedClient();
+            string html = await client.GetStringAsync($"/UserManagement/Detail/{personId}/Radius", TestContext.Current.CancellationToken);
+
+            // 时长通过 Duration DisplayTemplate 渲染为人类可读文本，title 保留精确秒数
+            // （Razor 会对非 ASCII 文本做 HTML 实体编码，断言前先解码）。
+            string decoded = WebUtility.HtmlDecode(html);
+            Assert.Contains(">1 小时 1 分<", decoded, StringComparison.Ordinal);
+            Assert.Contains("title=\"3,661 秒\"", decoded, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await CleanupAsync(personId);
+        }
+    }
+
+    private static RadiusSession CreateSession(string subjectId, long inputOctets, long outputOctets, long sessionTime = 0)
     {
         var attributes = new List<RadiusAttribute>
         {
@@ -168,6 +197,8 @@ public class UserRadiusBillingPageTest(AdminWebAppFactory factory)
             new(RadiusAttributeType.AcctInputOctets, UInt32Bytes((uint)inputOctets)),
             new(RadiusAttributeType.AcctOutputOctets, UInt32Bytes((uint)outputOctets)),
         };
+        if (sessionTime > 0)
+            attributes.Add(new RadiusAttribute(RadiusAttributeType.AcctSessionTime, UInt32Bytes((uint)sessionTime)));
         RadiusAccountingRequest request = RadiusAccountingRequest.Parse(
             new RadiusPacket(RadiusCode.AccountingRequest, 1, new byte[16], attributes));
         string periodKey = BillingPeriod.GetPeriodKey(DateTimeOffset.UtcNow, BillingPeriod.ResolveTimeZone(null));

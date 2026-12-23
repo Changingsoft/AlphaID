@@ -43,7 +43,7 @@
                     <th>@L["Online"]</th>
                     <th>@L["Input"]</th>
                     <th>@L["Output"]</th>
-                    <th>@L["Duration"] (s)</th>
+                    <th>@L["Duration"]</th>
                 </tr>
                 </thead>
                 <tbody>
@@ -56,7 +56,7 @@
                         <td>@usage.OnlineCount</td>
                         <td>@Html.DisplayFor(x => usage.InputOctets, "ByteSize")</td>
                         <td>@Html.DisplayFor(x => usage.OutputOctets, "ByteSize")</td>
-                        <td>@usage.SessionTime</td>
+                        <td>@Html.DisplayFor(x => usage.SessionTime, "Duration")</td>
                     </tr>
                 }
                 </tbody>

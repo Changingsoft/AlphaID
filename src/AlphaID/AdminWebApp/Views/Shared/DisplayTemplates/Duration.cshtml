@@ -1,0 +1,19 @@
+@using System.Globalization
+@using AdminWebApp
+@model long?
+
+@if (Model.HasValue)
+{
+    string title = $"{Model.Value.ToString("N0", CultureInfo.InvariantCulture)} {SL["Duration_Second"].Value}";
+    <span class="text-nowrap" title="@title">@DurationFormatter.Format(Model.Value, unit => unit switch
+    {
+        DurationUnit.Day => SL["Duration_Day"].Value,
+        DurationUnit.Hour => SL["Duration_Hour"].Value,
+        DurationUnit.Minute => SL["Duration_Minute"].Value,
+        _ => SL["Duration_Second"].Value,
+    })</span>
+}
+else
+{
+    <span>@SL["N/A"]</span>
+}

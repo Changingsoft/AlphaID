@@ -137,6 +137,84 @@ public class RadiusAccountingTests
     }
 
     [Fact]
+    public void Parse_StatusTypeAsFourByteInteger_IsAccepted()
+    {
+        // 真机（如 H3C/Comware）按 RFC 2866 §5.1 发送 4 字节 Acct-Status-Type：0x00000001 = Start。
+        var packet = new RadiusPacket(
+            RadiusCode.AccountingRequest,
+            1,
+            RadiusAuthenticator.CreateRequest(),
+            [
+                new RadiusAttribute(RadiusAttributeType.AcctStatusType, new byte[] { 0, 0, 0, 1 }),
+                new RadiusAttribute(RadiusAttributeType.AcctSessionId, "00000037"),
+                new RadiusAttribute(RadiusAttributeType.UserName, "liubei"),
+                new RadiusAttribute(RadiusAttributeType.AcctInputOctets, new byte[] { 0, 0, 0, 123 }),
+                new RadiusAttribute(RadiusAttributeType.AcctOutputOctets, new byte[] { 0, 0, 1, 200 }),
+            ]);
+
+        RadiusAccountingRequest result = RadiusAccountingRequest.Parse(packet);
+
+        Assert.Equal(AccountingStatusType.Start, result.StatusType);
+        Assert.Equal("00000037", result.SessionId);
+        Assert.Equal("liubei", result.UserName);
+        Assert.Equal(123u, result.InputOctets);
+        Assert.Equal(456u, result.OutputOctets);
+    }
+
+    [Fact]
+    public void Parse_FourByteStatusTypeAndTerminateCause_StopIsAccepted()
+    {
+        var packet = new RadiusPacket(
+            RadiusCode.AccountingRequest,
+            2,
+            RadiusAuthenticator.CreateRequest(),
+            [
+                new RadiusAttribute(RadiusAttributeType.AcctStatusType, new byte[] { 0, 0, 0, 2 }),
+                new RadiusAttribute(RadiusAttributeType.AcctSessionId, "sess-4b"),
+                new RadiusAttribute(RadiusAttributeType.AcctTerminateCause, new byte[] { 0, 0, 0, 4 }),
+            ]);
+
+        RadiusAccountingRequest result = RadiusAccountingRequest.Parse(packet);
+
+        Assert.Equal(AccountingStatusType.Stop, result.StatusType);
+        Assert.Equal(AccountingTerminateCause.IdleTimeout, result.TerminateCause);
+    }
+
+    [Fact]
+    public void Parse_OneByteStatusTypeAndTerminateCause_AreStillAccepted()
+    {
+        var packet = new RadiusPacket(
+            RadiusCode.AccountingRequest,
+            3,
+            RadiusAuthenticator.CreateRequest(),
+            [
+                new RadiusAttribute(RadiusAttributeType.AcctStatusType, [2]),
+                new RadiusAttribute(RadiusAttributeType.AcctSessionId, "sess-1b"),
+                new RadiusAttribute(RadiusAttributeType.AcctTerminateCause, [4]),
+            ]);
+
+        RadiusAccountingRequest result = RadiusAccountingRequest.Parse(packet);
+
+        Assert.Equal(AccountingStatusType.Stop, result.StatusType);
+        Assert.Equal(AccountingTerminateCause.IdleTimeout, result.TerminateCause);
+    }
+
+    [Fact]
+    public void Parse_UnknownStatusType_Throws()
+    {
+        var packet = new RadiusPacket(
+            RadiusCode.AccountingRequest,
+            4,
+            RadiusAuthenticator.CreateRequest(),
+            [
+                new RadiusAttribute(RadiusAttributeType.AcctStatusType, new byte[] { 0, 0, 0, 99 }),
+                new RadiusAttribute(RadiusAttributeType.AcctSessionId, "sess-bad"),
+            ]);
+
+        Assert.Throws<RadiusFormatException>(() => RadiusAccountingRequest.Parse(packet));
+    }
+
+    [Fact]
     public void Parse_MissingStatusType_Throws()
     {
         var packet = new RadiusPacket(

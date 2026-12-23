@@ -148,4 +148,7 @@
   <data name="No records" xml:space="preserve">
 	<value>暂无记录</value>
   </data>
+  <data name="Disconnect" xml:space="preserve">
+	<value>强制下线</value>
+  </data>
 </root>

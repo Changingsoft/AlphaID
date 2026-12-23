@@ -353,6 +353,77 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
                     b.ToTable("RadiusSession", (string)null);
                 });
 
+            modelBuilder.Entity("AlphaId.Radius.Quota.RadiusEnforcementLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AcctSessionId")
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ErrorCause")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NasIpAddress")
+                        .HasMaxLength(45)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(45)");
+
+                    b.Property<string>("PeriodKey")
+                        .HasMaxLength(6)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(6)");
+
+                    b.Property<long>("RadiusSessionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("ResponseCode")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SubjectId")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<DateTime>("WhenRecorded")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("RadiusSessionId");
+
+                    b.HasIndex("WhenRecorded");
+
+                    b.HasIndex("SubjectId", "PeriodKey");
+
+                    b.ToTable("RadiusEnforcementLog", (string)null);
+                });
+
             modelBuilder.Entity("AlphaId.Radius.Quota.RadiusQuotaPolicy", b =>
                 {
                     b.Property<long>("Id")
@@ -412,6 +483,59 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
                     b.ToTable("RadiusQuotaPolicy", (string)null);
                 });
 
+            modelBuilder.Entity("AlphaId.Radius.Quota.RadiusQuotaState", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime?>("ClaimedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EnforcementAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("EnforcementClaimed")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LastEnforcedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime?>("NextRetryAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PeriodKey")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(6)");
+
+                    b.Property<string>("SubjectId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("WhenCreated")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("WhenUpdated")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubjectId", "PeriodKey")
+                        .IsUnique();
+
+                    b.ToTable("RadiusQuotaState", (string)null);
+                });
+
             modelBuilder.Entity("AlphaId.Radius.RadiusClient", b =>
                 {
                     b.Property<int>("Id")
@@ -422,6 +546,16 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
 
                     b.Property<int>("AllowedAuthenticationMethods")
                         .HasColumnType("int");
+
+                    b.Property<int>("CoAPort")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(3799);
+
+                    b.Property<string>("CoASharedSecret")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)");
 
                     b.Property<bool>("Enabled")
                         .HasColumnType("bit");
@@ -449,6 +583,9 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
                         .HasMaxLength(256)
                         .IsUnicode(false)
                         .HasColumnType("varchar(256)");
+
+                    b.Property<bool>("SupportsCoA")
+                        .HasColumnType("bit");
 
                     b.Property<int>("ThrottleMode")
                         .HasColumnType("int");

@@ -144,4 +144,7 @@
   <data name="Quotas" xml:space="preserve">
 	<value>配额</value>
   </data>
+  <data name="Enforcement logs" xml:space="preserve">
+	<value>执行日志</value>
+  </data>
 </root>

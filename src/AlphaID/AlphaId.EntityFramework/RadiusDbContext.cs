@@ -46,6 +46,16 @@ public class RadiusDbContext(DbContextOptions<RadiusDbContext> options) : DbCont
     /// </summary>
     public DbSet<RadiusQuotaPolicy> RadiusQuotaPolicies { get; protected set; } = null!;
 
+    /// <summary>
+    /// RADIUS 配额超限执行状态（按主体 + 周期，占用与重试）。
+    /// </summary>
+    public DbSet<RadiusQuotaState> RadiusQuotaStates { get; protected set; } = null!;
+
+    /// <summary>
+    /// RADIUS 动态授权（Disconnect / CoA）执行审计日志。
+    /// </summary>
+    public DbSet<RadiusEnforcementLog> RadiusEnforcementLogs { get; protected set; } = null!;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<RadiusClient>(e =>
@@ -58,6 +68,8 @@ public class RadiusDbContext(DbContextOptions<RadiusDbContext> options) : DbCont
             e.Property(p => p.AllowedAuthenticationMethods).HasConversion<int>();
             e.Property(p => p.ThrottleMode).HasConversion<int>();
             e.Property(p => p.PortalMode).HasConversion<int>();
+            e.Property(p => p.CoAPort).HasDefaultValue(3799);
+            e.Property(p => p.CoASharedSecret).HasMaxLength(256).IsUnicode(false);
             e.Property(p => p.Remark).HasMaxLength(200);
             e.HasIndex(p => p.Name);
             e.HasIndex(p => p.IpAddress);
@@ -189,6 +201,41 @@ public class RadiusDbContext(DbContextOptions<RadiusDbContext> options) : DbCont
 
             // 一个主体至多一条策略。
             e.HasIndex(p => p.SubjectId).IsUnique();
+        });
+
+        modelBuilder.Entity<RadiusQuotaState>(e =>
+        {
+            e.ToTable("RadiusQuotaState");
+            e.HasKey(p => p.Id);
+
+            e.Property(p => p.SubjectId).HasMaxLength(64).IsUnicode(false);
+            e.Property(p => p.PeriodKey).HasMaxLength(6).IsUnicode(false);
+            e.Property(p => p.LastError).HasMaxLength(256);
+
+            // 一个主体一个周期至多一行执行状态。
+            e.HasIndex(p => new { p.SubjectId, p.PeriodKey }).IsUnique();
+        });
+
+        modelBuilder.Entity<RadiusEnforcementLog>(e =>
+        {
+            e.ToTable("RadiusEnforcementLog");
+            e.HasKey(p => p.Id);
+
+            e.Property(p => p.Kind).HasConversion<int>();
+            e.Property(p => p.SubjectId).HasMaxLength(64).IsUnicode(false);
+            e.Property(p => p.PeriodKey).HasMaxLength(6).IsUnicode(false);
+            e.Property(p => p.AcctSessionId).HasMaxLength(128).IsUnicode(false);
+            e.Property(p => p.UserName).HasMaxLength(256).IsUnicode(false);
+            e.Property(p => p.FailureReason).HasMaxLength(256);
+            e.Property(p => p.NasIpAddress)
+                .HasConversion(v => v == null ? null : v.ToString(),
+                                v => v == null ? null : IPAddress.Parse(v))
+                .HasMaxLength(45).IsUnicode(false);
+
+            e.HasIndex(p => new { p.SubjectId, p.PeriodKey });
+            e.HasIndex(p => p.RadiusSessionId);
+            e.HasIndex(p => p.WhenRecorded);
+            e.HasIndex(p => p.ClientId);
         });
 
         modelBuilder.Entity<RadiusAuthLog>(e =>

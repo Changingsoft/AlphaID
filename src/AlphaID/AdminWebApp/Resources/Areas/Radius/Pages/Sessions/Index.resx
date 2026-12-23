@@ -148,4 +148,7 @@
   <data name="No records" xml:space="preserve">
 	<value>No records</value>
   </data>
+  <data name="Disconnect" xml:space="preserve">
+	<value>Disconnect</value>
+  </data>
 </root>

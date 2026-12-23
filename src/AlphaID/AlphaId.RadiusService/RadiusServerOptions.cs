@@ -54,6 +54,26 @@ public class RadiusServerOptions
     public int ReauthIntervalSeconds { get; set; } = 120;
 
     /// <summary>
+    /// 在线会话无更新判定为失效（Stale）的时长倍数（乘以计费更新间隔）。默认 3。
+    /// </summary>
+    public double StaleSessionFactor { get; set; } = 3;
+
+    /// <summary>周期巡检间隔（秒）：失效会话清理、配额执行超时占用回收与失败重试。默认 60。</summary>
+    public int MaintenanceIntervalSeconds { get; set; } = 60;
+
+    /// <summary>配额执行失败后的重试延迟（秒）。默认 300。</summary>
+    public int EnforcementRetryDelaySeconds { get; set; } = 300;
+
+    /// <summary>配额执行占用超过该时长（秒）仍未完成视为实例异常，由巡检回收重试。默认 300。</summary>
+    public int EnforcementClaimTimeoutSeconds { get; set; } = 300;
+
+    /// <summary>动态授权（CoA / Disconnect）单次等待 NAS 响应超时（毫秒）。默认 3000。</summary>
+    public int DynamicAuthorizationTimeoutMilliseconds { get; set; } = 3000;
+
+    /// <summary>动态授权（CoA / Disconnect）请求最大发送次数（含首次）。默认 2。</summary>
+    public int DynamicAuthorizationAttempts { get; set; } = 2;
+
+    /// <summary>
     /// 计费周期（自然月）所用的时区标识（IANA，如 <c>Asia/Shanghai</c>）。
     /// 会话开始时间换算到该时区后取 <c>yyyyMM</c> 作为周期键。未配置或无法解析时回退到 Asia/Shanghai。
     /// </summary>

@@ -173,4 +173,9 @@ public static class RadiusAttributeType
 
     /// <summary>NAS 端口标识（RFC 2869 §5.12，端口名/标识串）。</summary>
     public const byte NasPortId = 87;
+
+    // ── RFC 5176：动态授权扩展 ──────────────────────────────────────────────
+
+    /// <summary>错误原因（RFC 5176 §3.10，用于 Disconnect-NAK / CoA-NAK 说明拒绝原因）。</summary>
+    public const byte ErrorCause = 101;
 }

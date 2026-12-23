@@ -1,17 +1,30 @@
+using AlphaId.Radius;
 using AlphaId.Radius.Accounting;
 using AlphaId.Radius.Authentication;
+using AlphaId.Radius.CoA;
+using AlphaId.Radius.Quota;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Net;
 
 namespace AdminWebApp.Areas.Radius.Pages.Sessions;
 
-public class IndexModel(RadiusDbContext context) : PageModel
+public class IndexModel(
+    RadiusDbContext context,
+    IRadiusDynamicAuthorizationSender dynamicAuthorizationSender,
+    IStringLocalizer<SharedResource> localizer) : PageModel
 {
     public const int PageSize = 20;
 
     public IReadOnlyList<SessionItem> Sessions { get; set; } = [];
+
+    /// <summary>
+    /// 强制下线操作后返回列表页显示的一次性提示。
+    /// </summary>
+    [TempData]
+    public string? ResultMessage { get; set; }
 
     public int TotalCount { get; set; }
 
@@ -78,6 +91,79 @@ public class IndexModel(RadiusDbContext context) : PageModel
                 OutputOctets = s.OutputOctets,
             })
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IActionResult> OnPostDisconnectAsync(long anchor, CancellationToken cancellationToken)
+    {
+        RadiusSession? session = await context.RadiusSessions
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == anchor, cancellationToken);
+        if (session == null)
+            return NotFound();
+
+        RadiusCoAResult result;
+        if (session.Status != RadiusSessionStatus.Online)
+        {
+            result = RadiusCoAResult.Failure("会话已不在线。");
+        }
+        else
+        {
+            RadiusClient? client = await context.RadiusClients
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.Id == session.ClientId, cancellationToken);
+            if (client == null)
+            {
+                result = RadiusCoAResult.Failure("会话对应的 NAS 客户端不存在。");
+            }
+            else if (!client.SupportsCoA)
+            {
+                result = RadiusCoAResult.Failure("该 NAS 客户端未启用 CoA 支持，无法主动断开。");
+            }
+            else
+            {
+                IPAddress? nasAddress = session.NasIpAddress;
+                if (nasAddress == null && IPAddress.TryParse(client.IpAddress, out IPAddress? parsed))
+                    nasAddress = parsed;
+
+                result = nasAddress == null
+                    ? RadiusCoAResult.Failure("无法确定 NAS 地址。")
+                    : await dynamicAuthorizationSender.SendDisconnectAsync(
+                        client, nasAddress, session.UserName, session.AcctSessionId, session.FramedIpAddress, cancellationToken);
+            }
+        }
+
+        DateTime nowUtc = DateTime.UtcNow;
+        if (result.Succeeded)
+        {
+            DateTimeOffset closedAt = new(nowUtc, TimeSpan.Zero);
+            await context.RadiusSessions
+                .Where(s => s.Id == session.Id && s.Status == RadiusSessionStatus.Online)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.Status, RadiusSessionStatus.Closed)
+                    .SetProperty(x => x.ClosedAt, closedAt)
+                    .SetProperty(x => x.TerminateCause, AccountingTerminateCause.AdminReset), cancellationToken);
+        }
+
+        context.RadiusEnforcementLogs.Add(new RadiusEnforcementLog(
+            session.SubjectId,
+            session.PeriodKey,
+            session.Id,
+            session.AcctSessionId,
+            session.ClientId,
+            session.NasIpAddress,
+            session.UserName,
+            RadiusEnforcementKind.ManualDisconnect,
+            result.Succeeded,
+            result.ResponseCode.HasValue ? (int)result.ResponseCode.Value : null,
+            result.ErrorCause,
+            result.FailureReason,
+            nowUtc));
+        await context.SaveChangesAsync(cancellationToken);
+
+        ResultMessage = result.Succeeded
+            ? localizer["Disconnect succeeded."]
+            : localizer["Disconnect failed: {0}", result.FailureReason ?? string.Empty];
+        return RedirectToPage("Index");
     }
 
     public class SessionItem

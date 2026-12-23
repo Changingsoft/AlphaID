@@ -60,6 +60,20 @@
         <label asp-for="Input.PortalMode" class="form-label"></label>
         <select asp-for="Input.PortalMode" class="form-select" asp-items="Html.GetEnumSelectList<PortalMode>()"></select>
     </div>
+    <div class="form-check mb-3">
+        <input asp-for="Input.SupportsCoA" class="form-check-input"/>
+        <label asp-for="Input.SupportsCoA" class="form-check-label"></label>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.CoAPort" class="form-label"></label>
+        <input asp-for="Input.CoAPort" class="form-control"/>
+        <span asp-validation-for="Input.CoAPort" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.CoASharedSecret" class="form-label"></label>
+        <input asp-for="Input.CoASharedSecret" class="form-control"/>
+        <span asp-validation-for="Input.CoASharedSecret" class="text-danger"></span>
+    </div>
     <div class="mb-3">
         <label asp-for="Input.Remark" class="form-label"></label>
         <input asp-for="Input.Remark" class="form-control"/>

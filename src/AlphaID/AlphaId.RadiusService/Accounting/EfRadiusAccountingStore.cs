@@ -2,6 +2,7 @@ using AlphaId.EntityFramework;
 using AlphaId.Radius;
 using AlphaId.Radius.Accounting;
 using AlphaId.Radius.Authentication;
+using AlphaId.RadiusService.Enforcement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using System.Net;
@@ -25,10 +26,14 @@ namespace AlphaId.RadiusService.Accounting;
 /// 整个处理放在一个事务内。
 /// </para>
 /// </remarks>
-public sealed class EfRadiusAccountingStore(RadiusDbContext dbContext, IOptions<RadiusServerOptions> options) : IRadiusAccountingStore
+public sealed class EfRadiusAccountingStore(
+    RadiusDbContext dbContext,
+    IOptions<RadiusServerOptions> options,
+    IRadiusQuotaEnforcementCoordinator? enforcementCoordinator = null) : IRadiusAccountingStore
 {
     private readonly RadiusDbContext _dbContext = dbContext;
     private readonly TimeZoneInfo _timeZone = BillingPeriod.ResolveTimeZone(options.Value.BillingTimeZoneId);
+    private readonly IRadiusQuotaEnforcementCoordinator? _enforcementCoordinator = enforcementCoordinator;
 
     /// <inheritdoc />
     public async Task RecordAsync(
@@ -70,6 +75,13 @@ public sealed class EfRadiusAccountingStore(RadiusDbContext dbContext, IOptions<
         _dbContext.AccountingSessions.Add(new AccountingSession(request, nasIpAddress, client.Id, sessionId));
         await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+        // 会话用量更新后尝试触发配额超限执行（断开 / 限速）：抢占到执行权的实例投递后台任务。
+        if (_enforcementCoordinator != null
+            && request.StatusType is AccountingStatusType.Start or AccountingStatusType.InterimUpdate or AccountingStatusType.Stop)
+        {
+            await _enforcementCoordinator.TryEnforceAsync(subjectId, periodKey, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>

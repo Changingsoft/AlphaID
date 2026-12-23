@@ -676,4 +676,10 @@
   <data name="Quota policy saved." xml:space="preserve">
 	<value>Quota policy saved.</value>
   </data>
+  <data name="Disconnect succeeded." xml:space="preserve">
+	<value>Disconnect succeeded.</value>
+  </data>
+  <data name="Disconnect failed: {0}" xml:space="preserve">
+	<value>Disconnect failed: {0}</value>
+  </data>
 </root>

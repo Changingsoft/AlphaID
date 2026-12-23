@@ -83,6 +83,23 @@ builder.Services.AddScoped<AlphaId.RadiusService.Accounting.IRadiusSubjectResolv
 // RADIUS 配额判定（认证时按自然月上下行用量判定放行 / 拒绝 / 限速 / 仅留认证页）。
 builder.Services.AddScoped<AlphaId.RadiusService.Quota.IRadiusQuotaEvaluator, AlphaId.RadiusService.Quota.EfRadiusQuotaEvaluator>();
 
+// 动态授权（RFC 5176 CoA / Disconnect）发送器（无状态，singleton）。
+builder.Services.AddSingleton<AlphaId.Radius.CoA.IRadiusDynamicAuthorizationSender>(sp =>
+{
+    var radiusOptions = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<RadiusServerOptions>>().Value;
+    return new AlphaId.Radius.CoA.RadiusDynamicAuthorizationSender(
+        radiusOptions.DynamicAuthorizationTimeoutMilliseconds,
+        radiusOptions.DynamicAuthorizationAttempts);
+});
+
+// 配额超限执行：队列（singleton）、协调器、处理器、后台消费者与周期巡检。
+builder.Services.AddSingleton<AlphaId.RadiusService.Enforcement.IRadiusEnforcementQueue, AlphaId.RadiusService.Enforcement.RadiusEnforcementQueue>();
+builder.Services.AddScoped<AlphaId.RadiusService.Enforcement.IRadiusQuotaEnforcementCoordinator, AlphaId.RadiusService.Enforcement.EfRadiusQuotaEnforcementCoordinator>();
+builder.Services.AddScoped<AlphaId.RadiusService.Enforcement.IRadiusEnforcementProcessor, AlphaId.RadiusService.Enforcement.EfRadiusEnforcementProcessor>();
+builder.Services.AddScoped<AlphaId.RadiusService.Enforcement.IRadiusMaintenanceService, AlphaId.RadiusService.Enforcement.RadiusMaintenanceService>();
+builder.Services.AddHostedService<AlphaId.RadiusService.Enforcement.RadiusEnforcementHostedService>();
+builder.Services.AddHostedService<AlphaId.RadiusService.Enforcement.RadiusMaintenanceHostedService>();
+
 // PEAP 证书策略：根据配置选择自签名（开发）或证书库/PFX（生产）。
 builder.Services.AddSingleton<ICertificateProvider>(sp =>
 {

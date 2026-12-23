@@ -124,4 +124,7 @@
   <data name="Quotas" xml:space="preserve">
 	<value>Quotas</value>
   </data>
+  <data name="Enforcement logs" xml:space="preserve">
+	<value>Enforcement logs</value>
+  </data>
 </root>

@@ -15,6 +15,11 @@
     <h1>@L["Sessions"]</h1>
 }
 
+@if (!string.IsNullOrEmpty(Model.ResultMessage))
+{
+    <div class="alert alert-info">@Model.ResultMessage</div>
+}
+
 <div class="card">
     <div class="card-body">
         <form method="get" class="row g-2 align-items-end mb-3">
@@ -54,6 +59,7 @@
                     <th>@L["Duration"] (s)</th>
                     <th>@L["Input"] (B)</th>
                     <th>@L["Output"] (B)</th>
+                    <th></th>
                 </tr>
                 </thead>
                 <tbody>
@@ -72,6 +78,14 @@
                         <td>@session.SessionTime</td>
                         <td>@session.InputOctets</td>
                         <td>@session.OutputOctets</td>
+                        <td>
+                            @if (session.Status == RadiusSessionStatus.Online)
+                            {
+                                <form method="post" asp-page-handler="Disconnect" asp-route-anchor="@session.Id" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">@L["Disconnect"]</button>
+                                </form>
+                            }
+                        </td>
                     </tr>
                 }
                 </tbody>

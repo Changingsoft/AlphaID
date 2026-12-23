@@ -205,6 +205,7 @@ builder.Services.AddDbContext<OperationalDbContext>(options =>
 });
 
 //DbContext for RADIUS（客户端 / MAB 设备 / 计费会话）。
+builder.Services.AddSingleton<AlphaId.Radius.CoA.IRadiusDynamicAuthorizationSender, AlphaId.Radius.CoA.RadiusDynamicAuthorizationSender>();
 builder.Services.AddDbContext<RadiusDbContext>(options =>
 {
     options.UseLazyLoadingProxies();

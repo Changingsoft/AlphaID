@@ -1,5 +1,7 @@
 using AlphaId.Radius;
+using AlphaId.Radius.Accounting;
 using AlphaId.Radius.Authentication;
+using AlphaId.RadiusService.Accounting;
 using AlphaId.RadiusService.Security;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -261,11 +263,13 @@ public sealed class RadiusUdpServerIntegrationTests
     public async Task PapRequest_Success_ReturnsClassAttribute_ForAccountingCorrelation()
     {
         // 认证成功时 Access-Accept 应下发 Class 属性（认证会话标识），供 NAS 在后续
-        // Accounting-Request 中回传以关联计费记录（RFC 2865 §5.25）。
+        // Accounting-Request 中回传以关联计费记录（RFC 2865 §5.25）；同时应落一条认证会话记录。
         var client = new RadiusClient("simulated-nas", "127.0.0.1", SharedSecret);
+        var authSessionStore = new InMemoryRadiusAuthSessionStore();
         var (scopeFactory, _) = RadiusTestServiceFactory.Build(
             client, new StubPasswordAuthenticator(), new TestCertificateProvider(),
-            [new CountingPapAuthenticator()]);
+            [new CountingPapAuthenticator()],
+            authSessionStore: authSessionStore);
 
         var server = new RadiusUdpServer(
             scopeFactory,
@@ -305,6 +309,11 @@ public sealed class RadiusUdpServerIntegrationTests
             string classValue = classAttr!.GetString();
             Assert.StartsWith("auth-", classValue);
             Assert.Equal(37, classValue.Length); // "auth-" (5) + 32 hex
+
+            // 认证会话记录与响应中的 Class 一一对应。
+            RadiusAuthSession recorded = Assert.Single(authSessionStore.Sessions);
+            Assert.Equal(classValue, recorded.AuthClass);
+            Assert.Equal("alice", recorded.UserName);
         }
         finally
         {

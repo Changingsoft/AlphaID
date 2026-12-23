@@ -135,4 +135,10 @@
   <data name="Toggle navigation" xml:space="preserve">
 	<value>切换导航</value>
   </data>
+  <data name="Sessions" xml:space="preserve">
+	<value>会话</value>
+  </data>
+  <data name="Usage" xml:space="preserve">
+	<value>用量</value>
+  </data>
 </root>

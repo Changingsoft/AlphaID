@@ -74,6 +74,9 @@ builder.Services.AddScoped<AlphaId.RadiusService.Accounting.IRadiusAccountingSto
 // RADIUS 认证日志存储（scoped，依赖 RadiusDbContext，持久化到 RadiusAuthLog 表）。
 builder.Services.AddScoped<AlphaId.RadiusService.Accounting.IRadiusAuthLogStore, AlphaId.RadiusService.Accounting.EfRadiusAuthLogStore>();
 
+// RADIUS 认证会话存储（scoped，依赖 RadiusDbContext 与用户管理器，持久化 Class 与主体关联）。
+builder.Services.AddScoped<AlphaId.RadiusService.Accounting.IRadiusAuthSessionStore, AlphaId.RadiusService.Accounting.EfRadiusAuthSessionStore>();
+
 // PEAP 证书策略：根据配置选择自签名（开发）或证书库/PFX（生产）。
 builder.Services.AddSingleton<ICertificateProvider>(sp =>
 {

@@ -126,6 +126,7 @@ public sealed class RadiusUdpServer(
             var authenticators = scope.ServiceProvider.GetServices<IRadiusAuthenticator>().ToList();
             var eapSessionManager = scope.ServiceProvider.GetRequiredService<EapSessionManager>();
             var authLogStore = scope.ServiceProvider.GetRequiredService<Accounting.IRadiusAuthLogStore>();
+            var authSessionStore = scope.ServiceProvider.GetRequiredService<Accounting.IRadiusAuthSessionStore>();
 
             RadiusPacket request = RadiusPacketParser.Parse(receiveResult.Buffer);
 
@@ -173,7 +174,7 @@ public sealed class RadiusUdpServer(
                     return;
                 }
 
-                await HandleEapPacketAsync(udp, request, client, remoteEndPoint, eapSessionManager, authLogStore, cancellationToken);
+                await HandleEapPacketAsync(udp, request, client, remoteEndPoint, eapSessionManager, authLogStore, authSessionStore, cancellationToken);
                 return;
             }
 
@@ -235,8 +236,20 @@ public sealed class RadiusUdpServer(
                 authResult.Succeeded ? null : authResult.ReplyMessage,
                 cancellationToken);
 
+            // 认证成功时创建认证会话记录并生成 Class 属性值（计费报文回传后用于关联归属主体）。
+            string? authClass = null;
+            if (authResult.Succeeded)
+            {
+                authClass = await authSessionStore.CreateAsync(
+                    client,
+                    ResolveAuthMethod(authenticator),
+                    context.UserName,
+                    context.CallingStationId,
+                    cancellationToken);
+            }
+
             // 构造响应并缓存，供重传请求直接复用。
-            RadiusPacket response = BuildResponse(request, client, authResult);
+            RadiusPacket response = BuildResponse(request, client, authResult, authClass);
             byte[] responseBytes = response.Encode();
             _responseCache.Store(fingerprint, responseBytes);
             logger.LogDebug("发送 RADIUS 报文（{Packet}）至 {Remote}",
@@ -253,7 +266,7 @@ public sealed class RadiusUdpServer(
         }
     }
 
-    private async Task HandleEapPacketAsync(UdpClient udp, RadiusPacket request, RadiusClient client, IPEndPoint remoteEndPoint, EapSessionManager eapSessionManager, Accounting.IRadiusAuthLogStore authLogStore, CancellationToken cancellationToken)
+    private async Task HandleEapPacketAsync(UdpClient udp, RadiusPacket request, RadiusClient client, IPEndPoint remoteEndPoint, EapSessionManager eapSessionManager, Accounting.IRadiusAuthLogStore authLogStore, Accounting.IRadiusAuthSessionStore authSessionStore, CancellationToken cancellationToken)
     {
         // 请求重传去重（RFC 2865 §2.5）：EAP 状态机对重复驱动是非幂等的（TLS 有状态、
         // 内层 MS-CHAPv2 每次随机生成新挑战），故须在驱动状态机之前先查响应缓存，
@@ -325,10 +338,16 @@ public sealed class RadiusUdpServer(
                 : EapMessage.Build(EapMessage.CodeFailure, 0);
             attributes.AddRange(EapMessage.SplitIntoAttributes(eapFinal));
 
-            // 认证成功时下发 Class，供后续计费报文回传关联（RFC 2865 §5.25）。
+            // 认证成功时创建认证会话记录并下发 Class，供后续计费报文回传关联（RFC 2865 §5.25）。
             if (authResult.Succeeded)
             {
-                attributes.Add(new RadiusAttribute(RadiusAttributeType.Class, BuildAuthenticationClass()));
+                string authClass = await authSessionStore.CreateAsync(
+                    client,
+                    RadiusAuthenticationMethod.Peap,
+                    GetEapUserName(request),
+                    request.GetString(RadiusAttributeType.CallingStationId),
+                    cancellationToken);
+                attributes.Add(new RadiusAttribute(RadiusAttributeType.Class, authClass));
                 AddAcctInterimInterval(attributes);
                 AddMppeKeyAttributes(attributes, authResult, request, client.SharedSecret);
             }
@@ -459,7 +478,7 @@ public sealed class RadiusUdpServer(
         };
     }
 
-    private RadiusPacket BuildResponse(RadiusPacket request, RadiusClient client, RadiusAuthenticationResult authResult)
+    private RadiusPacket BuildResponse(RadiusPacket request, RadiusClient client, RadiusAuthenticationResult authResult, string? authClass = null)
     {
         RadiusCode code = authResult.Succeeded ? RadiusCode.AccessAccept : RadiusCode.AccessReject;
 
@@ -467,9 +486,9 @@ public sealed class RadiusUdpServer(
 
         // 认证成功时下发 Class 属性，承载本次认证的会话标识；NAS 会在后续 Accounting-Request
         // 中按 RFC 2865 §5.25 原样回传该 Class，从而把计费记录关联到本次认证。
-        if (authResult.Succeeded)
+        if (authResult.Succeeded && authClass != null)
         {
-            attributes.Add(new RadiusAttribute(RadiusAttributeType.Class, BuildAuthenticationClass()));
+            attributes.Add(new RadiusAttribute(RadiusAttributeType.Class, authClass));
             AddAcctInterimInterval(attributes);
             AddMppeKeyAttributes(attributes, authResult, request, client.SharedSecret);
         }
@@ -488,15 +507,6 @@ public sealed class RadiusUdpServer(
 
         return new RadiusPacket(code, request.Identifier, responseAuthenticator, attributes);
     }
-
-    /// <summary>
-    /// 生成一个认证会话标识（Class 属性值），用于在认证成功时下发、并在计费报文中回传关联。
-    /// </summary>
-    /// <remarks>
-    /// 采用带前缀的 GUID（无连字符小写十六进制），保证全局唯一且可辨识来源。
-    /// 该标识同时是未来「认证会话表」的潜在关联键。
-    /// </remarks>
-    private static string BuildAuthenticationClass() => $"auth-{Guid.NewGuid():N}";
 
     /// <summary>
     /// 认证成功时，若配置了计费更新间隔，则下发 Acct-Interim-Interval 属性（RFC 2869 §5.28），

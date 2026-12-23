@@ -1,3 +1,5 @@
+using AlphaId.Radius.Accounting;
+
 namespace AlphaId.RadiusService;
 
 /// <summary>
@@ -40,9 +42,16 @@ public class RadiusServerOptions
     /// <summary>
     /// 计费更新间隔（秒）。认证成功（Access-Accept）时下发给 NAS 的
     /// Acct-Interim-Interval 属性（RFC 2869 §5.28），指示 NAS 每隔该周期上报一次
-    /// Interim-Update 计费报文。默认 0 表示不下发该属性（由 NAS 自行决定或采用其默认值）。
+    /// Interim-Update 计费报文。默认 60 秒：在线状态与流量阈值依赖周期上报，
+    /// 设为 0 表示不下发该属性（由 NAS 自行决定，流量类阈值只能等 Stop 才结算）。
     /// </summary>
-    public int AccountingInterimIntervalSeconds { get; set; } = 0;
+    public int AccountingInterimIntervalSeconds { get; set; } = 60;
+
+    /// <summary>
+    /// 计费周期（自然月）所用的时区标识（IANA，如 <c>Asia/Shanghai</c>）。
+    /// 会话开始时间换算到该时区后取 <c>yyyyMM</c> 作为周期键。未配置或无法解析时回退到 Asia/Shanghai。
+    /// </summary>
+    public string BillingTimeZoneId { get; set; } = BillingPeriod.DefaultTimeZoneId;
 
     /// <summary>
     /// EAP 会话 State 令牌的 HMAC-SHA256 签名密钥（防伪造）。

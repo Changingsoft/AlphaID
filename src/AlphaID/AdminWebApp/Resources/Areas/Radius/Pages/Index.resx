@@ -115,4 +115,10 @@
   <data name="Parameters" xml:space="preserve">
 	<value>Parameters</value>
   </data>
+  <data name="Sessions" xml:space="preserve">
+	<value>Sessions</value>
+  </data>
+  <data name="Usage" xml:space="preserve">
+	<value>Usage</value>
+  </data>
 </root>

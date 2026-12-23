@@ -151,7 +151,7 @@ public sealed class RadiusAccountingServer(
             RadiusAccountingRequest accountingRequest = RadiusAccountingRequest.Parse(request);
             logger.LogDebug("记录计费事件：状态={Status}，会话={SessionId}，来源 {Remote}",
                 accountingRequest.StatusType, accountingRequest.SessionId, remoteEndPoint);
-            await accountingStore.RecordAsync(accountingRequest, remoteEndPoint.Address, cancellationToken);
+            await accountingStore.RecordAsync(accountingRequest, client, remoteEndPoint.Address, cancellationToken);
 
             // 构造 Accounting-Response：回显请求 Identifier 与 Authenticator。
             var response = new RadiusPacket(

@@ -30,6 +30,16 @@ public class RadiusDbContext(DbContextOptions<RadiusDbContext> options) : DbCont
     /// </summary>
     public DbSet<RadiusAuthLog> RadiusAuthLogs { get; protected set; } = null!;
 
+    /// <summary>
+    /// RADIUS 会话聚合（在线 / 历史会话，由计费事件流归并）。
+    /// </summary>
+    public DbSet<RadiusSession> RadiusSessions { get; protected set; } = null!;
+
+    /// <summary>
+    /// RADIUS 认证会话（Class 属性值与归属主体的关联）。
+    /// </summary>
+    public DbSet<RadiusAuthSession> RadiusAuthSessions { get; protected set; } = null!;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<RadiusClient>(e =>
@@ -52,8 +62,10 @@ public class RadiusDbContext(DbContextOptions<RadiusDbContext> options) : DbCont
             e.Property(p => p.MacAddress).HasMaxLength(12).IsUnicode(false);
             e.Property(p => p.Name).HasMaxLength(100);
             e.Property(p => p.Owner).HasMaxLength(100);
+            e.Property(p => p.SubjectId).HasMaxLength(64).IsUnicode(false);
             e.Property(p => p.Remark).HasMaxLength(200);
             e.HasIndex(p => p.MacAddress).IsUnique();
+            e.HasIndex(p => p.SubjectId);
         });
 
         modelBuilder.Entity<AccountingSession>(e =>
@@ -93,6 +105,66 @@ public class RadiusDbContext(DbContextOptions<RadiusDbContext> options) : DbCont
             e.HasIndex(p => p.WhenRecorded);
             e.HasIndex(p => p.StatusType);
             e.HasIndex(p => p.CallingStationId);
+            e.HasIndex(p => p.ClientId);
+            e.HasIndex(p => p.RadiusSessionId);
+        });
+
+        modelBuilder.Entity<RadiusSession>(e =>
+        {
+            e.ToTable("RadiusSession");
+            e.HasKey(p => p.Id);
+
+            e.Property(p => p.Status).HasConversion<int>();
+            e.Property(p => p.TerminateCause).HasConversion<int>();
+
+            e.Property(p => p.AcctSessionId).HasMaxLength(128).IsUnicode(false);
+            e.Property(p => p.SessionClass).HasMaxLength(64).IsUnicode(false);
+            e.Property(p => p.SubjectId).HasMaxLength(64).IsUnicode(false);
+            e.Property(p => p.UserName).HasMaxLength(256).IsUnicode(false);
+            e.Property(p => p.CallingStationId).HasMaxLength(128).IsUnicode(false);
+            e.Property(p => p.CalledStationId).HasMaxLength(128).IsUnicode(false);
+            e.Property(p => p.NasIdentifier).HasMaxLength(256).IsUnicode(false);
+            e.Property(p => p.PeriodKey).HasMaxLength(6).IsUnicode(false);
+
+            e.Property(p => p.FramedIpAddress)
+                .HasConversion(v => v == null ? null : v.ToString(),
+                                v => v == null ? null : IPAddress.Parse(v))
+                .HasMaxLength(45).IsUnicode(false);
+            e.Property(p => p.NasIpAddress)
+                .HasConversion(v => v == null ? null : v.ToString(),
+                                v => v == null ? null : IPAddress.Parse(v))
+                .HasMaxLength(45).IsUnicode(false);
+
+            // 同一 NAS 同一会话至多一条活动（Online）行：并发 Start / Interim 建行时的唯一性兜底；
+            // 已结束的会话允许多行历史（同一 Acct-Session-Id 在 NAS 重启后可能被复用）。
+            // 过滤条件在 SQL Server 与 SQLite 下语法一致。
+            e.HasIndex(p => new { p.ClientId, p.AcctSessionId })
+                .IsUnique()
+                .HasFilter("[Status] = 1")
+                .HasDatabaseName("IX_RadiusSession_ActiveSession");
+
+            // 按用户 + 周期汇总用量；按状态查在线终端；按最后更新时间做超时巡检。
+            e.HasIndex(p => new { p.SubjectId, p.PeriodKey });
+            e.HasIndex(p => new { p.Status, p.LastSeenAt });
+            e.HasIndex(p => p.UserName);
+            e.HasIndex(p => p.CallingStationId);
+        });
+
+        modelBuilder.Entity<RadiusAuthSession>(e =>
+        {
+            e.ToTable("RadiusAuthSession");
+            e.HasKey(p => p.Id);
+
+            e.Property(p => p.AuthMethod).HasConversion<int>();
+            e.Property(p => p.AuthClass).HasMaxLength(64).IsUnicode(false);
+            e.Property(p => p.UserName).HasMaxLength(256).IsUnicode(false);
+            e.Property(p => p.CallingStationId).HasMaxLength(128).IsUnicode(false);
+            e.Property(p => p.SubjectId).HasMaxLength(64).IsUnicode(false);
+
+            // 计费报文按 Class 反查归属主体，必须唯一。
+            e.HasIndex(p => p.AuthClass).IsUnique();
+            e.HasIndex(p => p.SubjectId);
+            e.HasIndex(p => p.WhenAuthenticated);
         });
 
         modelBuilder.Entity<RadiusAuthLog>(e =>

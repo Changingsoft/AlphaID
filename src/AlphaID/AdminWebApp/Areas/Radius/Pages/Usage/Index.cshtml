@@ -1,0 +1,71 @@
+@page
+@model AdminWebApp.Areas.Radius.Pages.Usage.IndexModel
+@{
+    ViewBag.Title = L["Usage"].Value;
+}
+@section Breadcrumb
+{
+    <li class="breadcrumb-item">
+        <a asp-page="/Usage/Index">@L["Usage"]</a>
+    </li>
+}
+@section PageHeader
+{
+    <h1>@L["Usage"]</h1>
+}
+
+<div class="card">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end mb-3">
+            <div class="col-auto">
+                <label asp-for="Period" class="form-label"></label>
+                <input type="month" name="Period" value="@Model.PeriodValue" class="form-control"/>
+            </div>
+            <div class="col-auto">
+                <label asp-for="UserName" class="form-label"></label>
+                <input asp-for="UserName" class="form-control"/>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">@SL["Search"]</button>
+                <a asp-page="Index" class="btn btn-link">@SL["Reset"]</a>
+            </div>
+        </form>
+
+        <p class="text-muted">@L["Billing period"]: @Model.PeriodKey</p>
+
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                <tr>
+                    <th>@L["User name"]</th>
+                    <th>@L["Subject"]</th>
+                    <th>@L["Sessions"]</th>
+                    <th>@L["Online"]</th>
+                    <th>@L["Input"] (B)</th>
+                    <th>@L["Output"] (B)</th>
+                    <th>@L["Duration"] (s)</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var usage in Model.Usages)
+                {
+                    <tr>
+                        <td>@(usage.UserName ?? L["Unidentified"].Value)</td>
+                        <td class="text-muted small">@(usage.SubjectId ?? "-")</td>
+                        <td>@usage.SessionCount</td>
+                        <td>@usage.OnlineCount</td>
+                        <td>@usage.InputOctets</td>
+                        <td>@usage.OutputOctets</td>
+                        <td>@usage.SessionTime</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.Usages.Count == 0)
+        {
+            <p class="text-muted">@L["No records"]</p>
+        }
+    </div>
+</div>

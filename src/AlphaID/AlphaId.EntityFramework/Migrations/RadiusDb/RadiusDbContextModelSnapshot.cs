@@ -48,6 +48,9 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
                         .IsUnicode(false)
                         .HasColumnType("varchar(128)");
 
+                    b.Property<int?>("ClientId")
+                        .HasColumnType("int");
+
                     b.Property<long?>("DelayTime")
                         .HasColumnType("bigint");
 
@@ -83,6 +86,9 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
                     b.Property<long?>("OutputPackets")
                         .HasColumnType("bigint");
 
+                    b.Property<long?>("RadiusSessionId")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("SessionClass")
                         .HasMaxLength(64)
                         .IsUnicode(false)
@@ -110,6 +116,10 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
                     b.HasIndex("AcctSessionId");
 
                     b.HasIndex("CallingStationId");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("RadiusSessionId");
 
                     b.HasIndex("SessionClass");
 
@@ -180,6 +190,167 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
                     b.HasIndex("WhenRecorded");
 
                     b.ToTable("RadiusAuthLog", (string)null);
+                });
+
+            modelBuilder.Entity("AlphaId.Radius.Accounting.RadiusAuthSession", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AuthClass")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("AuthMethod")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CallingStationId")
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SubjectId")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<DateTimeOffset>("WhenAuthenticated")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthClass")
+                        .IsUnique();
+
+                    b.HasIndex("SubjectId");
+
+                    b.HasIndex("WhenAuthenticated");
+
+                    b.ToTable("RadiusAuthSession", (string)null);
+                });
+
+            modelBuilder.Entity("AlphaId.Radius.Accounting.RadiusSession", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AcctSessionId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("CalledStationId")
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("CallingStationId")
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("FramedIpAddress")
+                        .HasMaxLength(45)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(45)");
+
+                    b.Property<long>("InputOctets")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("InputPackets")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("NasIdentifier")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("NasIpAddress")
+                        .HasMaxLength(45)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(45)");
+
+                    b.Property<long>("OutputOctets")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("OutputPackets")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("PeriodKey")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(6)");
+
+                    b.Property<string>("SessionClass")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<long>("SessionTime")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SubjectId")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int?>("TerminateCause")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CallingStationId");
+
+                    b.HasIndex("UserName");
+
+                    b.HasIndex("ClientId", "AcctSessionId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_RadiusSession_ActiveSession")
+                        .HasFilter("[Status] = 1");
+
+                    b.HasIndex("Status", "LastSeenAt");
+
+                    b.HasIndex("SubjectId", "PeriodKey");
+
+                    b.ToTable("RadiusSession", (string)null);
                 });
 
             modelBuilder.Entity("AlphaId.Radius.RadiusClient", b =>
@@ -261,6 +432,11 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("SubjectId")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<DateTimeOffset>("WhenChanged")
                         .HasColumnType("datetimeoffset");
 
@@ -271,6 +447,8 @@ namespace AlphaId.EntityFramework.Migrations.RadiusDb
 
                     b.HasIndex("MacAddress")
                         .IsUnique();
+
+                    b.HasIndex("SubjectId");
 
                     b.ToTable("RadiusDevice", (string)null);
                 });

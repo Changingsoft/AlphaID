@@ -148,4 +148,7 @@
   <data name="Max concurrent terminals" xml:space="preserve">
 	<value>Max concurrent terminals</value>
   </data>
+  <data name="Quotas" xml:space="preserve">
+	<value>Quotas</value>
+  </data>
 </root>

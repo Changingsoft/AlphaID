@@ -681,4 +681,109 @@
   <data name="Duration_Second" xml:space="preserve">
 	<value>秒</value>
   </data>
+  <data name="Enum_QuotaAction_Reject" xml:space="preserve">
+	<value>拒绝接入</value>
+  </data>
+  <data name="Enum_QuotaAction_Throttle" xml:space="preserve">
+	<value>限速</value>
+  </data>
+  <data name="Enum_QuotaAction_PortalOnly" xml:space="preserve">
+	<value>仅留认证页</value>
+  </data>
+  <data name="Enum_ThrottleMode_None" xml:space="preserve">
+	<value>不支持</value>
+  </data>
+  <data name="Enum_ThrottleMode_FilterId" xml:space="preserve">
+	<value>Filter-Id</value>
+  </data>
+  <data name="Enum_PortalMode_None" xml:space="preserve">
+	<value>不支持</value>
+  </data>
+  <data name="Enum_PortalMode_FilterId" xml:space="preserve">
+	<value>Filter-Id</value>
+  </data>
+  <data name="Enum_PortalMode_DynamicVlan" xml:space="preserve">
+	<value>动态 VLAN</value>
+  </data>
+  <data name="Enum_PortalMode_CiscoUrlRedirect" xml:space="preserve">
+	<value>Cisco URL 重定向</value>
+  </data>
+  <data name="Enum_RadiusEnforcementKind_Disconnect" xml:space="preserve">
+	<value>断开连接</value>
+  </data>
+  <data name="Enum_RadiusEnforcementKind_CoaUpdate" xml:space="preserve">
+	<value>CoA 在线变更</value>
+  </data>
+  <data name="Enum_RadiusEnforcementKind_ManualDisconnect" xml:space="preserve">
+	<value>手动强制下线</value>
+  </data>
+  <data name="Enum_RadiusSessionStatus_Online" xml:space="preserve">
+	<value>在线</value>
+  </data>
+  <data name="Enum_RadiusSessionStatus_Closed" xml:space="preserve">
+	<value>已结束</value>
+  </data>
+  <data name="Enum_RadiusSessionStatus_Stale" xml:space="preserve">
+	<value>失效</value>
+  </data>
+  <data name="Session is no longer online." xml:space="preserve">
+	<value>会话已不在线。</value>
+  </data>
+  <data name="NAS client for the session does not exist." xml:space="preserve">
+	<value>该会话对应的 NAS 客户端不存在。</value>
+  </data>
+  <data name="The NAS client does not support CoA; it cannot be disconnected remotely." xml:space="preserve">
+	<value>该 NAS 客户端未启用 CoA 支持，无法主动断开。</value>
+  </data>
+  <data name="Unable to determine the NAS address." xml:space="preserve">
+	<value>无法确定 NAS 地址。</value>
+  </data>
+  <data name="Subject" xml:space="preserve">
+	<value>主体</value>
+  </data>
+  <data name="Action" xml:space="preserve">
+	<value>超限动作</value>
+  </data>
+  <data name="Uplink quota (bytes)" xml:space="preserve">
+	<value>上行配额（字节）</value>
+  </data>
+  <data name="Downlink quota (bytes)" xml:space="preserve">
+	<value>下行配额（字节）</value>
+  </data>
+  <data name="Max concurrent terminals" xml:space="preserve">
+	<value>并发终端上限</value>
+  </data>
+  <data name="Throttle Filter-Id" xml:space="preserve">
+	<value>限速 Filter-Id</value>
+  </data>
+  <data name="Portal Filter-Id" xml:space="preserve">
+	<value>门户 Filter-Id</value>
+  </data>
+  <data name="Portal VLAN ID" xml:space="preserve">
+	<value>门户 VLAN ID</value>
+  </data>
+  <data name="Portal URL" xml:space="preserve">
+	<value>门户 URL</value>
+  </data>
+  <data name="Throttle mode" xml:space="preserve">
+	<value>限速能力</value>
+  </data>
+  <data name="Portal mode" xml:space="preserve">
+	<value>仅留认证页能力</value>
+  </data>
+  <data name="CoA support" xml:space="preserve">
+	<value>支持 CoA</value>
+  </data>
+  <data name="CoA port" xml:space="preserve">
+	<value>CoA 端口</value>
+  </data>
+  <data name="CoA shared secret" xml:space="preserve">
+	<value>CoA 共享密钥</value>
+  </data>
+  <data name="Kind" xml:space="preserve">
+	<value>类型</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+	<value>状态</value>
+  </data>
 </root>

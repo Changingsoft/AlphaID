@@ -1,3 +1,5 @@
+using AlphaId.Radius.Accounting;
+using AlphaId.Radius.Quota;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -73,6 +75,29 @@ public class SharedResourceLocalizationGuardTest
         Assert.False(localized.ResourceNotFound,
             $"键 '{localized.Name}' 未命中，SearchedLocation={localized.SearchedLocation}");
         Assert.Equal(ExpectedBaseName, localized.SearchedLocation);
+    }
+
+    [Fact]
+    public void EnumDisplayKeysResolve()
+    {
+        IStringLocalizer localizer = CreateFactory().Create(typeof(SharedResource));
+        Type[] enumTypes =
+        [
+            typeof(QuotaAction),
+            typeof(ThrottleMode),
+            typeof(PortalMode),
+            typeof(RadiusEnforcementKind),
+            typeof(RadiusSessionStatus),
+        ];
+
+        foreach (Type enumType in enumTypes)
+        {
+            foreach (Enum value in Enum.GetValues(enumType))
+            {
+                string key = $"Enum_{enumType.Name}_{value}";
+                Assert.False(localizer[key].ResourceNotFound, $"缺少枚举本地化键：{key}");
+            }
+        }
     }
 
     [Fact]

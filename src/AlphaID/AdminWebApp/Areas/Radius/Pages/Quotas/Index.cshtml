@@ -1,5 +1,6 @@
 @page
 @model AdminWebApp.Areas.Radius.Pages.Quotas.IndexModel
+@using AdminWebApp
 @{
     ViewBag.Title = L["Quota policies"].Value;
 }
@@ -77,7 +78,7 @@
                                 @L["Unlimited"]
                             }
                         </td>
-                        <td>@policy.Action</td>
+                        <td>@SL.LocalizedText(policy.Action)</td>
                         <td>@(policy.MaxConcurrentTerminals?.ToString() ?? L["Unlimited"].Value)</td>
                         <td>@policy.WhenChanged.ToLocalTime()</td>
                         <td>

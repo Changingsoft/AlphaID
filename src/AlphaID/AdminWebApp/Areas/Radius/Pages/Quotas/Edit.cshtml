@@ -1,6 +1,7 @@
 @page "{anchor:long?}"
 @model AdminWebApp.Areas.Radius.Pages.Quotas.EditModel
 @using AlphaId.Radius.Quota
+@using AdminWebApp
 @{
     ViewBag.Title = (Model.IsNew ? L["New quota policy"] : L["Edit quota policy"]).Value;
 }
@@ -40,7 +41,7 @@
     </div>
     <div class="mb-3">
         <label asp-for="Input.Action" class="form-label"></label>
-        <select asp-for="Input.Action" class="form-select" asp-items="Html.GetEnumSelectList<QuotaAction>()"></select>
+        <select asp-for="Input.Action" class="form-select" asp-items="SL.LocalizedEnumSelectList<QuotaAction>()"></select>
     </div>
     <div class="mb-3">
         <label asp-for="Input.MaxConcurrentTerminals" class="form-label"></label>

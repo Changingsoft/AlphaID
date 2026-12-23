@@ -1,6 +1,7 @@
 @page
 @model AdminWebApp.Areas.Radius.Pages.Sessions.IndexModel
 @using AlphaId.Radius.Accounting
+@using AdminWebApp
 @{
     ViewBag.Title = L["Sessions"].Value;
 }
@@ -33,7 +34,7 @@
             </div>
             <div class="col-auto">
                 <label asp-for="Status" class="form-label"></label>
-                <select asp-for="Status" class="form-select" asp-items="Html.GetEnumSelectList<RadiusSessionStatus>()">
+                <select asp-for="Status" class="form-select" asp-items="SL.LocalizedEnumSelectList<RadiusSessionStatus>()">
                     <option value="">@L["All"]</option>
                 </select>
             </div>
@@ -66,7 +67,7 @@
                 @foreach (var session in Model.Sessions)
                 {
                     <tr>
-                        <td>@session.Status</td>
+                        <td>@SL.LocalizedText(session.Status)</td>
                         <td>@session.UserName</td>
                         <td class="text-muted small">@session.SubjectId</td>
                         <td>@session.CallingStationId</td>

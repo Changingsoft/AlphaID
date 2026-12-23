@@ -1,6 +1,7 @@
 @page
 @model AdminWebApp.Areas.UserManagement.Pages.Detail.RadiusModel
 @using AlphaId.Radius.Quota
+@using AdminWebApp
 @{
     ViewBag.Title = L["RADIUS billing"].Value;
 }
@@ -102,7 +103,7 @@ else
     </div>
     <div class="mb-3">
         <label asp-for="Input.Action" class="form-label"></label>
-        <select asp-for="Input.Action" class="form-select" asp-items="Html.GetEnumSelectList<QuotaAction>()"></select>
+        <select asp-for="Input.Action" class="form-select" asp-items="SL.LocalizedEnumSelectList<QuotaAction>()"></select>
     </div>
     <div class="mb-3">
         <label asp-for="Input.MaxConcurrentTerminals" class="form-label"></label>
@@ -176,7 +177,7 @@ else
             {
                 <tr>
                     <td>@log.WhenRecorded.ToLocalTime()</td>
-                    <td>@log.Kind</td>
+                    <td>@SL.LocalizedText(log.Kind)</td>
                     <td>
                         @if (log.Succeeded)
                         {

@@ -1,6 +1,7 @@
 @page
 @model AdminWebApp.Areas.Radius.Pages.Clients.NewModel
 @using AlphaId.Radius.Quota
+@using AdminWebApp
 @{
     ViewBag.Title = L["New RADIUS client"].Value;
 }
@@ -54,11 +55,11 @@
     </fieldset>
     <div class="mb-3">
         <label asp-for="Input.ThrottleMode" class="form-label"></label>
-        <select asp-for="Input.ThrottleMode" class="form-select" asp-items="Html.GetEnumSelectList<ThrottleMode>()"></select>
+        <select asp-for="Input.ThrottleMode" class="form-select" asp-items="SL.LocalizedEnumSelectList<ThrottleMode>()"></select>
     </div>
     <div class="mb-3">
         <label asp-for="Input.PortalMode" class="form-label"></label>
-        <select asp-for="Input.PortalMode" class="form-select" asp-items="Html.GetEnumSelectList<PortalMode>()"></select>
+        <select asp-for="Input.PortalMode" class="form-select" asp-items="SL.LocalizedEnumSelectList<PortalMode>()"></select>
     </div>
     <div class="form-check mb-3">
         <input asp-for="Input.SupportsCoA" class="form-check-input"/>

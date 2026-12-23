@@ -104,7 +104,7 @@ public class IndexModel(
         RadiusCoAResult result;
         if (session.Status != RadiusSessionStatus.Online)
         {
-            result = RadiusCoAResult.Failure("会话已不在线。");
+            result = RadiusCoAResult.Failure(localizer["Session is no longer online."]);
         }
         else
         {
@@ -113,11 +113,11 @@ public class IndexModel(
                 .FirstOrDefaultAsync(c => c.Id == session.ClientId, cancellationToken);
             if (client == null)
             {
-                result = RadiusCoAResult.Failure("会话对应的 NAS 客户端不存在。");
+                result = RadiusCoAResult.Failure(localizer["NAS client for the session does not exist."]);
             }
             else if (!client.SupportsCoA)
             {
-                result = RadiusCoAResult.Failure("该 NAS 客户端未启用 CoA 支持，无法主动断开。");
+                result = RadiusCoAResult.Failure(localizer["The NAS client does not support CoA; it cannot be disconnected remotely."]);
             }
             else
             {
@@ -126,7 +126,7 @@ public class IndexModel(
                     nasAddress = parsed;
 
                 result = nasAddress == null
-                    ? RadiusCoAResult.Failure("无法确定 NAS 地址。")
+                    ? RadiusCoAResult.Failure(localizer["Unable to determine the NAS address."])
                     : await dynamicAuthorizationSender.SendDisconnectAsync(
                         client, nasAddress, session.UserName, session.AcctSessionId, session.FramedIpAddress, cancellationToken);
             }

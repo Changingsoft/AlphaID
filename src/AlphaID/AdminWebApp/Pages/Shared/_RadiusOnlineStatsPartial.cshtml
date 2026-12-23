@@ -1,0 +1,44 @@
+@using AlphaId.Radius.Accounting
+@using AlphaId.Radius.Authentication
+@using Microsoft.EntityFrameworkCore
+@inject RadiusDbContext DbContext
+
+@{
+    // 在线会话：会话聚合状态为 Online（Stop / Accounting-On/Off / 巡检超时会转为 Closed / Stale）。
+    var onlineSessions = await DbContext.RadiusSessions
+        .AsNoTracking()
+        .Where(s => s.Status == RadiusSessionStatus.Online)
+        .Select(s => new { s.Id, s.SubjectId, s.UserName, s.CallingStationId })
+        .ToListAsync();
+
+    // 在线用户数：按主体（未解析主体时退化为用户名）去重；无主体且无用户名的会话不计入用户数。
+    int onlineUsers = onlineSessions
+        .Select(s => string.IsNullOrWhiteSpace(s.SubjectId) ? s.UserName : s.SubjectId)
+        .Where(identity => !string.IsNullOrWhiteSpace(identity))
+        .Distinct(StringComparer.Ordinal)
+        .Count();
+
+    // 在线设备数：按终端 MAC 归一化后去重；无 MAC 的会话各自视为一个设备（与会话终端口径一致）。
+    int onlineDevices = onlineSessions
+        .Select(s => MacAuthenticator.TryNormalizeMac(s.CallingStationId, out string mac) ? mac : $"session:{s.Id}")
+        .Distinct(StringComparer.Ordinal)
+        .Count();
+}
+
+<div class="card">
+    <div class="card-header">
+        <a asp-area="Radius" asp-page="/Sessions/Index">@L["RADIUS online"]</a>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-6">
+                <div class="subheader">@L["Online users"]</div>
+                <div class="h1 mb-0">@onlineUsers</div>
+            </div>
+            <div class="col-6">
+                <div class="subheader">@L["Online devices"]</div>
+                <div class="h1 mb-0">@onlineDevices</div>
+            </div>
+        </div>
+    </div>
+</div>

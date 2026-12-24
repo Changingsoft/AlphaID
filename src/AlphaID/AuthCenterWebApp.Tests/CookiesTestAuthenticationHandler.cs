@@ -16,11 +16,16 @@ internal class CookiesTestAuthenticationHandler(
     [SuppressMessage("ReSharper", "StringLiteralTypo")]
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        if (Request.Headers.Authorization.Contains("Cookies"))
+        if (Request.Headers.Authorization.ToString().Contains("Cookies", StringComparison.OrdinalIgnoreCase))
         {
+            // 默认登录为刘备（Administrators 角色且是蜀汉集团所有者）。
+            // 测试可通过 X-Test-Subject 覆盖 sub 声明，以便以其他自然人身份访问页面。
+            var subjectId = Request.Headers["X-Test-Subject"].ToString();
+            if (string.IsNullOrWhiteSpace(subjectId))
+                subjectId = "d2480421-8a15-4292-8e8f-06985a1f645b";
             var claims = new List<Claim>
             {
-                new("sub", "d2480421-8a15-4292-8e8f-06985a1f645b"),
+                new("sub", subjectId),
                 new("email", "liubei@sanguo.net"),
                 new("AspNet.Identity.SecurityStamp", "JLLTBHU57I6HIHYOIMQBBDO4IOEZURXG"),
                 new("name", "刘备"),

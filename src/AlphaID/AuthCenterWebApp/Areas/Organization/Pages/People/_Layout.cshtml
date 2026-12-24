@@ -1,19 +1,17 @@
 @using AlphaIdPlatform.Security
+@using AuthCenterWebApp.Services
 @using Organizational
 @inject IOrganizationStore Store
+@inject OrganizationAccessService Access
 @{
     Layout = "Shared/_Layout";
-    var isOwner = false;
+    var canManage = false;
     var anchor = ViewContext.RouteData.Values["anchor"]?.ToString();
-    if (User.Identity!.IsAuthenticated)
+    if (User.Identity!.IsAuthenticated && anchor != null)
     {
-        var subjectId = User.SubjectId();
-        if (anchor != null && subjectId != null)
-        {
-            var org = Store.Organizations.FirstOrDefault(o => o.Name == anchor);
-            if (org != null)
-                isOwner = org.Members.Any(m => m.PersonId == subjectId && m.IsOwner);
-        }
+        var org = Store.Organizations.FirstOrDefault(o => o.Name == anchor);
+        if (org != null)
+            canManage = Access.CanManage(org, User);
     }
 }
 @section head {
@@ -27,7 +25,7 @@
                 <div class="list-group-item">
                     <a asp-active-page="Index" asp-page="Index" asp-route-anchor="@ViewContext.RouteData.Values["anchor"]">@L["Members"]</a>
                 </div>
-                @if (isOwner)
+                @if (canManage)
                 {
                     <div class="list-group-item">
                         <a asp-active-page="PendingRequests" asp-page="PendingRequests" asp-route-anchor="@ViewContext.RouteData.Values["anchor"]">@L["Join requests"]</a>

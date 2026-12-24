@@ -1,11 +1,12 @@
 using AlphaIdPlatform.Invitations;
+using AuthCenterWebApp.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Organizational;
 
 namespace AuthCenterWebApp.Areas.Organization.Pages.People
 {
-    public class InvitationsModel(JoinOrganizationInvitationManager manager, IOrganizationStore organizationStore) : PageModel
+    public class InvitationsModel(JoinOrganizationInvitationManager manager, IOrganizationStore organizationStore, OrganizationAccessService accessService) : PageModel
     {
         public IEnumerable<JoinOrganizationInvitation> Invitations { get; set; } = [];
 
@@ -13,29 +14,36 @@ namespace AuthCenterWebApp.Areas.Organization.Pages.People
 
         public IActionResult OnGet(string anchor)
         {
-            var organization = organizationStore.Organizations.FirstOrDefault(o => o.Name == anchor);
+            var organization = FindOrganization(anchor);
             if (organization == null)
                 return NotFound();
+            if (!accessService.CanManage(organization, User))
+                return Forbid();
+
             Invitations = manager.GetIssuedInvitations(organization.Id);
             return Page();
         }
 
         public async Task<IActionResult> OnPostRevoke(string anchor, int invitationId)
         {
-            var organization = organizationStore.Organizations.FirstOrDefault(o => o.Name == anchor);
+            var organization = FindOrganization(anchor);
             if (organization == null)
                 return NotFound();
-
-            if (!ModelState.IsValid)
-                return Page();
+            if (!accessService.CanManage(organization, User))
+                return Forbid();
 
             JoinOrganizationInvitation? invitation = await manager.FindById(invitationId);
-            if (invitation == null)
+            if (invitation == null || invitation.OrganizationId != organization.Id)
                 return NotFound();
 
             Result = await manager.Revoke(invitation);
             Invitations = manager.GetIssuedInvitations(organization.Id);
             return Page();
+        }
+
+        private Organizational.Organization? FindOrganization(string anchor)
+        {
+            return organizationStore.Organizations.FirstOrDefault(o => o.Name == anchor);
         }
     }
 }

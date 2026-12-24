@@ -69,7 +69,7 @@
                             {
                                 <div class="col-auto">
                                     <form method="post">
-                                        @if (member.UserId != currentUserId)
+                                        @if (Model.VisitorIsOwner && member.UserId != currentUserId)
                                         {
                                             <button type="submit" asp-page-handler="Leave" asp-route-personId="@member.UserId" class="btn btn-outline-danger list-group-item-actions" onclick="return confirm('@(L["Leave the person from organization?"])');">@L["Leave"]</button>
                                         }

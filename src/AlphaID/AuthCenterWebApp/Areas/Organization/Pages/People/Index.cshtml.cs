@@ -50,7 +50,8 @@ public class IndexModel(IOrganizationStore organizationStore,
         if (organization == null)
             return NotFound();
 
-        if (!CanManage(organization))
+        // 移出成员只允许组织的所有者执行，系统管理员也不能代替所有者移出成员。
+        if (!IsOwner(organization))
             return Forbid();
 
         var your = organization.Members.FirstOrDefault(m => m.PersonId == personId);
@@ -118,6 +119,11 @@ public class IndexModel(IOrganizationStore organizationStore,
     private bool CanManage(Organizational.Organization organization)
     {
         return accessService.CanManage(organization, User);
+    }
+
+    private bool IsOwner(Organizational.Organization organization)
+    {
+        return accessService.IsOwner(organization, User.SubjectId());
     }
 
     private void LoadPage(Organizational.Organization organization)

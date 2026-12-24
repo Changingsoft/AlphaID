@@ -1,6 +1,7 @@
 using AlphaIdPlatform.Identity;
 using AlphaIdPlatform.Invitations;
 using AlphaIdPlatform.Security;
+using AuthCenterWebApp.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -12,7 +13,8 @@ namespace AuthCenterWebApp.Areas.Organization.Pages.People;
 public class InviteModel(
     UserManager<NaturalPerson> applicationUserManager,
     JoinOrganizationInvitationManager joinOrganizationInvitationManager,
-    IOrganizationStore organizationStore) : PageModel
+    IOrganizationStore organizationStore,
+    OrganizationAccessService accessService) : PageModel
 {
     [BindProperty]
     [Display(Name = "Invitee")]
@@ -22,17 +24,22 @@ public class InviteModel(
 
     public IActionResult OnGet(string anchor)
     {
-        var organization = organizationStore.Organizations.FirstOrDefault(o => o.Name == anchor);
+        var organization = FindOrganization(anchor);
         if (organization == null)
             return NotFound();
+        if (!accessService.CanManage(organization, User))
+            return Forbid();
         return Page();
     }
 
     public async Task<IActionResult> OnPostAsync(string anchor)
     {
-        var organization = organizationStore.Organizations.FirstOrDefault(o => o.Name == anchor);
+        var organization = FindOrganization(anchor);
         if (organization == null)
             return NotFound();
+        if (!accessService.CanManage(organization, User))
+            return Forbid();
+
         NaturalPerson? person = await applicationUserManager.FindByNameAsync(Invitee);
         if (person == null)
             ModelState.AddModelError(nameof(Invitee), "Cannot find person.");
@@ -44,12 +51,24 @@ public class InviteModel(
         return Page();
     }
 
-    public IActionResult OnGetFindPerson(string term)
+    public IActionResult OnGetFindPerson(string anchor, string? term)
     {
+        var organization = FindOrganization(anchor);
+        if (organization == null)
+            return NotFound();
+        if (!accessService.CanManage(organization, User))
+            return Forbid();
+
+        term ??= string.Empty;
         IQueryable<FindPersonModel> searchResults = applicationUserManager.Users.Where(p =>
                 p.UserName!.StartsWith(term) || p.Email!.StartsWith(term) || p.Name!.StartsWith(term))
             .Select(p => new FindPersonModel { UserName = p.UserName!, Name = p.Name });
         return new JsonResult(searchResults);
+    }
+
+    private Organizational.Organization? FindOrganization(string anchor)
+    {
+        return organizationStore.Organizations.FirstOrDefault(o => o.Name == anchor);
     }
 
     public class FindPersonModel

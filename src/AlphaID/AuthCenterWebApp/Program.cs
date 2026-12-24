@@ -1,6 +1,7 @@
 using AlphaId.EntityFramework.IdSubjects;
 using AlphaId.PlatformServices.Aliyun;
 using AlphaIdPlatform;
+using AlphaIdPlatform.Admin;
 using AlphaIdPlatform.Debugging;
 using AlphaIdPlatform.Identity;
 using AlphaIdPlatform.Platform;
@@ -164,6 +165,10 @@ platform.AddEntityFramework(options =>
         sql.UseNetTopologySuite();
     });
 });
+
+//组织管理权限判断（所有者或系统管理员）。
+builder.Services.AddScoped<UserInRoleManager>();
+builder.Services.AddScoped<OrganizationAccessService>();
 
 builder.Services.Configure<IdentityOptions>(builder.Configuration.GetSection("IdentityOptions"));
 builder.Services.Configure<PasswordLifetimeOptions>(builder.Configuration.GetSection("PasswordLifetimeOptions"));

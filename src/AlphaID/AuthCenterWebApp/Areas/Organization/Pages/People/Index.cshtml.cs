@@ -1,5 +1,7 @@
 using AlphaIdPlatform.Identity;
+using AlphaIdPlatform.Security;
 using AlphaIdPlatform.Subjects;
+using AuthCenterWebApp.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -8,7 +10,8 @@ using Organizational;
 namespace AuthCenterWebApp.Areas.Organization.Pages.People;
 
 public class IndexModel(IOrganizationStore organizationStore,
-    UserManager<NaturalPerson> personManager) : PageModel
+    UserManager<NaturalPerson> personManager,
+    OrganizationAccessService accessService) : PageModel
 {
     public Organizational.Organization Organization { get; set; } = null!;
 
@@ -19,95 +22,111 @@ public class IndexModel(IOrganizationStore organizationStore,
     /// </summary>
     public bool VisitorIsOwner { get; set; }
 
+    /// <summary>
+    /// 判断当前访问者是否是系统管理员。
+    /// </summary>
+    public bool VisitorIsAdministrator { get; set; }
+
+    /// <summary>
+    /// 当前访问者是否可以管理组织（所有者或系统管理员）。为 false 时只能以只读方式查看成员列表。
+    /// </summary>
+    public bool VisitorCanManage => VisitorIsOwner || VisitorIsAdministrator;
+
     public OrganizationOperationResult? Result { get; set; }
 
-    public async Task<IActionResult> OnGetAsync(string anchor)
+    public Task<IActionResult> OnGetAsync(string anchor)
     {
-        var organization = organizationStore.Organizations.FirstOrDefault(o => o.Name == anchor);
+        var organization = FindOrganization(anchor);
         if (organization == null)
-            return NotFound();
-        Organization = organization;
+            return Task.FromResult<IActionResult>(NotFound());
 
-        NaturalPerson? visitor = await personManager.GetUserAsync(User);
-
-        Members = GetMembers(organization, visitor?.Id);
-        VisitorIsOwner = visitor != null && Members.Any(m => m.IsOwner && m.UserId == visitor.Id);
-        return Page();
+        LoadPage(organization);
+        return Task.FromResult<IActionResult>(Page());
     }
 
     public async Task<IActionResult> OnPostLeaveAsync(string anchor, string personId)
     {
-        var organization = organizationStore.Organizations.FirstOrDefault(o => o.Name == anchor);
+        var organization = FindOrganization(anchor);
         if (organization == null)
             return NotFound();
-        Organization = organization;
 
-        NaturalPerson? visitor = await personManager.GetUserAsync(User);
-
-        VisitorIsOwner = visitor != null && organization.Members.Any(m => m.IsOwner && m.PersonId == visitor.Id);
-        if (!VisitorIsOwner)
-        {
-            ModelState.AddModelError("", "不是企业的所有者不能执行此操作。");
-            return Page();
-        }
+        if (!CanManage(organization))
+            return Forbid();
 
         var your = organization.Members.FirstOrDefault(m => m.PersonId == personId);
         if (your == null)
+        {
+            LoadPage(organization);
             return Page();
+        }
 
         organization.Members.Remove(your);
-
         Result = await organizationStore.UpdateAsync(organization);
-        Members = GetMembers(organization, visitor?.Id);
+        LoadPage(organization);
         return Page();
     }
 
     public async Task<IActionResult> OnPostSetOwner(string anchor, string personId)
     {
-        var organization = organizationStore.Organizations.FirstOrDefault(o => o.Name == anchor);
+        var organization = FindOrganization(anchor);
         if (organization == null)
             return NotFound();
-        Organization = organization;
 
-        NaturalPerson? visitor = await personManager.GetUserAsync(User);
+        if (!CanManage(organization))
+            return Forbid();
 
-        Members = GetMembers(organization, visitor?.Id);
-        VisitorIsOwner = visitor != null && Members.Any(m => m.IsOwner && m.UserId == visitor.Id);
-        if (!VisitorIsOwner)
-        {
-            ModelState.AddModelError("", "不是企业的所有者不能执行此操作。");
-            return Page();
-        }
         var your = organization.Members.FirstOrDefault(m => m.PersonId == personId);
         if (your == null)
+        {
+            LoadPage(organization);
             return Page();
+        }
+
         your.IsOwner = true;
         Result = await organizationStore.UpdateAsync(organization);
+        LoadPage(organization);
         return Page();
     }
 
     public async Task<IActionResult> OnPostUnsetOwner(string anchor, string personId)
     {
-        var organization = organizationStore.Organizations.FirstOrDefault(o => o.Name == anchor);
+        var organization = FindOrganization(anchor);
         if (organization == null)
             return NotFound();
-        Organization = organization;
 
-        NaturalPerson? visitor = await personManager.GetUserAsync(User);
+        if (!CanManage(organization))
+            return Forbid();
 
-        Members = GetMembers(organization, visitor?.Id);
-        VisitorIsOwner = visitor != null && Members.Any(m => m.IsOwner && m.UserId == visitor.Id);
-        if (!VisitorIsOwner)
-        {
-            ModelState.AddModelError("", "不是企业的所有者不能执行此操作。");
-            return Page();
-        }
         var your = organization.Members.FirstOrDefault(m => m.PersonId == personId);
         if (your == null)
+        {
+            LoadPage(organization);
             return Page();
+        }
+
         your.IsOwner = false;
         Result = await organizationStore.UpdateAsync(organization);
+        LoadPage(organization);
         return Page();
+    }
+
+    private Organizational.Organization? FindOrganization(string anchor)
+    {
+        return organizationStore.Organizations.FirstOrDefault(o => o.Name == anchor);
+    }
+
+    private bool CanManage(Organizational.Organization organization)
+    {
+        return accessService.CanManage(organization, User);
+    }
+
+    private void LoadPage(Organizational.Organization organization)
+    {
+        var visitorId = User.SubjectId();
+        Organization = organization;
+        VisitorIsOwner = accessService.IsOwner(organization, visitorId);
+        VisitorIsAdministrator = accessService.IsAdministrator(visitorId, User);
+        Members = GetMembers(organization, visitorId);
     }
 
     private IEnumerable<MemberViewModel> GetMembers(Organizational.Organization organization, string? visitorId)

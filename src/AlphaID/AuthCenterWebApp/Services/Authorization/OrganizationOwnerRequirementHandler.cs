@@ -1,40 +1,34 @@
-using AlphaIdPlatform.Identity;
+using AlphaIdPlatform.Security;
+using AuthCenterWebApp.Services;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Organizational;
-using System.Diagnostics;
 
 namespace AuthCenterWebApp.Services.Authorization;
 
 /// <summary>
-/// 用于处理用户是否是组织的所有者的授权处理程序。
+/// 用于处理用户是否可以管理组织的授权处理程序。组织的所有者或系统管理员可以通过。
 /// </summary>
 public class OrganizationOwnerRequirementHandler(
     IOrganizationStore store,
-    UserManager<NaturalPerson> personManager) : AuthorizationHandler<OrganizationOwnerRequirement>
+    OrganizationAccessService accessService) : AuthorizationHandler<OrganizationOwnerRequirement>
 {
-    protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context,
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context,
         OrganizationOwnerRequirement requirement)
     {
-        var httpContext = context.Resource as HttpContext;
-        Debug.Assert(httpContext != null);
-
-        NaturalPerson? person = await personManager.GetUserAsync(context.User);
-        if (person == null)
-            return;
+        if (context.Resource is not HttpContext httpContext)
+            return Task.CompletedTask;
 
         var anchor = httpContext.GetRouteValue("anchor")?.ToString();
         if (anchor == null)
-            return;
+            return Task.CompletedTask;
 
         var organization = store.Organizations.FirstOrDefault(o => o.Name == anchor);
         if (organization == null)
-            return;
+            return Task.CompletedTask;
 
-        OrganizationMember? member = organization.Members.FirstOrDefault(m => m.PersonId == person.Id);
-        if (member == null)
-            return;
+        if (accessService.CanManage(organization, context.User))
+            context.Succeed(requirement);
 
-        if (member.IsOwner) context.Succeed(requirement);
+        return Task.CompletedTask;
     }
 }

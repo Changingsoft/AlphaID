@@ -36,8 +36,12 @@ public class AuthCenterWebAppFactory : WebApplicationFactory<Program>
                 options.UserInteraction.LoginReturnUrlParameter = "returnUrl";
             });
 
-            //添加Cookies认证方案
-            services.AddAuthentication()
+            //添加Cookies认证方案，并作为测试宿主的默认认证方案，
+            //使 CreateAuthenticatedClient 设置的 Authorization: Cookies ... 真正生效。
+            services.AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+                })
                 .AddScheme<AuthenticationSchemeOptions, CookiesTestAuthenticationHandler>(CookieAuthenticationDefaults.AuthenticationScheme, null);
 
             //替换JwtBearer默认处理器

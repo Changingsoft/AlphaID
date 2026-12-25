@@ -1,7 +1,6 @@
 using AlphaIdPlatform.Identity;
 using AlphaIdPlatform.Security;
 using AlphaIdPlatform.Subjects;
-using AuthCenterWebApp.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -10,8 +9,7 @@ using Organizational;
 namespace AuthCenterWebApp.Areas.Organization.Pages.People;
 
 public class IndexModel(IOrganizationStore organizationStore,
-    UserManager<NaturalPerson> personManager,
-    OrganizationAccessService accessService) : PageModel
+    UserManager<NaturalPerson> personManager) : PageModel
 {
     public Organizational.Organization Organization { get; set; } = null!;
 
@@ -21,16 +19,6 @@ public class IndexModel(IOrganizationStore organizationStore,
     /// 判断当前访问者是否是组织的所有者。
     /// </summary>
     public bool VisitorIsOwner { get; set; }
-
-    /// <summary>
-    /// 判断当前访问者是否是系统管理员。
-    /// </summary>
-    public bool VisitorIsAdministrator { get; set; }
-
-    /// <summary>
-    /// 当前访问者是否可以管理组织（所有者或系统管理员）。为 false 时只能以只读方式查看成员列表。
-    /// </summary>
-    public bool VisitorCanManage => VisitorIsOwner || VisitorIsAdministrator;
 
     public OrganizationOperationResult? Result { get; set; }
 
@@ -50,7 +38,7 @@ public class IndexModel(IOrganizationStore organizationStore,
         if (organization == null)
             return NotFound();
 
-        // 移出成员只允许组织的所有者执行，系统管理员也不能代替所有者移出成员。
+        // 移出成员只允许组织的所有者执行。
         if (!IsOwner(organization))
             return Forbid();
 
@@ -73,7 +61,7 @@ public class IndexModel(IOrganizationStore organizationStore,
         if (organization == null)
             return NotFound();
 
-        if (!CanManage(organization))
+        if (!IsOwner(organization))
             return Forbid();
 
         var your = organization.Members.FirstOrDefault(m => m.PersonId == personId);
@@ -95,7 +83,7 @@ public class IndexModel(IOrganizationStore organizationStore,
         if (organization == null)
             return NotFound();
 
-        if (!CanManage(organization))
+        if (!IsOwner(organization))
             return Forbid();
 
         var your = organization.Members.FirstOrDefault(m => m.PersonId == personId);
@@ -116,22 +104,18 @@ public class IndexModel(IOrganizationStore organizationStore,
         return organizationStore.Organizations.FirstOrDefault(o => o.Name == anchor);
     }
 
-    private bool CanManage(Organizational.Organization organization)
-    {
-        return accessService.CanManage(organization, User);
-    }
-
     private bool IsOwner(Organizational.Organization organization)
     {
-        return accessService.IsOwner(organization, User.SubjectId());
+        var userId = User.SubjectId();
+        return !string.IsNullOrEmpty(userId)
+               && organization.Members.Any(m => m.PersonId == userId && m.IsOwner);
     }
 
     private void LoadPage(Organizational.Organization organization)
     {
         var visitorId = User.SubjectId();
         Organization = organization;
-        VisitorIsOwner = accessService.IsOwner(organization, visitorId);
-        VisitorIsAdministrator = accessService.IsAdministrator(visitorId, User);
+        VisitorIsOwner = IsOwner(organization);
         Members = GetMembers(organization, visitorId);
     }
 

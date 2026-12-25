@@ -1,17 +1,19 @@
 @using AlphaIdPlatform.Security
-@using AuthCenterWebApp.Services
 @using Organizational
 @inject IOrganizationStore Store
-@inject OrganizationAccessService Access
 @{
     Layout = "Tabler/_PageWrapper";
-    var canManage = false;
+    var isOwner = false;
     var anchor = ViewContext.RouteData.Values["anchor"]?.ToString();
-    if (User.Identity!.IsAuthenticated && anchor != null)
+    if (User.Identity!.IsAuthenticated)
     {
-        var org = Store.Organizations.FirstOrDefault(o => o.Name == anchor);
-        if (org != null)
-            canManage = Access.CanManage(org, User);
+        var subjectId = User.SubjectId();
+        if (anchor != null && subjectId != null)
+        {
+            var org = Store.Organizations.FirstOrDefault(o => o.Name == anchor);
+            if (org != null)
+                isOwner = org.Members.Any(m => m.PersonId == subjectId && m.IsOwner);
+        }
     }
 }
 
@@ -50,7 +52,7 @@
                                 </span>
                             </a>
                         </li>
-                        @if (canManage)
+                        @if (isOwner)
                         {
                             <li class="nav-item" asp-path="/Organization/Settings">
                                 <a class="nav-link" asp-page="/Settings/Index" asp-route-anchor="@ViewContext.RouteData.Values["anchor"]">

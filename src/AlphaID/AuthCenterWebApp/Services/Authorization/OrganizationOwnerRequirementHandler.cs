@@ -1,16 +1,13 @@
 using AlphaIdPlatform.Security;
-using AuthCenterWebApp.Services;
 using Microsoft.AspNetCore.Authorization;
 using Organizational;
 
 namespace AuthCenterWebApp.Services.Authorization;
 
 /// <summary>
-/// 用于处理用户是否可以管理组织的授权处理程序。组织的所有者或系统管理员可以通过。
+/// 用于处理用户是否是组织所有者的授权处理程序。
 /// </summary>
-public class OrganizationOwnerRequirementHandler(
-    IOrganizationStore store,
-    OrganizationAccessService accessService) : AuthorizationHandler<OrganizationOwnerRequirement>
+public class OrganizationOwnerRequirementHandler(IOrganizationStore store) : AuthorizationHandler<OrganizationOwnerRequirement>
 {
     protected override Task HandleRequirementAsync(AuthorizationHandlerContext context,
         OrganizationOwnerRequirement requirement)
@@ -26,7 +23,9 @@ public class OrganizationOwnerRequirementHandler(
         if (organization == null)
             return Task.CompletedTask;
 
-        if (accessService.CanManage(organization, context.User))
+        var userId = context.User.SubjectId();
+        if (!string.IsNullOrEmpty(userId)
+            && organization.Members.Any(m => m.PersonId == userId && m.IsOwner))
             context.Succeed(requirement);
 
         return Task.CompletedTask;

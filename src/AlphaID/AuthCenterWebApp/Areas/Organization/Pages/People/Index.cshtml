@@ -19,7 +19,7 @@
             </span>
             <input type="text" value="" class="form-control" placeholder="@L["Find members"]">
         </div>
-        @if (Model.VisitorCanManage)
+        @if (Model.VisitorIsOwner)
         {
             <a class="btn ms-auto">@L["Export"]</a>
             <a class="btn btn-green ms-3" asp-page="Invite" asp-route-anchor="@RouteData.Values["anchor"]">@L["Invite member"]</a>
@@ -28,7 +28,7 @@
     @if (Model.Members.Any())
     {
         <div class="card">
-            @if (Model.VisitorCanManage)
+            @if (Model.VisitorIsOwner)
             {
                 <div class="card-header">
                     <input type="checkbox" id="member_select_all" class="form-check-input" />
@@ -39,7 +39,7 @@
                 {
                     <div class="list-group-item">
                         <div class="row align-items-center">
-                            @if (Model.VisitorCanManage)
+                            @if (Model.VisitorIsOwner)
                             {
                                 <div class="col-auto">
                                     <input type="checkbox" class="form-check-input member-select" value="@member.UserId">
@@ -65,11 +65,11 @@
                                     <span class="badge" title="@(L["Yourself"])">@L["Yourself"]</span>
                                 }
                             </div>
-                            @if (Model.VisitorCanManage)
+                            @if (Model.VisitorIsOwner)
                             {
                                 <div class="col-auto">
                                     <form method="post">
-                                        @if (Model.VisitorIsOwner && member.UserId != currentUserId)
+                                        @if (member.UserId != currentUserId)
                                         {
                                             <button type="submit" asp-page-handler="Leave" asp-route-personId="@member.UserId" class="btn btn-outline-danger list-group-item-actions" onclick="return confirm('@(L["Leave the person from organization?"])');">@L["Leave"]</button>
                                         }
@@ -97,7 +97,7 @@
 </div>
 @section Scripts
 {
-    @if (Model.VisitorCanManage)
+    @if (Model.VisitorIsOwner)
     {
         <script>
             $(function () {

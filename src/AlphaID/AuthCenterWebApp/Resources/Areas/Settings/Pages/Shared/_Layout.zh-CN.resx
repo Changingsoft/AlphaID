@@ -141,4 +141,7 @@
   <data name="Person name" xml:space="preserve">
 	  <value>个人名称</value>
   </data>
+  <data name="Invitations" xml:space="preserve">
+    <value>邀请</value>
+  </data>
 </root>

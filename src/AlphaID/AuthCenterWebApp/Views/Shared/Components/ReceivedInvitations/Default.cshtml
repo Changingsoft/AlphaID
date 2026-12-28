@@ -1,7 +1,37 @@
-@model IEnumerable<AlphaIdPlatform.Invitations.JoinOrganizationInvitation>
-<ul>
-    @foreach (var invitation in Model)
-    {
-        <li>@invitation.Inviter invite you join @invitation.OrganizationId</li>
-    }
-</ul>
+@model IEnumerable<AuthCenterWebApp.Components.ReceivedInvitations.ReceivedInvitationViewModel>
+@if (Model.Any())
+{
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">@L["Join organization invitations"]</h3>
+        </div>
+        <div class="list-group list-group-flush list-group-hoverable">
+            @foreach (var invitation in Model)
+            {
+                <div class="list-group-item">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="status-dot bg-red" aria-hidden="true"></span>
+                        </div>
+                        <div class="col-auto">
+                            <a href="#">
+                                <span class="avatar"></span>
+                            </a>
+                        </div>
+                        <div class="col text-truncate">
+                            <a asp-area="Settings" asp-page="/Invitations/Index">@L["{0} invite you join {1}", invitation.Inviter, invitation.OrganizationName]</a>
+                        </div>
+                        <div class="col-auto">
+                            <a href="#" class="list-group-item-actions">
+                                <!-- Download SVG icon from http://tabler-icons.io/i/star -->
+                                <svg xmlns="http://www.w3.org/2000/svg" class="icon text-secondary" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                                    <use xlink:href="/lib/tabler-icons/tabler-sprite-nostroke.svg#tabler-star"></use>
+                                </svg>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}

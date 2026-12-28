@@ -97,16 +97,41 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  
+  <data name="Invitations" xml:space="preserve">
+    <value>Invitations</value>
+  </data>
+  <data name="Received invitations" xml:space="preserve">
+    <value>Received invitations</value>
+  </data>
+  <data name="No pending invitations." xml:space="preserve">
+    <value>No pending invitations.</value>
+  </data>
+  <data name="{0} invited you to join {1}" xml:space="preserve">
+    <value>{0} invited you to join {1}</value>
+  </data>
+  <data name="Invited at {0}" xml:space="preserve">
+    <value>Invited at {0}</value>
+  </data>
+  <data name="Membership visibility" xml:space="preserve">
+    <value>Membership visibility</value>
+  </data>
+  <data name="Private" xml:space="preserve">
+    <value>Private</value>
+  </data>
+  <data name="Authenticated user" xml:space="preserve">
+    <value>Authenticated user</value>
+  </data>
+  <data name="Public" xml:space="preserve">
+    <value>Public</value>
+  </data>
   <data name="Accept" xml:space="preserve">
-		<value>Accept</value>
-	</data>
-  <data name="Join organization" xml:space="preserve">
-		<value>Join organization</value>
-	</data>
+    <value>Accept</value>
+  </data>
   <data name="Refuse" xml:space="preserve">
-		<value>Refuse</value>
-	</data>
-  <data name="{0} invite you join in {1}" xml:space="preserve">
-		<value>{0} invite you join in {1}</value>
-	</data>
+    <value>Refuse</value>
+  </data>
+  <data name="Refuse the invitation?" xml:space="preserve">
+    <value>Refuse the invitation?</value>
+  </data>
 </root>

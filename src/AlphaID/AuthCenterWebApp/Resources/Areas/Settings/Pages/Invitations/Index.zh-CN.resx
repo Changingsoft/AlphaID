@@ -117,16 +117,41 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="Accept" xml:space="preserve">
-    <value>同意</value>
+  
+  <data name="Invitations" xml:space="preserve">
+    <value>邀请</value>
   </data>
-  <data name="Join organization" xml:space="preserve">
-    <value>加入组织</value>
+  <data name="Received invitations" xml:space="preserve">
+    <value>收到的邀请</value>
+  </data>
+  <data name="No pending invitations." xml:space="preserve">
+    <value>暂无待处理的邀请。</value>
+  </data>
+  <data name="{0} invited you to join {1}" xml:space="preserve">
+    <value>{0}邀请你加入{1}</value>
+  </data>
+  <data name="Invited at {0}" xml:space="preserve">
+    <value>邀请时间：{0}</value>
+  </data>
+  <data name="Membership visibility" xml:space="preserve">
+    <value>成员可见性</value>
+  </data>
+  <data name="Private" xml:space="preserve">
+    <value>私有</value>
+  </data>
+  <data name="Authenticated user" xml:space="preserve">
+    <value>已验证用户</value>
+  </data>
+  <data name="Public" xml:space="preserve">
+    <value>公开</value>
+  </data>
+  <data name="Accept" xml:space="preserve">
+    <value>接受</value>
   </data>
   <data name="Refuse" xml:space="preserve">
     <value>拒绝</value>
   </data>
-  <data name="{0} invite you join in {1}" xml:space="preserve">
-    <value>{0}邀请你加入{1}</value>
+  <data name="Refuse the invitation?" xml:space="preserve">
+    <value>确定拒绝该邀请吗？</value>
   </data>
 </root>

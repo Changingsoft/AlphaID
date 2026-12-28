@@ -125,4 +125,7 @@
 	  <value>Other names</value>
 	  <comment>Other names</comment>
   </data>
+  <data name="Invitations" xml:space="preserve">
+    <value>Invitations</value>
+  </data>
 </root>

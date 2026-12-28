@@ -153,4 +153,7 @@
   <data name="Sign in / Sign up" xml:space="preserve">
 	  <value>登录/注册</value>
   </data>
+  <data name="Invitations" xml:space="preserve">
+    <value>邀请</value>
+  </data>
 </root>

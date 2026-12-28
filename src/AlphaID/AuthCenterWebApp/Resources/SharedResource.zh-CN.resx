@@ -519,4 +519,10 @@
   <data name="PendingJoinRequests" xml:space="preserve">
     <value>待审批的加入申请</value>
   </data>
+  <data name="NotOrganizationMember" xml:space="preserve">
+    <value>您不是该组织的成员。</value>
+  </data>
+  <data name="OrganizationOwnerCannotLeave" xml:space="preserve">
+    <value>组织所有者不能离开组织。</value>
+  </data>
 </root>

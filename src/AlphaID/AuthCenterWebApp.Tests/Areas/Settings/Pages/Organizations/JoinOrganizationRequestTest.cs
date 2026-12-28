@@ -19,6 +19,8 @@ public class JoinOrganizationRequestTest(AuthCenterWebAppFactory factory)
     private const string LiuBeiId = "d2480421-8a15-4292-8e8f-06985a1f645b"; // 蜀汉集团所有者，也是成员
     private const string CaoCaoId = "020d87bb-a337-457c-af6d-53bc2d355579"; // 非蜀汉集团成员
     private const string SunQuanId = "1ccfec51-9ad1-456c-8e1e-ce4839d2ca3d"; // 非蜀汉集团成员
+    private const string GuanYuId = "bf16436b-d15f-44b7-bd61-831eacee5063"; // 蜀汉集团普通成员
+    private const string ZhangFeiId = "c12c61e6-49a3-4f6d-8cea-7f039ec371a1"; // 蜀汉集团普通成员
     private const string ShuHanAnchor = "蜀汉集团";
     private const string ShuHanId = "a7be43af-8b49-450e-a600-90a8748e48a5";
     private const string RequestPage = "/Settings/Organizations/JoinRequests/Request";
@@ -297,6 +299,78 @@ public class JoinOrganizationRequestTest(AuthCenterWebAppFactory factory)
         finally
         {
             await DeleteRequestAsync(requestId);
+        }
+    }
+
+    [Fact]
+    public async Task OwnerCannotLeaveOrganizationAndLeaveButtonHidden()
+    {
+        HttpClient ownerClient = CreateClient(LiuBeiId);
+        HttpResponseMessage page = await ownerClient.GetAsync("/Settings/Organizations", TestContext.Current.CancellationToken);
+        page.EnsureSuccessStatusCode();
+        IHtmlDocument doc = await HtmlHelpers.GetDocumentAsync(page);
+        Assert.DoesNotContain(doc.QuerySelectorAll("button"), b =>
+            b.GetAttribute("name") == "organizationId" && b.GetAttribute("value") == ShuHanId);
+
+        // 普通成员仍能离开组织。
+        HttpClient memberClient = CreateClient(GuanYuId);
+        HttpResponseMessage memberPage = await memberClient.GetAsync("/Settings/Organizations", TestContext.Current.CancellationToken);
+        memberPage.EnsureSuccessStatusCode();
+        IHtmlDocument memberDoc = await HtmlHelpers.GetDocumentAsync(memberPage);
+        Assert.Contains(memberDoc.QuerySelectorAll("button"), b =>
+            b.GetAttribute("name") == "organizationId" && b.GetAttribute("value") == ShuHanId);
+
+        // 绕过界面直接提交离开请求也应被拒绝。
+        string token = await GetAntiForgeryTokenAsync(ownerClient, "/Settings/Organizations");
+        HttpResponseMessage leave = await ownerClient.PostAsync("/Settings/Organizations?handler=Leave",
+            CreateForm(token, ("organizationId", ShuHanId)), TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, leave.StatusCode);
+        IHtmlDocument resultDoc = await HtmlHelpers.GetDocumentAsync(leave);
+        Assert.Contains("组织所有者不能离开组织", resultDoc.Body?.TextContent ?? string.Empty);
+        Assert.Null(resultDoc.QuerySelector(".alert-success"));
+
+        using IServiceScope scope = factory.Services.CreateScope();
+        IOrganizationStore organizationStore = scope.ServiceProvider.GetRequiredService<IOrganizationStore>();
+        Organizational.Organization organization = await organizationStore.Organizations.Include(o => o.Members)
+            .FirstAsync(o => o.Id == ShuHanId, TestContext.Current.CancellationToken);
+        Assert.Contains(organization.Members, m => m.PersonId == LiuBeiId && m.IsOwner);
+    }
+
+    [Fact]
+    public async Task MemberLeavingRefreshesOrganizationList()
+    {
+        HttpClient client = CreateClient(ZhangFeiId);
+        string token = await GetAntiForgeryTokenAsync(client, "/Settings/Organizations");
+        HttpResponseMessage leave = await client.PostAsync("/Settings/Organizations?handler=Leave",
+            CreateForm(token, ("organizationId", ShuHanId)), TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, leave.StatusCode);
+        try
+        {
+            IHtmlDocument doc = await HtmlHelpers.GetDocumentAsync(leave);
+            Assert.NotNull(doc.QuerySelector(".alert-success"));
+            IElement? leaveForm = doc.QuerySelector("form[action*='handler=Leave']");
+            Assert.NotNull(leaveForm);
+            Assert.DoesNotContain(leaveForm!.QuerySelectorAll("a"), a =>
+                (a.GetAttribute("href") ?? string.Empty).Contains("/Organization/", StringComparison.OrdinalIgnoreCase)
+                && a.TextContent.Trim() == ShuHanAnchor);
+
+            using IServiceScope scope = factory.Services.CreateScope();
+            IOrganizationStore organizationStore = scope.ServiceProvider.GetRequiredService<IOrganizationStore>();
+            Organizational.Organization organization = await organizationStore.Organizations.Include(o => o.Members)
+                .FirstAsync(o => o.Id == ShuHanId, TestContext.Current.CancellationToken);
+            Assert.DoesNotContain(organization.Members, m => m.PersonId == ZhangFeiId);
+        }
+        finally
+        {
+            using IServiceScope scope = factory.Services.CreateScope();
+            IOrganizationStore organizationStore = scope.ServiceProvider.GetRequiredService<IOrganizationStore>();
+            Organizational.Organization organization = await organizationStore.Organizations.Include(o => o.Members)
+                .FirstAsync(o => o.Id == ShuHanId, TestContext.Current.CancellationToken);
+            if (organization.Members.All(m => m.PersonId != ZhangFeiId))
+            {
+                organization.Members.Add(new OrganizationMember(ZhangFeiId, MembershipVisibility.Private) { Title = "将军" });
+                await organizationStore.UpdateAsync(organization);
+            }
         }
     }
 }

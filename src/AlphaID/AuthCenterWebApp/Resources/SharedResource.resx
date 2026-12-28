@@ -530,4 +530,10 @@
   <data name="PendingJoinRequests" xml:space="preserve">
     <value>Pending join requests</value>
   </data>
+  <data name="NotOrganizationMember" xml:space="preserve">
+    <value>You are not a member of this organization.</value>
+  </data>
+  <data name="OrganizationOwnerCannotLeave" xml:space="preserve">
+    <value>Organization owners cannot leave the organization.</value>
+  </data>
 </root>

@@ -3,6 +3,7 @@ using AlphaIdPlatform.Security;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 using Organizational;
 
 namespace AuthCenterWebApp.Areas.Settings.Pages.Organizations;
@@ -10,7 +11,8 @@ namespace AuthCenterWebApp.Areas.Settings.Pages.Organizations;
 public class IndexModel(
     OrganizationMemberManager memberManager,
     IJoinOrganizationRequestStore joinRequestStore,
-    IOrganizationStore store) : PageModel
+    IOrganizationStore store,
+    IStringLocalizer<SharedResource> sharedLocalizer) : PageModel
 {
     public IEnumerable<UserMembership> Members { get; set; } = [];
 
@@ -28,21 +30,29 @@ public class IndexModel(
 
     public async Task<IActionResult> OnPostLeaveAsync(string organizationId)
     {
-        LoadPage();
         var org = await store.FindByIdAsync(organizationId);
         if (org == null)
         {
-            ModelState.AddModelError(nameof(organizationId), "Organization not found.");
+            ModelState.AddModelError(nameof(organizationId), sharedLocalizer["OrganizationNotFound"]);
+            LoadPage();
             return Page();
         }
         var member = org.Members.FirstOrDefault(m => m.PersonId == User.SubjectId()!);
         if (member == null)
         {
-            ModelState.AddModelError(nameof(organizationId), "You are not a member of this organization.");
+            ModelState.AddModelError(nameof(organizationId), sharedLocalizer["NotOrganizationMember"]);
+            LoadPage();
+            return Page();
+        }
+        if (member.IsOwner)
+        {
+            ModelState.AddModelError(nameof(organizationId), sharedLocalizer["OrganizationOwnerCannotLeave"]);
+            LoadPage();
             return Page();
         }
         org.Members.Remove(member);
         Result = await store.UpdateAsync(org);
+        LoadPage();
         return Page();
     }
 

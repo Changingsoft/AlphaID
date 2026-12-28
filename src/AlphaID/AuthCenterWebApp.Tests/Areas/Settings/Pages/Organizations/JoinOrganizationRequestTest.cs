@@ -373,4 +373,75 @@ public class JoinOrganizationRequestTest(AuthCenterWebAppFactory factory)
             }
         }
     }
+
+    [Fact]
+    public async Task PendingRequestsPageIsLocalizedAndRefuseAsksForConfirmation()
+    {
+        int requestId;
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            IJoinOrganizationRequestStore store = scope.ServiceProvider.GetRequiredService<IJoinOrganizationRequestStore>();
+            JoinOrganizationRequest request = new(CaoCaoId, ShuHanAnchor, ShuHanId);
+            await store.CreateAsync(request);
+            requestId = request.Id;
+        }
+
+        try
+        {
+            HttpClient ownerClient = CreateClient(LiuBeiId);
+            string url = $"/Organization/{Uri.EscapeDataString(ShuHanAnchor)}/People/PendingRequests";
+
+            HttpResponseMessage zhPage = await ownerClient.GetAsync(url + ChineseQuery, TestContext.Current.CancellationToken);
+            zhPage.EnsureSuccessStatusCode();
+            IHtmlDocument zhDoc = await HtmlHelpers.GetDocumentAsync(zhPage);
+            string zhText = zhDoc.Body?.TextContent ?? string.Empty;
+            Assert.Contains("待审批的申请", zhText);
+            Assert.Contains("曹操", zhText);
+            Assert.Contains("申请加入该组织", zhText);
+
+            IElement? acceptButton = zhDoc.QuerySelectorAll("button").FirstOrDefault(b => b.TextContent.Trim() == "批准");
+            Assert.NotNull(acceptButton);
+            Assert.DoesNotContain("confirm(", acceptButton!.GetAttribute("onclick") ?? string.Empty);
+
+            IElement? refuseButton = zhDoc.QuerySelectorAll("button").FirstOrDefault(b => b.TextContent.Trim() == "拒绝");
+            Assert.NotNull(refuseButton);
+            string refuseOnClick = refuseButton!.GetAttribute("onclick") ?? string.Empty;
+            Assert.Contains("confirm(", refuseOnClick);
+            Assert.Contains("确定拒绝该加入申请吗？", refuseOnClick);
+
+            HttpResponseMessage enPage = await ownerClient.GetAsync(url + "?culture=en-US&ui-culture=en-US", TestContext.Current.CancellationToken);
+            enPage.EnsureSuccessStatusCode();
+            IHtmlDocument enDoc = await HtmlHelpers.GetDocumentAsync(enPage);
+            string enText = enDoc.Body?.TextContent ?? string.Empty;
+            Assert.Contains("Pending requests", enText);
+            Assert.Contains(enDoc.QuerySelectorAll("button"), b => b.TextContent.Trim() == "Accept");
+            Assert.Contains(enDoc.QuerySelectorAll("button"), b => b.TextContent.Trim() == "Refuse");
+        }
+        finally
+        {
+            await DeleteRequestAsync(requestId);
+        }
+    }
+
+    [Fact]
+    public async Task RequestPageIsLocalized()
+    {
+        HttpClient client = CreateClient(CaoCaoId);
+
+        HttpResponseMessage zhPage = await client.GetAsync(RequestPage + ChineseQuery, TestContext.Current.CancellationToken);
+        zhPage.EnsureSuccessStatusCode();
+        IHtmlDocument zhDoc = await HtmlHelpers.GetDocumentAsync(zhPage);
+        string zhText = zhDoc.Body?.TextContent ?? string.Empty;
+        Assert.Contains("请求加入组织", zhText);
+        Assert.Contains("组织名称", zhText);
+        Assert.Contains(zhDoc.QuerySelectorAll("button"), b => b.TextContent.Trim() == "请求");
+
+        HttpResponseMessage enPage = await client.GetAsync(RequestPage + "?culture=en-US&ui-culture=en-US", TestContext.Current.CancellationToken);
+        enPage.EnsureSuccessStatusCode();
+        IHtmlDocument enDoc = await HtmlHelpers.GetDocumentAsync(enPage);
+        string enText = enDoc.Body?.TextContent ?? string.Empty;
+        Assert.Contains("Request join organization", enText);
+        Assert.Contains("Organization name", enText);
+        Assert.Contains(enDoc.QuerySelectorAll("button"), b => b.TextContent.Trim() == "Request");
+    }
 }

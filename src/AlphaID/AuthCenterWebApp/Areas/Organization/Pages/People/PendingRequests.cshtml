@@ -29,7 +29,7 @@ else
                     <td>@L["{0} request join the organization at {1}", request.PersonName, request.CreatedAt.ToUserLocal(User, Configuration["DefaultTimeZone"]).ToString("G")]</td>
                     <td>
                         <button type="submit" class="btn btn-sm btn-success" asp-page-handler="Accept" asp-route-id="@request.Id" asp-route-accepted="true">@L["Accept"]</button>
-                            <button type="submit" class="btn btn-sm btn-danger" asp-page-handler="Accept" asp-route-id="@request.Id" asp-route-accepted="false">@L["Refuse"]</button>
+                            <button type="submit" class="btn btn-sm btn-danger" asp-page-handler="Accept" asp-route-id="@request.Id" asp-route-accepted="false" onclick="return confirm('@L["Refuse the request?"]');">@L["Refuse"]</button>
                     </td>
                 </tr>
             }

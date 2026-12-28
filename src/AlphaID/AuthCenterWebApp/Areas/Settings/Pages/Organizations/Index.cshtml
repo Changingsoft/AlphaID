@@ -20,6 +20,10 @@
                             @if (member.IsOwner)
                             {
                                 <span class="badge badge-pill" title="@L["You are the owner of this organization."]">@L["Owner"]</span>
+                                @if (Model.PendingRequestsByOrganization.TryGetValue(member.OrganizationId, out var pendingCount) && pendingCount > 0)
+                                {
+                                    <a asp-area="Organization" asp-page="/People/PendingRequests" asp-route-anchor="@member.OrganizationName" class="badge bg-red-lt" title="@SL["PendingJoinRequests"]">@pendingCount</a>
+                                }
                             }
                         </h3>
                     </div>

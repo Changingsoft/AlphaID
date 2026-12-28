@@ -518,4 +518,16 @@
   <data name="Your preferred language and region used to display the interface." xml:space="preserve">
     <value>Your preferred language and region used to display the interface.</value>
   </data>
+  <data name="AlreadyOrganizationMember" xml:space="preserve">
+    <value>You are already a member of this organization.</value>
+  </data>
+  <data name="JoinRequestAlreadyPending" xml:space="preserve">
+    <value>You already have a pending request to join this organization.</value>
+  </data>
+  <data name="OrganizationNotFound" xml:space="preserve">
+    <value>Organization not found.</value>
+  </data>
+  <data name="PendingJoinRequests" xml:space="preserve">
+    <value>Pending join requests</value>
+  </data>
 </root>

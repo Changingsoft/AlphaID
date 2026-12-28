@@ -1,9 +1,12 @@
+@using AlphaIdPlatform.JoinOrgRequesting
 @using AlphaIdPlatform.Security
 @using Organizational
 @inject IOrganizationStore Store
+@inject IJoinOrganizationRequestStore JoinRequestStore
 @{
     Layout = "Shared/_Layout";
     var isOwner = false;
+    var pendingRequestCount = 0;
     var anchor = ViewContext.RouteData.Values["anchor"]?.ToString();
     if (User.Identity!.IsAuthenticated)
     {
@@ -12,7 +15,11 @@
         {
             var org = Store.Organizations.FirstOrDefault(o => o.Name == anchor);
             if (org != null)
+            {
                 isOwner = org.Members.Any(m => m.PersonId == subjectId && m.IsOwner);
+                if (isOwner)
+                    pendingRequestCount = JoinRequestStore.Requests.Pending().Count(r => r.OrganizationId == org.Id);
+            }
         }
     }
 }
@@ -30,7 +37,13 @@
                 @if (isOwner)
                 {
                     <div class="list-group-item">
-                        <a asp-active-page="PendingRequests" asp-page="PendingRequests" asp-route-anchor="@ViewContext.RouteData.Values["anchor"]">@L["Join requests"]</a>
+                        <a asp-active-page="PendingRequests" asp-page="PendingRequests" asp-route-anchor="@ViewContext.RouteData.Values["anchor"]">
+                            @L["Join requests"]
+                            @if (pendingRequestCount > 0)
+                            {
+                                <span class="badge bg-red-lt ms-1">@pendingRequestCount</span>
+                            }
+                        </a>
                     </div>
                     <div class="list-group-item">
                         <a asp-active-page="Invitations" asp-page="Invitations" asp-route-anchor="@ViewContext.RouteData.Values["anchor"]">@L["Invitations"]</a>

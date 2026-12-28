@@ -191,4 +191,52 @@ public class JoinOrganizationRequestTest(AuthCenterWebAppFactory factory)
             await DeleteRequestAsync(requestId);
         }
     }
+
+    [Fact]
+    public async Task FindOrganizationsSuggestsOnlyEligibleOrganizations()
+    {
+        // 曹操是北魏集团成员，不是蜀汉/东吴成员。
+        HttpClient client = CreateClient(CaoCaoId);
+        string[] names = await FindOrganizationsAsync(client, "集团");
+        Assert.Contains("蜀汉集团", names);
+        Assert.Contains("东吴集团", names);
+        Assert.DoesNotContain("北魏集团", names);
+
+        // 刘备已是蜀汉集团成员，不应再被推荐。
+        HttpClient liuBeiClient = CreateClient(LiuBeiId);
+        string[] liuBeiNames = await FindOrganizationsAsync(liuBeiClient, "蜀");
+        Assert.DoesNotContain("蜀汉集团", liuBeiNames);
+
+        // 已提交待审批申请的组织也不再推荐。
+        int requestId;
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            IJoinOrganizationRequestStore store = scope.ServiceProvider.GetRequiredService<IJoinOrganizationRequestStore>();
+            JoinOrganizationRequest request = new(CaoCaoId, ShuHanAnchor, ShuHanId);
+            await store.CreateAsync(request);
+            requestId = request.Id;
+        }
+        try
+        {
+            string[] pendingNames = await FindOrganizationsAsync(client, "蜀汉");
+            Assert.DoesNotContain("蜀汉集团", pendingNames);
+        }
+        finally
+        {
+            await DeleteRequestAsync(requestId);
+        }
+
+        // 空关键字不返回结果。
+        string[] empty = await FindOrganizationsAsync(client, " ");
+        Assert.Empty(empty);
+    }
+
+    private static async Task<string[]> FindOrganizationsAsync(HttpClient client, string term)
+    {
+        string url = $"{RequestPage}?handler=FindOrganizations&term={Uri.EscapeDataString(term)}";
+        HttpResponseMessage response = await client.GetAsync(url, TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
+        string json = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        return System.Text.Json.JsonSerializer.Deserialize<string[]>(json) ?? [];
+    }
 }

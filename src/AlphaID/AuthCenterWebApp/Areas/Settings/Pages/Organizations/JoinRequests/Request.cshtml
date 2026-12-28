@@ -3,12 +3,17 @@
 @{
     ViewBag.Title = L["Request join organization"];
 }
+
+@section head {
+    <link rel="stylesheet" href="~/lib/jquery-ui/jquery-ui-1.13.2/jquery-ui.min.css" />
+}
+
 <h1>@ViewBag.Title</h1>
 
 <form method="post">
     <div class="mb-3">
         <label asp-for="OrganizationName" class="form-label required"></label>
-        <input asp-for="OrganizationName" class="form-control" />
+        <input asp-for="OrganizationName" class="form-control" autocomplete="off" />
         <span asp-validation-for="OrganizationName" class="text-danger"></span>
     </div>
     <button type="submit" class="btn btn-primary">@L["Request"]</button>
@@ -16,4 +21,17 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/lib/jquery-ui/jquery-ui-1.13.2/jquery-ui.min.js"></script>
+    <script>
+        $(function () {
+            $("[name='OrganizationName']").autocomplete({
+                source: "@Url.Page("", "FindOrganizations")",
+                minLength: 1,
+                select: function (event, ui) {
+                    $(this).val(ui.item.value);
+                    return false;
+                }
+            });
+        });
+    </script>
 }

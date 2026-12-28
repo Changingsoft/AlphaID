@@ -51,5 +51,29 @@ namespace AuthCenterWebApp.Areas.Settings.Pages.Organizations.JoinRequests
 
             return RedirectToPage("Index");
         }
+
+        public async Task<IActionResult> OnGetFindOrganizationsAsync(string? term)
+        {
+            term = term?.Trim();
+            if (string.IsNullOrEmpty(term))
+                return new JsonResult(Array.Empty<string>());
+
+            var userId = User.SubjectId()!;
+            var pendingOrganizationIds = await joinRequestStore.Requests.Pending()
+                .Where(r => r.UserId == userId)
+                .Select(r => r.OrganizationId)
+                .ToListAsync();
+
+            var names = await store.Organizations
+                .Where(o => o.Name.Contains(term))
+                .Where(o => !o.Members.Any(m => m.PersonId == userId))
+                .Where(o => !pendingOrganizationIds.Contains(o.Id))
+                .OrderBy(o => o.Name)
+                .Select(o => o.Name)
+                .Take(20)
+                .ToListAsync();
+
+            return new JsonResult(names);
+        }
     }
 }

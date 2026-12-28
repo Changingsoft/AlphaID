@@ -98,6 +98,9 @@ public class JoinOrganizationRequestTest(AuthCenterWebAppFactory factory)
         HttpResponseMessage first = await client.PostAsync(url,
             CreateForm(token, ("OrganizationName", $"  {ShuHanAnchor}  ")), TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Redirect, first.StatusCode);
+        string location = first.Headers.Location?.ToString() ?? string.Empty;
+        Assert.EndsWith("/Settings/Organizations", location);
+        Assert.DoesNotContain("JoinRequests", location, StringComparison.OrdinalIgnoreCase);
 
         JoinOrganizationRequest? created = await FindPendingRequestAsync(CaoCaoId, ShuHanId);
         Assert.NotNull(created);
@@ -238,5 +241,62 @@ public class JoinOrganizationRequestTest(AuthCenterWebAppFactory factory)
         response.EnsureSuccessStatusCode();
         string json = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         return System.Text.Json.JsonSerializer.Deserialize<string[]>(json) ?? [];
+    }
+
+    [Fact]
+    public async Task OrganizationsPageListsPendingRequestsAndAllowsCancel()
+    {
+        int requestId;
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            IJoinOrganizationRequestStore store = scope.ServiceProvider.GetRequiredService<IJoinOrganizationRequestStore>();
+            JoinOrganizationRequest request = new(CaoCaoId, ShuHanAnchor, ShuHanId);
+            await store.CreateAsync(request);
+            requestId = request.Id;
+        }
+
+        try
+        {
+            HttpClient client = CreateClient(CaoCaoId);
+            HttpResponseMessage page = await client.GetAsync("/Settings/Organizations", TestContext.Current.CancellationToken);
+            page.EnsureSuccessStatusCode();
+            IHtmlDocument doc = await HtmlHelpers.GetDocumentAsync(page);
+
+            Assert.NotNull(doc.QuerySelector("form[action*='handler=CancelRequest']"));
+            Assert.Contains(doc.QuerySelectorAll("a"), a =>
+                (a.GetAttribute("href") ?? string.Empty).Contains("/Organization/", StringComparison.OrdinalIgnoreCase)
+                && a.TextContent.Trim() == ShuHanAnchor);
+            IElement? cancelButton = doc.QuerySelector($"button[name=id][value='{requestId}']");
+            Assert.NotNull(cancelButton);
+            Assert.Contains("handler=CancelRequest", cancelButton!.Closest("form")?.GetAttribute("action") ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+
+            // “创建新的组织”按钮已弱化：次要按钮样式，不再是主按钮。
+            IElement? newOrganizationLink = doc.QuerySelectorAll("a")
+                .FirstOrDefault(a => (a.GetAttribute("href") ?? string.Empty).Contains("/Organizations/New", StringComparison.OrdinalIgnoreCase));
+            Assert.NotNull(newOrganizationLink);
+            Assert.Contains("btn-outline-secondary", newOrganizationLink!.ClassName ?? string.Empty);
+            Assert.DoesNotContain("btn-primary", newOrganizationLink.ClassName ?? string.Empty);
+
+            // 其他用户不能取消不属于自己的申请。
+            HttpClient otherClient = CreateClient(LiuBeiId);
+            string otherToken = await GetAntiForgeryTokenAsync(otherClient, "/Settings/Organizations");
+            HttpResponseMessage forbiddenCancel = await otherClient.PostAsync(
+                "/Settings/Organizations?handler=CancelRequest",
+                CreateForm(otherToken, ("id", requestId.ToString())), TestContext.Current.CancellationToken);
+            Assert.Equal(HttpStatusCode.NotFound, forbiddenCancel.StatusCode);
+            Assert.NotNull(await FindPendingRequestAsync(CaoCaoId, ShuHanId));
+
+            // 本人可以取消。
+            string token = await GetAntiForgeryTokenAsync(client, "/Settings/Organizations");
+            HttpResponseMessage cancel = await client.PostAsync(
+                "/Settings/Organizations?handler=CancelRequest",
+                CreateForm(token, ("id", requestId.ToString())), TestContext.Current.CancellationToken);
+            Assert.Equal(HttpStatusCode.Redirect, cancel.StatusCode);
+            Assert.Null(await FindPendingRequestAsync(CaoCaoId, ShuHanId));
+        }
+        finally
+        {
+            await DeleteRequestAsync(requestId);
+        }
     }
 }

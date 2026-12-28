@@ -2,6 +2,7 @@ using AlphaIdPlatform.JoinOrgRequesting;
 using AlphaIdPlatform.Security;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
 using Organizational;
 
 namespace AuthCenterWebApp.Areas.Settings.Pages.Organizations;
@@ -13,7 +14,7 @@ public class IndexModel(
 {
     public IEnumerable<UserMembership> Members { get; set; } = [];
 
-    public int PendingJoinRequestCount { get; set; }
+    public IEnumerable<JoinOrganizationRequest> PendingJoinRequests { get; set; } = [];
 
     public Dictionary<string, int> PendingRequestsByOrganization { get; set; } = [];
 
@@ -21,16 +22,13 @@ public class IndexModel(
 
     public IActionResult OnGet()
     {
-        Members = memberManager.GetVisibleMembersOf(User.SubjectId()!, User.SubjectId());
-        PendingJoinRequestCount = joinRequestStore.Requests.Pending().Count(r => r.UserId == User.SubjectId()!);
-        LoadPendingRequestsByOrganization();
+        LoadPage();
         return Page();
     }
 
     public async Task<IActionResult> OnPostLeaveAsync(string organizationId)
     {
-        Members = memberManager.GetVisibleMembersOf(User.SubjectId()!, User.SubjectId());
-        LoadPendingRequestsByOrganization();
+        LoadPage();
         var org = await store.FindByIdAsync(organizationId);
         if (org == null)
         {
@@ -48,9 +46,27 @@ public class IndexModel(
         return Page();
     }
 
-    private void LoadPendingRequestsByOrganization()
+    public async Task<IActionResult> OnPostCancelRequestAsync(int id)
     {
-        var ownedOrganizationIds = Members.Where(m => m.IsOwner).Select(m => m.OrganizationId).ToList();
+        var userId = User.SubjectId()!;
+        JoinOrganizationRequest? request = await joinRequestStore.Requests.Pending()
+            .FirstOrDefaultAsync(r => r.Id == id && r.UserId == userId);
+        if (request == null)
+            return NotFound();
+        await joinRequestStore.DeleteAsync(request);
+        return RedirectToPage();
+    }
+
+    private void LoadPage()
+    {
+        var userId = User.SubjectId()!;
+        var members = memberManager.GetVisibleMembersOf(userId, userId).ToList();
+        Members = members;
+        PendingJoinRequests = joinRequestStore.Requests.Pending()
+            .Where(r => r.UserId == userId)
+            .OrderByDescending(r => r.WhenCreated)
+            .ToList();
+        var ownedOrganizationIds = members.Where(m => m.IsOwner).Select(m => m.OrganizationId).ToList();
         PendingRequestsByOrganization = joinRequestStore.Requests.Pending()
             .Where(r => ownedOrganizationIds.Contains(r.OrganizationId))
             .GroupBy(r => r.OrganizationId)

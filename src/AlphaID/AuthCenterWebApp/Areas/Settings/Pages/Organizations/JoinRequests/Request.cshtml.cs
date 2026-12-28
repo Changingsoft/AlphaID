@@ -49,7 +49,7 @@ namespace AuthCenterWebApp.Areas.Settings.Pages.Organizations.JoinRequests
             var request = new JoinOrganizationRequest(userId, org!.Name, org.Id);
             await joinOrganizationManager.Create(request);
 
-            return RedirectToPage("Index");
+            return RedirectToPage("/Organizations/Index");
         }
 
         public async Task<IActionResult> OnGetFindOrganizationsAsync(string? term)

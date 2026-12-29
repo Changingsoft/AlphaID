@@ -536,4 +536,19 @@
   <data name="OrganizationOwnerCannotLeave" xml:space="preserve">
     <value>Organization owners cannot leave the organization.</value>
   </data>
+  <data name="Member title" xml:space="preserve">
+    <value>Member title</value>
+  </data>
+  <data name="Membership visibility" xml:space="preserve">
+    <value>Membership visibility</value>
+  </data>
+  <data name="Private" xml:space="preserve">
+    <value>Private</value>
+  </data>
+  <data name="Authenticated user" xml:space="preserve">
+    <value>Authenticated user</value>
+  </data>
+  <data name="Public" xml:space="preserve">
+    <value>Public</value>
+  </data>
 </root>

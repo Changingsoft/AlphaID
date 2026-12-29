@@ -46,12 +46,28 @@
                                 </div>
                             }
                             <div class="col-auto">
-                                <a asp-page="/Index" asp-area="People" asp-route-anchor="@member.UserName">
-                                    <span class="avatar" style="background-image: url('@Url.Action("GetAvatarPicture", "People", new { anchor = member.UserName })"></span>
-                                </a>
+                                @if (Model.VisitorIsOwner)
+                                {
+                                    <a asp-page="Detail" asp-route-anchor="@Model.Organization.Name" asp-route-personId="@member.UserId">
+                                        <span class="avatar" style="background-image: url('@Url.Action("GetAvatarPicture", "People", new { anchor = member.UserName })"></span>
+                                    </a>
+                                }
+                                else
+                                {
+                                    <a asp-page="/Index" asp-area="People" asp-route-anchor="@member.UserName">
+                                        <span class="avatar" style="background-image: url('@Url.Action("GetAvatarPicture", "People", new { anchor = member.UserName })"></span>
+                                    </a>
+                                }
                             </div>
                             <div class="col-12 col-md-6 text-truncate">
-                                <a asp-page="/Index" asp-area="People" asp-route-anchor="@member.UserName" class="text-reset d-block">@(member.DisplayName ?? member.UserName)</a>
+                                @if (Model.VisitorIsOwner)
+                                {
+                                    <a asp-page="Detail" asp-route-anchor="@Model.Organization.Name" asp-route-personId="@member.UserId" class="text-reset d-block">@(member.DisplayName ?? member.UserName)</a>
+                                }
+                                else
+                                {
+                                    <a asp-page="/Index" asp-area="People" asp-route-anchor="@member.UserName" class="text-reset d-block">@(member.DisplayName ?? member.UserName)</a>
+                                }
                                 <div class="d-block text-secondary text-truncate mt-n1">@member.Title - @member.Department - @member.Remark</div>
                             </div>
                             <div class="col-12 col-md-2">

@@ -90,6 +90,17 @@ public class OrganizationDetailTest(AuthCenterWebAppFactory factory)
         string url = DetailPage + "?organizationId=" + ShuHanId + "&culture=zh-CN&ui-culture=zh-CN";
         try
         {
+            // 列表项显示当前称呼与可见性；部门为空时不显示。
+            HttpResponseMessage listPage = await client.GetAsync("/Settings/Organizations" + ChineseQuery, TestContext.Current.CancellationToken);
+            listPage.EnsureSuccessStatusCode();
+            IHtmlDocument listDoc = await HtmlHelpers.GetDocumentAsync(listPage);
+            IElement? leaveForm = listDoc.QuerySelector("form[action*='handler=Leave']");
+            Assert.NotNull(leaveForm);
+            string listText = leaveForm!.TextContent;
+            Assert.Contains("称呼: 将军", listText);
+            Assert.Contains("私有", listText);
+            Assert.DoesNotContain("部门:", listText);
+
             HttpResponseMessage page = await client.GetAsync(url, TestContext.Current.CancellationToken);
             page.EnsureSuccessStatusCode();
             IHtmlDocument doc = await HtmlHelpers.GetDocumentAsync(page);
@@ -115,6 +126,17 @@ public class OrganizationDetailTest(AuthCenterWebAppFactory factory)
             Assert.Equal("大将", saveDoc.QuerySelector("input[name='Input.Title']")?.GetAttribute("value"));
             Assert.Equal("成都军区", saveDoc.QuerySelector("input[name='Input.Department']")?.GetAttribute("value"));
             Assert.Equal("Public", saveDoc.QuerySelector("select[name='Input.Visibility'] option[selected]")?.GetAttribute("value"));
+
+            // 修改后列表项同步显示新的称呼、部门和可见性。
+            HttpResponseMessage listPageAfterSave = await client.GetAsync("/Settings/Organizations" + ChineseQuery, TestContext.Current.CancellationToken);
+            listPageAfterSave.EnsureSuccessStatusCode();
+            IHtmlDocument listDocAfterSave = await HtmlHelpers.GetDocumentAsync(listPageAfterSave);
+            IElement? leaveFormAfterSave = listDocAfterSave.QuerySelector("form[action*='handler=Leave']");
+            Assert.NotNull(leaveFormAfterSave);
+            string listTextAfterSave = leaveFormAfterSave!.TextContent;
+            Assert.Contains("称呼: 大将", listTextAfterSave);
+            Assert.Contains("部门: 成都军区", listTextAfterSave);
+            Assert.Contains("公开", listTextAfterSave);
 
             using IServiceScope scope = factory.Services.CreateScope();
             IOrganizationStore store = scope.ServiceProvider.GetRequiredService<IOrganizationStore>();

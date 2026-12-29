@@ -29,6 +29,17 @@
                                 }
                             }
                         </h3>
+                        <div class="text-secondary d-flex align-items-center gap-2">
+                            @if (!string.IsNullOrWhiteSpace(member.Title))
+                            {
+                                <span>@SL["Member title"]: @member.Title</span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(member.Department))
+                            {
+                                <span>@SL["Department"]: @member.Department</span>
+                            }
+                            <span class="badge">@Html.DisplayFor(m => member.Visibility)</span>
+                        </div>
                     </div>
                     <div class="col-auto">
                         @if (!member.IsOwner)

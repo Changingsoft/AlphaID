@@ -13,8 +13,7 @@ namespace AuthCenterWebApp.Areas.Organization.Pages.People;
 public class InviteModel(
     UserManager<NaturalPerson> applicationUserManager,
     JoinOrganizationInvitationManager joinOrganizationInvitationManager,
-    IOrganizationStore organizationStore,
-    OrganizationAccessService accessService) : PageModel
+    IOrganizationStore organizationStore) : PageModel
 {
     [BindProperty]
     [Display(Name = "Invitee")]
@@ -27,7 +26,7 @@ public class InviteModel(
         var organization = FindOrganization(anchor);
         if (organization == null)
             return NotFound();
-        if (!accessService.CanManage(organization, User))
+        if (!organization.Members.Any(m => m.PersonId == User.SubjectId() && m.IsOwner))
             return Forbid();
         return Page();
     }
@@ -37,7 +36,7 @@ public class InviteModel(
         var organization = FindOrganization(anchor);
         if (organization == null)
             return NotFound();
-        if (!accessService.CanManage(organization, User))
+        if (!organization.Members.Any(m => m.PersonId == User.SubjectId() && m.IsOwner))
             return Forbid();
 
         NaturalPerson? person = await applicationUserManager.FindByNameAsync(Invitee);
@@ -56,7 +55,7 @@ public class InviteModel(
         var organization = FindOrganization(anchor);
         if (organization == null)
             return NotFound();
-        if (!accessService.CanManage(organization, User))
+        if (!organization.Members.Any(m => m.PersonId == User.SubjectId() && m.IsOwner))
             return Forbid();
 
         term ??= string.Empty;

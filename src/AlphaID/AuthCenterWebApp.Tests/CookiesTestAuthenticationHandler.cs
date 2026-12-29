@@ -18,7 +18,7 @@ internal class CookiesTestAuthenticationHandler(
     {
         if (Request.Headers.Authorization.ToString().Contains("Cookies", StringComparison.OrdinalIgnoreCase))
         {
-            // 默认登录为刘备（Administrators 角色且是蜀汉集团所有者）。
+            // 默认登录为刘备（蜀汉集团所有者）。
             // 测试可通过 X-Test-Subject 覆盖 sub 声明，以便以其他自然人身份访问页面。
             var subjectId = Request.Headers["X-Test-Subject"].ToString();
             if (string.IsNullOrWhiteSpace(subjectId))

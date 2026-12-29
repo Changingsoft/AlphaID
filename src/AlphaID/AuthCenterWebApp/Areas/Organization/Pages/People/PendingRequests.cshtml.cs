@@ -1,7 +1,6 @@
 using AlphaIdPlatform.Identity;
 using AlphaIdPlatform.JoinOrgRequesting;
 using AlphaIdPlatform.Security;
-using AuthCenterWebApp.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -14,8 +13,7 @@ namespace AuthCenterWebApp.Areas.Organization.Pages.People
         IOrganizationStore organizationStore,
         IJoinOrganizationRequestStore joinOrganizationRequestStore,
         JoinOrganizationManager joinOrganizationManager,
-        IQueryableUserStore<NaturalPerson> userStore,
-        OrganizationAccessService accessService) : PageModel
+        IQueryableUserStore<NaturalPerson> userStore) : PageModel
     {
         public IEnumerable<JoinOrgRequestViewModel> PendingRequests { get; set; } = [];
 
@@ -24,7 +22,7 @@ namespace AuthCenterWebApp.Areas.Organization.Pages.People
             var organization = FindOrganization(anchor);
             if (organization == null)
                 return NotFound();
-            if (!accessService.CanManage(organization, User))
+            if (!organization.Members.Any(m => m.PersonId == User.SubjectId() && m.IsOwner))
                 return Forbid();
 
             InitPendingRequests(organization);
@@ -36,7 +34,7 @@ namespace AuthCenterWebApp.Areas.Organization.Pages.People
             var organization = FindOrganization(anchor);
             if (organization == null)
                 return NotFound();
-            if (!accessService.CanManage(organization, User))
+            if (!organization.Members.Any(m => m.PersonId == User.SubjectId() && m.IsOwner))
                 return Forbid();
 
             var request = await joinOrganizationRequestStore.Requests

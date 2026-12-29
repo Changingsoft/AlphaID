@@ -19,7 +19,7 @@
             </span>
             <input type="text" value="" class="form-control" placeholder="@L["Find members"]">
         </div>
-        @if (Model.VisitorCanManage)
+        @if (Model.VisitorIsOwner)
         {
             <a class="btn ms-auto">@L["Export"]</a>
             <a class="btn btn-green ms-3" asp-page="Invite" asp-route-anchor="@RouteData.Values["anchor"]">@L["Invite member"]</a>
@@ -28,7 +28,7 @@
     @if (Model.Members.Any())
     {
         <div class="card">
-            @if (Model.VisitorCanManage)
+            @if (Model.VisitorIsOwner)
             {
                 <div class="card-header">
                     <input type="checkbox" id="member_select_all" class="form-check-input" />
@@ -39,19 +39,35 @@
                 {
                     <div class="list-group-item">
                         <div class="row align-items-center">
-                            @if (Model.VisitorCanManage)
+                            @if (Model.VisitorIsOwner)
                             {
                                 <div class="col-auto">
                                     <input type="checkbox" class="form-check-input member-select" value="@member.UserId">
                                 </div>
                             }
                             <div class="col-auto">
-                                <a href="#">
-                                    <span class="avatar" style="background-image: url('@Url.Action("GetAvatarPicture", "People", new { anchor = member.UserName })"></span>
-                                </a>
+                                @if (Model.VisitorIsOwner)
+                                {
+                                    <a asp-page="Detail" asp-route-anchor="@Model.Organization.Name" asp-route-personId="@member.UserId">
+                                        <span class="avatar" style="background-image: url('@Url.Action("GetAvatarPicture", "People", new { anchor = member.UserName })"></span>
+                                    </a>
+                                }
+                                else
+                                {
+                                    <a asp-page="/Index" asp-area="People" asp-route-anchor="@member.UserName">
+                                        <span class="avatar" style="background-image: url('@Url.Action("GetAvatarPicture", "People", new { anchor = member.UserName })"></span>
+                                    </a>
+                                }
                             </div>
                             <div class="col-12 col-md-6 text-truncate">
-                                <a asp-page="/Index" asp-area="People" asp-route-anchor="@member.UserName" class="text-reset d-block">@(member.DisplayName ?? member.UserName)</a>
+                                @if (Model.VisitorIsOwner)
+                                {
+                                    <a asp-page="Detail" asp-route-anchor="@Model.Organization.Name" asp-route-personId="@member.UserId" class="text-reset d-block">@(member.DisplayName ?? member.UserName)</a>
+                                }
+                                else
+                                {
+                                    <a asp-page="/Index" asp-area="People" asp-route-anchor="@member.UserName" class="text-reset d-block">@(member.DisplayName ?? member.UserName)</a>
+                                }
                                 <div class="d-block text-secondary text-truncate mt-n1">@member.Title - @member.Department - @member.Remark</div>
                             </div>
                             <div class="col-12 col-md-2">
@@ -65,7 +81,7 @@
                                     <span class="badge" title="@(L["Yourself"])">@L["Yourself"]</span>
                                 }
                             </div>
-                            @if (Model.VisitorCanManage)
+                            @if (Model.VisitorIsOwner)
                             {
                                 <div class="col-auto">
                                     <form method="post">
@@ -97,7 +113,7 @@
 </div>
 @section Scripts
 {
-    @if (Model.VisitorCanManage)
+    @if (Model.VisitorIsOwner)
     {
         <script>
             $(function () {

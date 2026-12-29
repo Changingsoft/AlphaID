@@ -134,4 +134,7 @@
 	  <value>Sign in / Sign up</value>
 	  <comment>Sign in / Sign up</comment>
   </data>
+  <data name="Invitations" xml:space="preserve">
+    <value>Invitations</value>
+  </data>
 </root>

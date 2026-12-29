@@ -97,16 +97,28 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Pending requests" xml:space="preserve">
+    <value>Pending requests</value>
+  </data>
+  <data name="No pending requests." xml:space="preserve">
+    <value>No pending requests.</value>
+  </data>
+  <data name="Person" xml:space="preserve">
+    <value>Person</value>
+  </data>
+  <data name="Actions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="{0} request join the organization at {1}" xml:space="preserve">
+    <value>{0} request join the organization at {1}</value>
+  </data>
   <data name="Accept" xml:space="preserve">
-		<value>Accept</value>
-	</data>
-  <data name="Join organization" xml:space="preserve">
-		<value>Join organization</value>
-	</data>
+    <value>Accept</value>
+  </data>
   <data name="Refuse" xml:space="preserve">
-		<value>Refuse</value>
-	</data>
-  <data name="{0} invite you join in {1}" xml:space="preserve">
-		<value>{0} invite you join in {1}</value>
-	</data>
+    <value>Refuse</value>
+  </data>
+  <data name="Refuse the request?" xml:space="preserve">
+    <value>Refuse the request?</value>
+  </data>
 </root>

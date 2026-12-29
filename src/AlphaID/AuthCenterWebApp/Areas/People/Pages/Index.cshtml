@@ -29,7 +29,7 @@
         <h2>@L["Activities"]</h2>
         @if (Model.UserIsOwner)
         {
-            <vc:received-invitations person-id="Model.Person.Id"></vc:received-invitations>
+            <vc:received-invitations person-id="@Model.Person.Id"></vc:received-invitations>
         }
     </div>
 </div>

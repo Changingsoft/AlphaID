@@ -1,7 +1,13 @@
+@using AlphaIdPlatform.Invitations
 @using AlphaIdPlatform.Security
+@inject JoinOrganizationInvitationManager InvitationManager
 
 @if (User.Identity!.IsAuthenticated)
 {
+    var currentUserId = User.SubjectId();
+    var pendingInvitationCount = string.IsNullOrEmpty(currentUserId)
+        ? 0
+        : InvitationManager.GetPendingInvitations(currentUserId).Count();
     <div class="nav-item dropdown">
         <a href="#" class="nav-link d-flex lh-1 text-reset p-0" data-bs-toggle="dropdown" aria-label="Open user menu">
             <span class="avatar avatar-sm" style="background-image: url('@User.AvatarUrl()')"></span>
@@ -16,6 +22,13 @@
             <a asp-area="" asp-page="/Grants/Index" class="dropdown-item">@L["Grants"]</a>
             <a asp-area="" asp-page="/Ciba/All" class="dropdown-item">@L["CIBA Requests"]</a>
             <div class="dropdown-divider"></div>
+            <a asp-area="Settings" asp-page="/Invitations/Index" class="dropdown-item d-flex align-items-center">
+                @L["Invitations"]
+                @if (pendingInvitationCount > 0)
+                {
+                    <span class="badge bg-red-lt ms-auto">@pendingInvitationCount</span>
+                }
+            </a>
             <a asp-area="Settings" asp-page="/Profile/Index" class="dropdown-item">@L["Settings"]</a>
             <a asp-area="" asp-page="/Account/Logout/Index" asp-route-returnUrl="@Context.Request.Path" class="dropdown-item">@L["Sign out"]</a>
         </div>

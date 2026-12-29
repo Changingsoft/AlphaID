@@ -1,17 +1,26 @@
+@using AlphaIdPlatform.JoinOrgRequesting
 @using AlphaIdPlatform.Security
-@using AuthCenterWebApp.Services
 @using Organizational
 @inject IOrganizationStore Store
-@inject OrganizationAccessService Access
+@inject IJoinOrganizationRequestStore JoinRequestStore
 @{
     Layout = "Tabler/_PageWrapper";
-    var canManage = false;
+    var isOwner = false;
+    var pendingRequestCount = 0;
     var anchor = ViewContext.RouteData.Values["anchor"]?.ToString();
-    if (User.Identity!.IsAuthenticated && anchor != null)
+    if (User.Identity!.IsAuthenticated)
     {
-        var org = Store.Organizations.FirstOrDefault(o => o.Name == anchor);
-        if (org != null)
-            canManage = Access.CanManage(org, User);
+        var subjectId = User.SubjectId();
+        if (anchor != null && subjectId != null)
+        {
+            var org = Store.Organizations.FirstOrDefault(o => o.Name == anchor);
+            if (org != null)
+            {
+                isOwner = org.Members.Any(m => m.PersonId == subjectId && m.IsOwner);
+                if (isOwner)
+                    pendingRequestCount = JoinRequestStore.Requests.Pending().Count(r => r.OrganizationId == org.Id);
+            }
+        }
     }
 }
 
@@ -47,10 +56,14 @@
                                 </span>
                                 <span class="nav-link-title">
                                     @L["People"]
+                                    @if (pendingRequestCount > 0)
+                                    {
+                                        <span class="badge bg-red-lt ms-1">@pendingRequestCount</span>
+                                    }
                                 </span>
                             </a>
                         </li>
-                        @if (canManage)
+                        @if (isOwner)
                         {
                             <li class="nav-item" asp-path="/Organization/Settings">
                                 <a class="nav-link" asp-page="/Settings/Index" asp-route-anchor="@ViewContext.RouteData.Values["anchor"]">

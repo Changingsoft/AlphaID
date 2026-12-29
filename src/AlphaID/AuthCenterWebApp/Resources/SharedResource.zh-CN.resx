@@ -507,4 +507,37 @@
   <data name="Your preferred language and region used to display the interface." xml:space="preserve">
     <value>用于显示和交互的首选语言区域。</value>
   </data>
+  <data name="AlreadyOrganizationMember" xml:space="preserve">
+    <value>您已经是该组织的成员。</value>
+  </data>
+  <data name="JoinRequestAlreadyPending" xml:space="preserve">
+    <value>您已提交过加入该组织的申请，请等待审核。</value>
+  </data>
+  <data name="OrganizationNotFound" xml:space="preserve">
+    <value>组织不存在。</value>
+  </data>
+  <data name="PendingJoinRequests" xml:space="preserve">
+    <value>待审批的加入申请</value>
+  </data>
+  <data name="NotOrganizationMember" xml:space="preserve">
+    <value>您不是该组织的成员。</value>
+  </data>
+  <data name="OrganizationOwnerCannotLeave" xml:space="preserve">
+    <value>组织所有者不能离开组织。</value>
+  </data>
+  <data name="Member title" xml:space="preserve">
+    <value>称呼</value>
+  </data>
+  <data name="Membership visibility" xml:space="preserve">
+    <value>成员可见性</value>
+  </data>
+  <data name="Private" xml:space="preserve">
+    <value>私有</value>
+  </data>
+  <data name="Authenticated user" xml:space="preserve">
+    <value>已验证用户</value>
+  </data>
+  <data name="Public" xml:space="preserve">
+    <value>公开</value>
+  </data>
 </root>

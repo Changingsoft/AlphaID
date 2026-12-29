@@ -1,0 +1,44 @@
+@page
+@using AspNetWebLib
+@using Organizational
+@model IndexModel
+@inject IConfiguration Configuration
+@{
+    ViewBag.Title = L["Invitations"];
+}
+@Html.DisplayFor(m => m.Result)
+<h2>@L["Received invitations"]</h2>
+@if (!Model.Invitations.Any())
+{
+    <p class="text-secondary">@L["No pending invitations."]</p>
+}
+else
+{
+    <div class="list-group list-group-hoverable">
+        @foreach (var invitation in Model.Invitations)
+        {
+            <div class="list-group-item">
+                <div class="row align-items-center">
+                    <div class="col text-truncate">
+                        <h3>
+                            <a asp-area="Organization" asp-page="/Index" asp-route-anchor="@invitation.OrganizationName">@L["{0} invited you to join {1}", invitation.Inviter, invitation.OrganizationName]</a>
+                        </h3>
+                        <div class="text-secondary">@L["Invited at {0}", invitation.WhenCreated.ToUserLocal(User, Configuration["DefaultTimeZone"]).ToString("G")]</div>
+                    </div>
+                    <div class="col-auto">
+                        <form method="post" class="d-flex align-items-center gap-2">
+                            <input type="hidden" name="id" value="@invitation.Id" />
+                            <select name="visibility" class="form-select form-select-sm" aria-label="@L["Membership visibility"]">
+                                <option value="@MembershipVisibility.Private" selected="@(invitation.ExpectVisibility == MembershipVisibility.Private ? "selected" : null)">@L["Private"]</option>
+                                <option value="@MembershipVisibility.AuthenticatedUser" selected="@(invitation.ExpectVisibility == MembershipVisibility.AuthenticatedUser ? "selected" : null)">@L["Authenticated user"]</option>
+                                <option value="@MembershipVisibility.Public" selected="@(invitation.ExpectVisibility == MembershipVisibility.Public ? "selected" : null)">@L["Public"]</option>
+                            </select>
+                            <button type="submit" asp-page-handler="Accept" class="btn btn-sm btn-success">@L["Accept"]</button>
+                            <button type="submit" asp-page-handler="Refuse" class="btn btn-sm btn-danger" onclick="return confirm('@L["Refuse the invitation?"]');">@L["Refuse"]</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

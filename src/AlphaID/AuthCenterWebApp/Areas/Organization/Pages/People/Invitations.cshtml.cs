@@ -1,12 +1,12 @@
 using AlphaIdPlatform.Invitations;
-using AuthCenterWebApp.Services;
+using AlphaIdPlatform.Security;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Organizational;
 
 namespace AuthCenterWebApp.Areas.Organization.Pages.People
 {
-    public class InvitationsModel(JoinOrganizationInvitationManager manager, IOrganizationStore organizationStore, OrganizationAccessService accessService) : PageModel
+    public class InvitationsModel(JoinOrganizationInvitationManager manager, IOrganizationStore organizationStore) : PageModel
     {
         public IEnumerable<JoinOrganizationInvitation> Invitations { get; set; } = [];
 
@@ -17,7 +17,7 @@ namespace AuthCenterWebApp.Areas.Organization.Pages.People
             var organization = FindOrganization(anchor);
             if (organization == null)
                 return NotFound();
-            if (!accessService.CanManage(organization, User))
+            if (!organization.Members.Any(m => m.PersonId == User.SubjectId() && m.IsOwner))
                 return Forbid();
 
             Invitations = manager.GetIssuedInvitations(organization.Id);
@@ -29,7 +29,7 @@ namespace AuthCenterWebApp.Areas.Organization.Pages.People
             var organization = FindOrganization(anchor);
             if (organization == null)
                 return NotFound();
-            if (!accessService.CanManage(organization, User))
+            if (!organization.Members.Any(m => m.PersonId == User.SubjectId() && m.IsOwner))
                 return Forbid();
 
             JoinOrganizationInvitation? invitation = await manager.FindById(invitationId);

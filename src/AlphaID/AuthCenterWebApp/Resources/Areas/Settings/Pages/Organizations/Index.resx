@@ -119,16 +119,20 @@
 	  <value>New organization</value>
 	  <comment>New organization</comment>
   </data>
-  <data name="You have {0} join organization request(s)." xml:space="preserve">
-	  <value>You have {0} join organization request(s).</value>
-	  <comment>You have {0} join organization request(s).</comment>
-  </data>
-  <data name="More" xml:space="preserve">
-	  <value>More</value>
-	  <comment>More</comment>
-  </data>
   <data name="Request join organization" xml:space="preserve">
 	  <value>Request join organization</value>
 	  <comment>Request join organization</comment>
+  </data>
+  <data name="Organizations you requested to join" xml:space="preserve">
+    <value>Organizations you requested to join</value>
+  </data>
+  <data name="No pending join requests." xml:space="preserve">
+    <value>No pending join requests.</value>
+  </data>
+  <data name="Requested at {0}" xml:space="preserve">
+    <value>Requested at {0}</value>
+  </data>
+  <data name="Cancel the request?" xml:space="preserve">
+    <value>Cancel the request?</value>
   </data>
 </root>

@@ -35,6 +35,16 @@ public class PairwiseSubjectTests
     }
 
     [Fact]
+    public void GeneratedSaltIsRandomBase64Url()
+    {
+        string salt = PairwiseSubjectIdGenerator.GenerateSalt();
+        Assert.Equal(43, salt.Length);
+        Assert.Matches("^[A-Za-z0-9_-]{43}$", salt);
+        Assert.True(salt.Length >= PairwiseSubjectIdGenerator.MinSaltLength);
+        Assert.NotEqual(salt, PairwiseSubjectIdGenerator.GenerateSalt());
+    }
+
+    [Fact]
     public void GeneratorRejectsEmptyArguments()
     {
         Assert.ThrowsAny<ArgumentException>(() => PairwiseSubjectIdGenerator.Compute("", ClientId, SubjectId));

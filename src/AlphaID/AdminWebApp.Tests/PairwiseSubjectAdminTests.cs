@@ -23,6 +23,105 @@ public class PairwiseSubjectAdminTests(AdminWebAppFactory factory)
         new("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"", RegexOptions.Compiled);
 
     [Fact]
+    public async Task NewClientPagesRenderPairwiseCheckboxCheckedByDefault()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        HttpClient client = factory.CreateAuthenticatedClient();
+
+        foreach (string url in new[]
+                 {
+                     "/OpenIDConnect/Clients/New/Confidential",
+                     "/OpenIDConnect/Clients/New/Public",
+                     "/OpenIDConnect/Clients/New/Custom",
+                 })
+        {
+            string html = await client.GetStringAsync(url, ct);
+            Match match = Regex.Match(html, "<input[^>]*name=\"(?:Input\\.)?EnablePairwiseSubject\"[^>]*>");
+            Assert.True(match.Success, $"{url} 未渲染启用结对主体标识复选框。");
+            Assert.Contains("checked", match.Value, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public async Task CustomCreationGeneratesSaltOnlyWhenPairwiseEnabled()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string clientIdEnabled = "new-pw-on-" + Guid.NewGuid().ToString("N");
+        string clientIdDisabled = "new-pw-off-" + Guid.NewGuid().ToString("N");
+        int? enabledDbId = null;
+        int? disabledDbId = null;
+        try
+        {
+            HttpClient client = factory.CreateAuthenticatedClient(new WebApplicationFactoryClientOptions
+            {
+                AllowAutoRedirect = false,
+            });
+            Match token = TokenPattern.Match(await client.GetStringAsync("/OpenIDConnect/Clients/New/Custom", ct));
+            Assert.True(token.Success, "创建客户端页未渲染防伪令牌。");
+
+            using HttpResponseMessage enabledResponse = await client.PostAsync(
+                "/OpenIDConnect/Clients/New/Custom",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token.Groups[1].Value,
+                    ["ClientId"] = clientIdEnabled,
+                    ["Input.ClientName"] = "Pairwise On Client",
+                    ["Input.ClientSecret"] = "new-client-secret",
+                    ["Input.DefaultGrantType"] = "authorization_code",
+                    ["Input.EnablePairwiseSubject"] = "true",
+                }),
+                ct);
+            Assert.Equal(HttpStatusCode.Redirect, enabledResponse.StatusCode);
+            enabledDbId = await FindClientDbIdAsync(clientIdEnabled, ct);
+
+            using (IServiceScope scope = factory.Services.CreateScope())
+            {
+                ConfigurationDbContext db = scope.ServiceProvider.GetRequiredService<ConfigurationDbContext>();
+                Client created = await db.Clients.SingleAsync(c => c.ClientId == clientIdEnabled, ct);
+                Assert.False(string.IsNullOrWhiteSpace(created.PairWiseSubjectSalt));
+                Assert.Equal(43, created.PairWiseSubjectSalt!.Length);
+                Assert.Matches("^[A-Za-z0-9_-]{43}$", created.PairWiseSubjectSalt);
+            }
+
+            using HttpResponseMessage disabledResponse = await client.PostAsync(
+                "/OpenIDConnect/Clients/New/Custom",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token.Groups[1].Value,
+                    ["ClientId"] = clientIdDisabled,
+                    ["Input.ClientName"] = "Pairwise Off Client",
+                    ["Input.ClientSecret"] = "new-client-secret",
+                    ["Input.DefaultGrantType"] = "authorization_code",
+                    ["Input.EnablePairwiseSubject"] = "false",
+                }),
+                ct);
+            Assert.Equal(HttpStatusCode.Redirect, disabledResponse.StatusCode);
+            disabledDbId = await FindClientDbIdAsync(clientIdDisabled, ct);
+
+            using (IServiceScope scope = factory.Services.CreateScope())
+            {
+                ConfigurationDbContext db = scope.ServiceProvider.GetRequiredService<ConfigurationDbContext>();
+                Client created = await db.Clients.SingleAsync(c => c.ClientId == clientIdDisabled, ct);
+                Assert.True(string.IsNullOrEmpty(created.PairWiseSubjectSalt));
+            }
+        }
+        finally
+        {
+            if (enabledDbId.HasValue)
+                await CleanupAsync(enabledDbId.Value, clientIdEnabled, ct);
+            if (disabledDbId.HasValue)
+                await CleanupAsync(disabledDbId.Value, clientIdDisabled, ct);
+        }
+    }
+
+    private async Task<int> FindClientDbIdAsync(string clientId, CancellationToken ct)
+    {
+        using IServiceScope scope = factory.Services.CreateScope();
+        ConfigurationDbContext db = scope.ServiceProvider.GetRequiredService<ConfigurationDbContext>();
+        return await db.Clients.Where(c => c.ClientId == clientId).Select(c => c.Id).SingleAsync(ct);
+    }
+
+    [Fact]
     public async Task UserDetailShowsPairwiseClients()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

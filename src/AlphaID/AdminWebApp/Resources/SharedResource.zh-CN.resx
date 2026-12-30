@@ -810,4 +810,10 @@
   <data name="PairwiseSubject_Reset_ConfirmMismatch" xml:space="preserve">
     <value>输入的客户端 ID 不匹配，未重置结对映射。</value>
   </data>
+  <data name="Enable pairwise subject" xml:space="preserve">
+    <value>启用结对主体标识</value>
+  </data>
+  <data name="PairwiseSubject_Enable_Description" xml:space="preserve">
+    <value>为该客户端签发与其他客户端不同的结对主体标识（sub），使各依赖方无法据此跨应用关联同一用户。创建时会自动生成随机盐，之后可在“高级”设置中修改盐或关闭。</value>
+  </data>
 </root>

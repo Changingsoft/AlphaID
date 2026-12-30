@@ -1,3 +1,4 @@
+using AlphaIdPlatform.Oidc;
 using AspNetWebLib.Validations;
 using Duende.IdentityServer.EntityFramework.DbContexts;
 using Duende.IdentityServer.EntityFramework.Entities;
@@ -23,6 +24,9 @@ public class PublicModel(ConfigurationDbContext dbContext) : PageModel
     [CustomUrl()]
     [Required(ErrorMessage = "Validate_Required")]
     public string SigninCallbackUri { get; set; } = null!;
+
+    [Display(Name = "Enable pairwise subject", Description = "PairwiseSubject_Enable_Description")]
+    public bool EnablePairwiseSubject { get; set; } = true;
 
     //todo Identity resources and scope selected.
 
@@ -60,6 +64,7 @@ public class PublicModel(ConfigurationDbContext dbContext) : PageModel
             ProtocolType = "oidc", //Default to "oidc"
             RequireClientSecret = false,
             ClientName = ClientName,
+            PairWiseSubjectSalt = EnablePairwiseSubject ? PairwiseSubjectIdGenerator.GenerateSalt() : null,
 
             Created = now,
             Updated = now,

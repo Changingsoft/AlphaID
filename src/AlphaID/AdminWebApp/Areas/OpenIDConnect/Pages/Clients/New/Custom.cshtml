@@ -47,6 +47,11 @@
         <span asp-validation-for="Input.DefaultGrantType" class="text-danger"></span>
     </div>
     <div class="form-check">
+        <input asp-for="Input.EnablePairwiseSubject" class="form-check-input"/>
+        <label asp-for="Input.EnablePairwiseSubject" class="form-check-label"></label>
+        <span asp-description-for="Input.EnablePairwiseSubject" class="form-check-description"></span>
+    </div>
+    <div class="form-check">
         <input asp-for="Input.RequireConsent" class="form-check-input"/>
         <label asp-for="Input.RequireConsent" class="form-check-label"></label>
         <span asp-description-for="Input.RequireConsent" class="form-check-description"></span>

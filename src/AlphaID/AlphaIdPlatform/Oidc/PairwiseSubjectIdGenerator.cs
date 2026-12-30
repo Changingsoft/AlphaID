@@ -31,6 +31,21 @@ public static class PairwiseSubjectIdGenerator
     /// <c>base64url(HMAC-SHA256(key = UTF8(salt), data = ASCII("AlphaID-Pairwise-v1") || 0x00 || UTF8(clientId) || 0x00 || UTF8(subjectId)))</c>。
     /// 不使用 redirect_uri 或 sector：客户端可以有多个回调地址且可修改，client_id 才是稳定的依赖方标识。
     /// </remarks>
+    /// <summary>
+    /// 生成一个新的随机盐（默认 32 字节，base64url 无填充，43 个字符）。
+    /// </summary>
+    /// <param name="byteLength">随机字节数，默认 32。</param>
+    /// <returns>base64url 编码的盐值。</returns>
+    public static string GenerateSalt(int byteLength = 32)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(byteLength, 1);
+        byte[] bytes = RandomNumberGenerator.GetBytes(byteLength);
+        return Convert.ToBase64String(bytes)
+            .Replace('+', '-')
+            .Replace('/', '_')
+            .TrimEnd('=');
+    }
+
     public static string Compute(string salt, string clientId, string subjectId)
     {
         ArgumentException.ThrowIfNullOrEmpty(salt);

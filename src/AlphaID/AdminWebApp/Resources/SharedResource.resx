@@ -829,4 +829,10 @@
   <data name="PairwiseSubject_Reset_ConfirmMismatch" xml:space="preserve">
     <value>The client ID does not match. Pairwise mappings were not reset.</value>
   </data>
+  <data name="Enable pairwise subject" xml:space="preserve">
+    <value>Enable pairwise subject</value>
+  </data>
+  <data name="PairwiseSubject_Enable_Description" xml:space="preserve">
+    <value>Issues a different pair-wise subject identifier (sub) to this client than to other clients, so relying parties cannot correlate the same user across applications. A random salt is generated automatically; you can change the salt or disable it later in Advanced.</value>
+  </data>
 </root>

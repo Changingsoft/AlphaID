@@ -1,3 +1,4 @@
+using AuthCenterWebApp.Middlewares;
 using Duende.IdentityServer.Configuration;
 using IntegrationTestUtilities;
 using Microsoft.AspNetCore.Authentication;
@@ -30,6 +31,10 @@ public class AuthCenterWebAppFactory : WebApplicationFactory<Program>
 
         builder.ConfigureTestServices(services =>
         {
+            // /connect/token 限速按 IP 分区，测试共用同一个桶；放大配额避免业务测试撞上限速。
+            // 专测限速的 RateLimitedTokenEndpointFactory 会再次覆盖为极小值。
+            services.Configure<TokenRateLimitOptions>(options => options.PermitLimit = 100000);
+
             services.Configure<IdentityServerOptions>(options =>
             {
                 //hack: 修正自动测试阶段返回地址参数名选项为null的问题。

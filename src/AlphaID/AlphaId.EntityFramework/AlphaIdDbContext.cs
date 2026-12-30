@@ -1,5 +1,6 @@
 using AlphaIdPlatform.Invitations;
 using AlphaIdPlatform.JoinOrgRequesting;
+using AlphaIdPlatform.Oidc;
 using Microsoft.EntityFrameworkCore;
 using Organizational;
 
@@ -15,6 +16,11 @@ public class AlphaIdDbContext(DbContextOptions<AlphaIdDbContext> options) : DbCo
     public DbSet<JoinOrganizationInvitation> JoinOrganizationInvitations { get; protected set; } = null!;
 
     public DbSet<JoinOrganizationRequest> JoinOrganizationRequests { get; protected set; } = null!;
+
+    /// <summary>
+    /// OIDC 结对主体标识映射。
+    /// </summary>
+    public DbSet<PairwiseSubject> PairwiseSubjects { get; protected set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -101,6 +107,19 @@ public class AlphaIdDbContext(DbContextOptions<AlphaIdDbContext> options) : DbCo
             e.Property(p => p.OrganizationId).HasMaxLength(50).IsUnicode(false);
             e.Property(p => p.AuditBy).HasMaxLength(50);
             e.HasIndex(p => p.WhenCreated);
+        });
+
+        modelBuilder.Entity<PairwiseSubject>(e =>
+        {
+            e.ToTable("OidcPairwiseSubject");
+            e.HasKey(p => p.Id);
+            e.Property(p => p.ClientId).HasMaxLength(200);
+            e.Property(p => p.SubjectId).HasMaxLength(50);
+            e.Property(p => p.PairwiseSubjectId).HasMaxLength(64);
+            e.Property(p => p.Algorithm).HasMaxLength(16);
+            e.HasIndex(p => new { p.ClientId, p.SubjectId }).IsUnique().HasFilter("[ResetAt] IS NULL");
+            e.HasIndex(p => new { p.ClientId, p.PairwiseSubjectId }).IsUnique().HasFilter("[ResetAt] IS NULL");
+            e.HasIndex(p => p.SubjectId);
         });
     }
 

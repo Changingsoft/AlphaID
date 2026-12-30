@@ -1,16 +1,32 @@
+using AlphaIdPlatform.Oidc;
 using Duende.IdentityServer.EntityFramework.DbContexts;
 using Duende.IdentityServer.EntityFramework.Entities;
 using Duende.IdentityServer.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 using System.ComponentModel.DataAnnotations;
 using Client = Duende.IdentityServer.EntityFramework.Entities.Client;
 
 namespace AdminWebApp.Areas.OpenIDConnect.Pages.Clients.Detail;
 
-public class AdvancedModel(ConfigurationDbContext dbContext) : PageModel
+public class AdvancedModel(
+    ConfigurationDbContext dbContext,
+    IPairwiseSubjectService pairwiseSubjectService,
+    IStringLocalizer<SharedResource> localizer,
+    ILogger<AdvancedModel> logger) : PageModel
 {
     public Client Data { get; set; } = null!;
+
+    /// <summary>该客户端活跃的结对映射数量。</summary>
+    public int ActivePairwiseCount { get; private set; }
+
+    /// <summary>该客户端已重置（软失效）的结对映射数量。</summary>
+    public int ResetPairwiseCount { get; private set; }
+
+    /// <summary>操作结果消息（重定向后仍显示）。</summary>
+    [TempData]
+    public string? ResultMessage { get; set; }
 
     [BindProperty]
     public InputModel Input { get; set; } = null!;
@@ -61,6 +77,7 @@ public class AdvancedModel(ConfigurationDbContext dbContext) : PageModel
             UserCodeType = data.UserCodeType,
             UserSsoLifetime = data.UserSsoLifetime
         };
+        LoadPairwiseStats(data.ClientId);
         return Page();
     }
 
@@ -72,6 +89,7 @@ public class AdvancedModel(ConfigurationDbContext dbContext) : PageModel
         if (data == null)
             return NotFound();
         Data = data;
+        LoadPairwiseStats(data.ClientId);
 
         if (!ModelState.IsValid)
             return Page();
@@ -100,7 +118,9 @@ public class AdvancedModel(ConfigurationDbContext dbContext) : PageModel
         Data.IdentityTokenLifetime = Input.IdentityTokenLifetime;
         Data.IncludeJwtId = Input.IncludeJwtId;
         Data.InitiateLoginUri = Input.InitiateLoginUri;
-        Data.PairWiseSubjectSalt = Input.PairWiseSubjectSalt;
+        Data.PairWiseSubjectSalt = string.IsNullOrWhiteSpace(Input.PairWiseSubjectSalt)
+            ? null
+            : Input.PairWiseSubjectSalt;
         Data.PollingInterval = Input.PollingInterval;
         Data.RefreshTokenExpiration = Input.RefreshTokenExpiration;
         Data.RefreshTokenUsage = Input.RefreshTokenUsage;
@@ -113,7 +133,41 @@ public class AdvancedModel(ConfigurationDbContext dbContext) : PageModel
 
         dbContext.Clients.Update(Data);
         await dbContext.SaveChangesAsync();
+        LoadPairwiseStats(data.ClientId);
         return Page();
+    }
+
+    /// <summary>
+    /// 按客户端整体重置结对映射（软失效）。需输入 ClientId 确认。
+    /// </summary>
+    public async Task<IActionResult> OnPostResetPairwiseAsync(int anchor, string? confirmClientId, CancellationToken cancellationToken)
+    {
+        Client? data = await dbContext.Clients.FirstOrDefaultAsync(p => p.Id == anchor, cancellationToken);
+        if (data == null)
+            return NotFound();
+
+        if (!string.Equals(confirmClientId?.Trim(), data.ClientId, StringComparison.Ordinal))
+        {
+            ResultMessage = localizer["PairwiseSubject_Reset_ConfirmMismatch"];
+            return RedirectToPage("Advanced", new { anchor });
+        }
+
+        int count = await pairwiseSubjectService.ResetClientAsync(data.ClientId, cancellationToken);
+        logger.LogWarning(
+            "Pairwise subject mappings for client {ClientId} were reset by {Operator}. Affected: {Count}.",
+            data.ClientId,
+            User.Identity?.Name,
+            count);
+        ResultMessage = localizer["PairwiseSubject_Reset_Success", count];
+        return RedirectToPage("Advanced", new { anchor });
+    }
+
+    private void LoadPairwiseStats(string clientId)
+    {
+        ActivePairwiseCount = pairwiseSubjectService.PairwiseSubjects
+            .Count(p => p.ClientId == clientId && p.ResetAt == null);
+        ResetPairwiseCount = pairwiseSubjectService.PairwiseSubjects
+            .Count(p => p.ClientId == clientId && p.ResetAt != null);
     }
 
     public async Task<IActionResult> OnPostRemoveAsync(int anchor, int propId)
@@ -266,9 +320,9 @@ public class AdvancedModel(ConfigurationDbContext dbContext) : PageModel
         [Required(ErrorMessage = "Validate_Required")]
         public string ClientClaimsPrefix { get; set; } = "client_";
 
-        [Display(Name = "Pairwise Subject Salt",
-            Description =
-                "Salt value used in pair-wise subjectId generation for users of this client. Currently not implemented.")]
+        [Display(Name = "Pairwise Subject Salt", Description = "PairwiseSubjectSalt_Description")]
+        [MinLength(PairwiseSubjectIdGenerator.MinSaltLength, ErrorMessage = "PairwiseSubjectSalt_MinLength")]
+        [StringLength(200, ErrorMessage = "PairwiseSubjectSalt_MaxLength")]
         public string? PairWiseSubjectSalt { get; set; }
 
         [Display(Name = "Initiate Login URI",

@@ -5,6 +5,11 @@
 }
 <h3>@L["Advanced"]</h3>
 
+@if (!string.IsNullOrEmpty(Model.ResultMessage))
+{
+    <div class="alert alert-info">@Model.ResultMessage</div>
+}
+
 <form method="post">
     <h4>@L["Basics"]</h4>
     <div class="form-check">
@@ -101,7 +106,10 @@
     </div>
     <div class="mb-3">
         <label asp-for="Input.PairWiseSubjectSalt" class="form-label"></label>
-        <input asp-for="Input.PairWiseSubjectSalt" class="form-control" />
+        <div class="input-group">
+            <input asp-for="Input.PairWiseSubjectSalt" class="form-control" autocomplete="off" />
+            <button type="button" class="btn" id="generatePairwiseSalt">@L["Generate random salt"]</button>
+        </div>
         <span asp-description-for="Input.PairWiseSubjectSalt" class="form-hint"></span>
         <span asp-validation-for="Input.PairWiseSubjectSalt"></span>
     </div>
@@ -208,6 +216,32 @@
     <button type="submit" class="btn btn-primary">@SL["Apply changes"]</button>
 </form>
 
+<h4>@L["Pairwise subject"]</h4>
+<p class="text-muted">@L["PairwiseSubject_Reset_Help"]</p>
+<div class="datagrid mb-3">
+    <div class="datagrid-item">
+        <div class="datagrid-title">@L["Active pairwise mappings"]</div>
+        <div class="datagrid-content">@Model.ActivePairwiseCount</div>
+    </div>
+    <div class="datagrid-item">
+        <div class="datagrid-title">@L["Reset pairwise mappings"]</div>
+        <div class="datagrid-content">@Model.ResetPairwiseCount</div>
+    </div>
+</div>
+@if (Model.ActivePairwiseCount > 0)
+{
+    <form method="post" asp-page-handler="ResetPairwise">
+        <div class="mb-3">
+            <label for="confirmClientId" class="form-label">@L["Type the client ID to confirm"]</label>
+            <input type="text" id="confirmClientId" name="confirmClientId" class="form-control" placeholder="@Model.Data.ClientId" autocomplete="off" />
+        </div>
+        <button type="submit" class="btn btn-danger">@L["Reset pairwise subject"]</button>
+    </form>
+}
+else
+{
+    <p class="text-muted">@L["No active pairwise mappings"]</p>
+}
 
 <h4>@L["Properties"]</h4>
 <form method="post" asp-page-handler="Remove">
@@ -257,3 +291,26 @@
         </form>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const button = document.getElementById('generatePairwiseSalt');
+            if (!button) {
+                return;
+            }
+            button.addEventListener('click', function () {
+                const bytes = new Uint8Array(32);
+                crypto.getRandomValues(bytes);
+                let binary = '';
+                bytes.forEach(function (b) { binary += String.fromCharCode(b); });
+                const salt = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+                const input = document.querySelector('input[name="Input.PairWiseSubjectSalt"]');
+                if (input) {
+                    input.value = salt;
+                    input.focus();
+                }
+            });
+        })();
+    </script>
+}

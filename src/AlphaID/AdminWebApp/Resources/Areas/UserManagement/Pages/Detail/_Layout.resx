@@ -132,4 +132,7 @@
   <data name="RADIUS billing" xml:space="preserve">
 	<value>RADIUS billing</value>
   </data>
+  <data name="OIDC clients" xml:space="preserve">
+    <value>OIDC clients</value>
+  </data>
 </root>

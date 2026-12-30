@@ -161,4 +161,28 @@
 	  <value>Value</value>
 	  <comment>Value</comment>
   </data>
+  <data name="Generate random salt" xml:space="preserve">
+    <value>Generate random salt</value>
+  </data>
+  <data name="Pairwise subject" xml:space="preserve">
+    <value>Pairwise subject</value>
+  </data>
+  <data name="PairwiseSubject_Reset_Help" xml:space="preserve">
+    <value>Resetting marks all active pairwise mappings of this client as invalid (history is kept for audit). New pairwise subjects are generated with the current salt afterwards; old tokens issued before the reset can no longer be resolved to local users. Grants are not revoked and existing tokens are not revoked.</value>
+  </data>
+  <data name="Active pairwise mappings" xml:space="preserve">
+    <value>Active pairwise mappings</value>
+  </data>
+  <data name="Reset pairwise mappings" xml:space="preserve">
+    <value>Reset pairwise mappings</value>
+  </data>
+  <data name="Type the client ID to confirm" xml:space="preserve">
+    <value>Type the client ID to confirm</value>
+  </data>
+  <data name="Reset pairwise subject" xml:space="preserve">
+    <value>Reset pairwise subject</value>
+  </data>
+  <data name="No active pairwise mappings" xml:space="preserve">
+    <value>No active pairwise mappings</value>
+  </data>
 </root>

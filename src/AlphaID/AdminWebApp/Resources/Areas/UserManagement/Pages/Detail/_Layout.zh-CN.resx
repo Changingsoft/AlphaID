@@ -150,4 +150,7 @@
   <data name="RADIUS billing" xml:space="preserve">
 	<value>RADIUS 计费</value>
   </data>
+  <data name="OIDC clients" xml:space="preserve">
+    <value>OIDC 依赖方</value>
+  </data>
 </root>

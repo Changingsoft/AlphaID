@@ -792,4 +792,22 @@
   <data name="Unlink failed: {0}" xml:space="preserve">
 	<value>解除关联失败：{0}</value>
   </data>
+  <data name="Pairwise Subject Salt" xml:space="preserve">
+    <value>结对主体盐</value>
+  </data>
+  <data name="PairwiseSubjectSalt_Description" xml:space="preserve">
+    <value>留空表示使用 public 主体标识（直接使用本地用户 ID）。填写后（至少 16 个字符），签发给该客户端的令牌使用按此盐计算的结对 sub。修改盐不会改变已有的结对值，只影响新用户或重置后的用户。</value>
+  </data>
+  <data name="PairwiseSubjectSalt_MinLength" xml:space="preserve">
+    <value>结对主体盐非空时长度不能少于 16 个字符。</value>
+  </data>
+  <data name="PairwiseSubjectSalt_MaxLength" xml:space="preserve">
+    <value>结对主体盐长度不能超过 200 个字符。</value>
+  </data>
+  <data name="PairwiseSubject_Reset_Success" xml:space="preserve">
+    <value>已将该客户端的 {0} 条活跃结对主体映射重置。</value>
+  </data>
+  <data name="PairwiseSubject_Reset_ConfirmMismatch" xml:space="preserve">
+    <value>输入的客户端 ID 不匹配，未重置结对映射。</value>
+  </data>
 </root>

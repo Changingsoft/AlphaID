@@ -1,0 +1,45 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="OIDC clients" xml:space="preserve">
+    <value>OIDC 依赖方</value>
+  </data>
+  <data name="Client" xml:space="preserve">
+    <value>客户端</value>
+  </data>
+  <data name="Client ID" xml:space="preserve">
+    <value>客户端 ID</value>
+  </data>
+  <data name="Pairwise subject" xml:space="preserve">
+    <value>结对 sub</value>
+  </data>
+  <data name="Created at" xml:space="preserve">
+    <value>创建时间</value>
+  </data>
+  <data name="Last issued at" xml:space="preserve">
+    <value>最近签发时间</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>状态</value>
+  </data>
+  <data name="Active" xml:space="preserve">
+    <value>活跃</value>
+  </data>
+  <data name="Reset at" xml:space="preserve">
+    <value>重置时间</value>
+  </data>
+  <data name="No records" xml:space="preserve">
+    <value>暂无记录</value>
+  </data>
+</root>

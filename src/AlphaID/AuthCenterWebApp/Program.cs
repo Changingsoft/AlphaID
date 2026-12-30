@@ -16,6 +16,8 @@ using Duende.IdentityModel;
 using Duende.IdentityServer;
 using Duende.IdentityServer.Configuration;
 using Duende.IdentityServer.EntityFramework.Stores;
+using Duende.IdentityServer.ResponseHandling;
+using Duende.IdentityServer.Services;
 using IdSubjects;
 using IdSubjects.SecurityAuditing;
 using Lazy.Captcha.Core;
@@ -306,6 +308,13 @@ builder.Services.AddIdentityServer(options =>
     .AddResourceOwnerValidator<PersonResourceOwnerPasswordValidator>()
     .AddServerSideSessions<ServerSideSessionStore>()
     .Services.AddTransient<IEventSink, AuditLogEventSink>();
+
+//结对主体标识（Pairwise Subject）签发管道扩展。必须在 AddIdentityServer 之后注册以覆盖默认实现。
+builder.Services.AddTransient<IProfileService, PairwiseSubjectProfileService>();
+builder.Services.AddTransient<IClaimsService, PairwiseSubjectClaimsService>();
+builder.Services.AddTransient<IUserInfoResponseGenerator, PairwiseSubjectUserInfoResponseGenerator>();
+builder.Services.AddTransient<IDiscoveryResponseGenerator, PairwiseSubjectDiscoveryResponseGenerator>();
+builder.Services.AddTransient<ILogoutNotificationService, PairwiseSubjectLogoutNotificationService>();
 #endregion
 
 builder.Services.AddScoped<ChinesePersonNamePinyinConverter>();

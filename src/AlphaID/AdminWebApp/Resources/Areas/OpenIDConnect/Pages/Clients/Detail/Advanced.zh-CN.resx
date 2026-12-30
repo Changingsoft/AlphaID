@@ -165,4 +165,28 @@
   <data name="Value" xml:space="preserve">
     <value>值</value>
   </data>
+  <data name="Generate random salt" xml:space="preserve">
+    <value>生成随机盐</value>
+  </data>
+  <data name="Pairwise subject" xml:space="preserve">
+    <value>结对主体</value>
+  </data>
+  <data name="PairwiseSubject_Reset_Help" xml:space="preserve">
+    <value>重置会将该客户端所有活跃的结对映射标记为失效（保留历史记录用于审计）。重置后该客户端将按当前盐重新生成新的结对 sub，重置前签发的旧令牌不再能反查本地用户；不会撤销授权或吊销已签发令牌。</value>
+  </data>
+  <data name="Active pairwise mappings" xml:space="preserve">
+    <value>活跃结对映射</value>
+  </data>
+  <data name="Reset pairwise mappings" xml:space="preserve">
+    <value>已重置结对映射</value>
+  </data>
+  <data name="Type the client ID to confirm" xml:space="preserve">
+    <value>输入客户端 ID 以确认</value>
+  </data>
+  <data name="Reset pairwise subject" xml:space="preserve">
+    <value>重置结对主体</value>
+  </data>
+  <data name="No active pairwise mappings" xml:space="preserve">
+    <value>没有活跃的结对映射</value>
+  </data>
 </root>

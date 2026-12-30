@@ -2,6 +2,7 @@ using AlphaIdPlatform.DependencyInjection;
 using AlphaIdPlatform.Identity;
 using AlphaIdPlatform.Invitations;
 using AlphaIdPlatform.JoinOrgRequesting;
+using AlphaIdPlatform.Oidc;
 using AlphaIdPlatform.Subjects;
 using IdSubjects.DirectoryLogon;
 using IdSubjects.RealName;
@@ -48,6 +49,7 @@ public static class AlphaIdPlatformServiceCollectionExtensions
         services.TryAddScoped<JoinOrganizationInvitationManager>();
         services.AddScoped<NaturalPersonService>();
         services.AddScoped<JoinOrganizationManager>();
+        services.TryAddScoped<IPairwiseSubjectService, PairwiseSubjectService>();
 
         return new AlphaIdPlatformBuilder(services, identityBuilder, directoryLoginBuilder, realnameBuilder, auditLogBuilder, organizationalServiceBuilder);
     }

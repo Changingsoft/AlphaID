@@ -822,10 +822,4 @@
   <data name="Copied" xml:space="preserve">
     <value>已复制</value>
   </data>
-  <data name="New secret" xml:space="preserve">
-    <value>新密钥</value>
-  </data>
-  <data name="EditSecret_NewSecret_Description" xml:space="preserve">
-    <value>留空则保持当前密钥。可输入新值或点击“重新生成”以替换。当前密钥仅保存为哈希，无法查看或复制；新密钥仅在保存前显示，保存后无法再次查看。</value>
-  </data>
 </root>

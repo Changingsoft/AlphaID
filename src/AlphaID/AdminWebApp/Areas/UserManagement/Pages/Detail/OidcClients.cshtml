@@ -1,0 +1,49 @@
+@page
+@model AdminWebApp.Areas.UserManagement.Pages.Detail.OidcClientsModel
+@{
+    ViewBag.Title = L["OIDC clients"].Value;
+}
+<h2>@L["OIDC clients"]</h2>
+@if (Model.Rows.Count == 0)
+{
+    <p class="text-muted">@L["No records"]</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+            <tr>
+                <th>@L["Client"]</th>
+                <th>@L["Client ID"]</th>
+                <th>@L["Pairwise subject"]</th>
+                <th>@L["Created at"]</th>
+                <th>@L["Last issued at"]</th>
+                <th>@L["Status"]</th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var row in Model.Rows)
+            {
+                <tr>
+                    <td>@row.ClientName</td>
+                    <td>@row.ClientId</td>
+                    <td><code>@row.PairwiseSubjectId</code></td>
+                    <td>@Html.DisplayFor(_ => row.CreatedAt, "DateTimeOffset")</td>
+                    <td>@Html.DisplayFor(_ => row.LastIssuedAt, "DateTimeOffset")</td>
+                    <td>
+                        @if (row.ResetAt == null)
+                        {
+                            @L["Active"]
+                        }
+                        else
+                        {
+                            @L["Reset at"] @Html.DisplayFor(_ => row.ResetAt, "DateTimeOffset")
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

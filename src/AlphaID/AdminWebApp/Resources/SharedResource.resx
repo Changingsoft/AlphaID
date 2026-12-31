@@ -811,4 +811,34 @@
   <data name="Unlink failed: {0}" xml:space="preserve">
 	<value>Unlink failed: {0}</value>
   </data>
+  <data name="Pairwise Subject Salt" xml:space="preserve">
+    <value>Pairwise Subject Salt</value>
+  </data>
+  <data name="PairwiseSubjectSalt_Description" xml:space="preserve">
+    <value>Leave empty to use the public subject identifier (the local user ID). When set (at least 16 characters), tokens issued to this client use a pairwise subject computed with this salt. Changing the salt does not change existing pairwise subjects; it only affects new users or users after a reset.</value>
+  </data>
+  <data name="PairwiseSubjectSalt_MinLength" xml:space="preserve">
+    <value>The pairwise subject salt must be at least 16 characters long.</value>
+  </data>
+  <data name="PairwiseSubjectSalt_MaxLength" xml:space="preserve">
+    <value>The pairwise subject salt must not exceed 200 characters.</value>
+  </data>
+  <data name="PairwiseSubject_Reset_Success" xml:space="preserve">
+    <value>Reset {0} active pairwise subject mapping(s) for this client.</value>
+  </data>
+  <data name="PairwiseSubject_Reset_ConfirmMismatch" xml:space="preserve">
+    <value>The client ID does not match. Pairwise mappings were not reset.</value>
+  </data>
+  <data name="Enable pairwise subject" xml:space="preserve">
+    <value>Enable pairwise subject</value>
+  </data>
+  <data name="PairwiseSubject_Enable_Description" xml:space="preserve">
+    <value>Issues a different pair-wise subject identifier (sub) to this client than to other clients, so relying parties cannot correlate the same user across applications. A random salt is generated automatically; you can change the salt or disable it later in Advanced.</value>
+  </data>
+  <data name="Regenerate" xml:space="preserve">
+    <value>Regenerate</value>
+  </data>
+  <data name="Copied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
 </root>

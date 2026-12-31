@@ -18,7 +18,7 @@ namespace AlphaId.EntityFramework.Migrations.AlphaIdDb
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.16")
+                .HasAnnotation("ProductVersion", "10.0.7")
                 .HasAnnotation("Proxies:ChangeTracking", false)
                 .HasAnnotation("Proxies:CheckEquality", false)
                 .HasAnnotation("Proxies:LazyLoading", true)
@@ -112,6 +112,58 @@ namespace AlphaId.EntityFramework.Migrations.AlphaIdDb
                     b.ToTable("JoinOrganizationRequest", (string)null);
                 });
 
+            modelBuilder.Entity("AlphaIdPlatform.Oidc.PairwiseSubject", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Algorithm")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("LastIssuedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("PairwiseSubjectId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset?>("ResetAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("SubjectId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubjectId");
+
+                    b.HasIndex("ClientId", "PairwiseSubjectId")
+                        .IsUnique()
+                        .HasFilter("[ResetAt] IS NULL");
+
+                    b.HasIndex("ClientId", "SubjectId")
+                        .IsUnique()
+                        .HasFilter("[ResetAt] IS NULL");
+
+                    b.ToTable("OidcPairwiseSubject", (string)null);
+                });
+
             modelBuilder.Entity("Organizational.Organization", b =>
                 {
                     b.Property<string>("Id")
@@ -200,6 +252,99 @@ namespace AlphaId.EntityFramework.Migrations.AlphaIdDb
                     b.ToTable("Organization", (string)null);
                 });
 
+            modelBuilder.Entity("Organizational.OrganizationBankAccount", b =>
+                {
+                    b.Property<string>("OrganizationId")
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("AccountNumber")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("AccountName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("BankName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("Default")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Usage")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("OrganizationId", "AccountNumber");
+
+                    b.ToTable("OrganizationBankAccount", (string)null);
+                });
+
+            modelBuilder.Entity("Organizational.OrganizationMember", b =>
+                {
+                    b.Property<string>("OrganizationId")
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("PersonId")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("Department")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<bool>("IsOwner")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Remark")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("Visibility")
+                        .HasColumnType("int");
+
+                    b.HasKey("OrganizationId", "PersonId");
+
+                    b.HasIndex("PersonId");
+
+                    b.ToTable("OrganizationMember", (string)null);
+                });
+
+            modelBuilder.Entity("Organizational.OrganizationUsedName", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("DeprecateTime")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasColumnType("varchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.ToTable("OrganizationUsedName", (string)null);
+                });
+
             modelBuilder.Entity("Organizational.Organization", b =>
                 {
                     b.OwnsOne("Organizational.BinaryDataInfo", "ProfilePicture", b1 =>
@@ -270,115 +415,43 @@ namespace AlphaId.EntityFramework.Migrations.AlphaIdDb
                                 .HasForeignKey("OrganizationId");
                         });
 
-                    b.OwnsMany("Organizational.OrganizationBankAccount", "BankAccounts", b1 =>
-                        {
-                            b1.Property<string>("OrganizationId")
-                                .HasColumnType("varchar(50)");
-
-                            b1.Property<string>("AccountNumber")
-                                .HasMaxLength(50)
-                                .IsUnicode(false)
-                                .HasColumnType("varchar(50)");
-
-                            b1.Property<string>("AccountName")
-                                .IsRequired()
-                                .HasMaxLength(100)
-                                .HasColumnType("nvarchar(100)");
-
-                            b1.Property<string>("BankName")
-                                .HasMaxLength(100)
-                                .HasColumnType("nvarchar(100)");
-
-                            b1.Property<bool>("Default")
-                                .HasColumnType("bit");
-
-                            b1.Property<string>("Usage")
-                                .HasMaxLength(20)
-                                .HasColumnType("nvarchar(20)");
-
-                            b1.HasKey("OrganizationId", "AccountNumber");
-
-                            b1.ToTable("OrganizationBankAccount", (string)null);
-
-                            b1.WithOwner()
-                                .HasForeignKey("OrganizationId");
-                        });
-
-                    b.OwnsMany("Organizational.OrganizationMember", "Members", b1 =>
-                        {
-                            b1.Property<string>("OrganizationId")
-                                .HasColumnType("varchar(50)");
-
-                            b1.Property<string>("PersonId")
-                                .HasMaxLength(50)
-                                .IsUnicode(false)
-                                .HasColumnType("varchar(50)");
-
-                            b1.Property<string>("Department")
-                                .HasMaxLength(50)
-                                .HasColumnType("nvarchar(50)");
-
-                            b1.Property<bool>("IsOwner")
-                                .HasColumnType("bit");
-
-                            b1.Property<string>("Remark")
-                                .HasMaxLength(50)
-                                .HasColumnType("nvarchar(50)");
-
-                            b1.Property<string>("Title")
-                                .HasMaxLength(50)
-                                .HasColumnType("nvarchar(50)");
-
-                            b1.Property<int>("Visibility")
-                                .HasColumnType("int");
-
-                            b1.HasKey("OrganizationId", "PersonId");
-
-                            b1.HasIndex("PersonId");
-
-                            b1.ToTable("OrganizationMember", (string)null);
-
-                            b1.WithOwner()
-                                .HasForeignKey("OrganizationId");
-                        });
-
-                    b.OwnsMany("Organizational.OrganizationUsedName", "UsedNames", b1 =>
-                        {
-                            b1.Property<int>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("int");
-
-                            SqlServerPropertyBuilderExtensions.UseIdentityColumn(b1.Property<int>("Id"));
-
-                            b1.Property<DateOnly>("DeprecateTime")
-                                .HasColumnType("date");
-
-                            b1.Property<string>("Name")
-                                .IsRequired()
-                                .HasMaxLength(100)
-                                .HasColumnType("nvarchar(100)");
-
-                            b1.Property<string>("OrganizationId")
-                                .IsRequired()
-                                .HasColumnType("varchar(50)");
-
-                            b1.HasKey("Id");
-
-                            b1.HasIndex("OrganizationId");
-
-                            b1.ToTable("OrganizationUsedName", (string)null);
-
-                            b1.WithOwner()
-                                .HasForeignKey("OrganizationId");
-                        });
-
-                    b.Navigation("BankAccounts");
-
                     b.Navigation("Fapiao");
 
-                    b.Navigation("Members");
-
                     b.Navigation("ProfilePicture");
+                });
+
+            modelBuilder.Entity("Organizational.OrganizationBankAccount", b =>
+                {
+                    b.HasOne("Organizational.Organization", null)
+                        .WithMany("BankAccounts")
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Organizational.OrganizationMember", b =>
+                {
+                    b.HasOne("Organizational.Organization", null)
+                        .WithMany("Members")
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Organizational.OrganizationUsedName", b =>
+                {
+                    b.HasOne("Organizational.Organization", null)
+                        .WithMany("UsedNames")
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Organizational.Organization", b =>
+                {
+                    b.Navigation("BankAccounts");
+
+                    b.Navigation("Members");
 
                     b.Navigation("UsedNames");
                 });

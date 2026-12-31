@@ -1,3 +1,4 @@
+using AlphaIdPlatform.Oidc;
 using AspNetWebLib.Validations;
 using Duende.IdentityModel;
 using Duende.IdentityServer.EntityFramework.DbContexts;
@@ -28,6 +29,9 @@ public class ConfidentialModel(ConfigurationDbContext dbContext, ISecretGenerato
     [Display(Name = "Sign-in callback URI", Prompt = "https://example.com/signin-oidc", Description = "Can be add or remove later.")]
     [CustomUrl]
     public string? SigninCallbackUri { get; set; }
+
+    [Display(Name = "Enable pairwise subject", Description = "PairwiseSubject_Enable_Description")]
+    public bool EnablePairwiseSubject { get; set; } = true;
 
     public List<SelectListItem> ScopeItems { get; set; } = null!;
 
@@ -70,6 +74,7 @@ public class ConfidentialModel(ConfigurationDbContext dbContext, ISecretGenerato
             ProtocolType = "oidc", //Default to "oidc"
             RequireClientSecret = true,
             ClientName = ClientName,
+            PairWiseSubjectSalt = EnablePairwiseSubject ? PairwiseSubjectIdGenerator.GenerateSalt() : null,
 
             Created = now,
             Updated = now,

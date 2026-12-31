@@ -1,3 +1,4 @@
+using AlphaIdPlatform.Oidc;
 using Duende.IdentityModel;
 using Duende.IdentityServer.EntityFramework.DbContexts;
 using Duende.IdentityServer.EntityFramework.Entities;
@@ -61,7 +62,7 @@ public class CustomModel(ConfigurationDbContext context, ISecretGenerator secret
             FrontChannelLogoutUri = Input.FrontChannelLogoutUri,
             IdentityTokenLifetime = Input.IdentityTokenLifetime,
             IncludeJwtId = Input.IncludeJwtId,
-            PairWiseSubjectSalt = Input.PairWiseSubjectSalt,
+            PairWiseSubjectSalt = Input.EnablePairwiseSubject ? PairwiseSubjectIdGenerator.GenerateSalt() : null,
             PollingInterval = Input.PollingInterval,
             RefreshTokenExpiration = Input.RefreshTokenExpiration,
             RefreshTokenUsage = Input.RefreshTokenUsage,
@@ -160,6 +161,9 @@ public class CustomModel(ConfigurationDbContext context, ISecretGenerator secret
 
         [Display(Name = "Description", Description = "Description for this client.")]
         public string? Description { get; set; }
+
+        [Display(Name = "Enable pairwise subject", Description = "PairwiseSubject_Enable_Description")]
+        public bool EnablePairwiseSubject { get; set; } = true;
 
         [Display(Name = "Require consent")]
         public bool RequireConsent { get; set; } = false;

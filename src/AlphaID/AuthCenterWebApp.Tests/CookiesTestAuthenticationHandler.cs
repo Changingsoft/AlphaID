@@ -11,8 +11,22 @@ internal class CookiesTestAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder)
-    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder),
+      IAuthenticationSignInHandler,
+      IAuthenticationSignOutHandler
 {
+    // Duende 的 DefaultUserSession 在 authorize 响应阶段会更新会话 Cookie（SignInAsync）。
+    // 测试宿主把默认认证方案换成了本方案，这里补上无操作实现，使授权码流程可以跑通。
+    public Task SignInAsync(ClaimsPrincipal user, AuthenticationProperties? properties)
+    {
+        return Task.CompletedTask;
+    }
+
+    public Task SignOutAsync(AuthenticationProperties? properties)
+    {
+        return Task.CompletedTask;
+    }
+
     [SuppressMessage("ReSharper", "StringLiteralTypo")]
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {

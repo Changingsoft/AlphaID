@@ -145,4 +145,13 @@
   <data name="No records" xml:space="preserve">
 	<value>No records</value>
   </data>
+  <data name="Page info" xml:space="preserve">
+    <value>Page {0} of {1} ({2} records)</value>
+  </data>
+  <data name="Previous" xml:space="preserve">
+    <value>Previous</value>
+  </data>
+  <data name="Next" xml:space="preserve">
+    <value>Next</value>
+  </data>
 </root>

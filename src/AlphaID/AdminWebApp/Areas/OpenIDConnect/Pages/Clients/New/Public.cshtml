@@ -8,7 +8,10 @@
 <form method="post">
     <div class="mb-3">
         <label asp-for="ClientId" class="form-label required"></label>
-        <input asp-for="ClientId" class="form-control" />
+        <div class="input-group">
+            <input asp-for="ClientId" class="form-control" />
+            <button type="button" class="btn" data-copy-target="#ClientId" data-copied-label="@SL["Copied"]">@SL["Copy"]</button>
+        </div>
         <span asp-description-for="ClientId"></span>
         <span asp-validation-for="ClientId" class="text-danger"></span>
     </div>
@@ -68,4 +71,5 @@
 @section Scripts
 {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/secret-input.js" asp-append-version="true"></script>
 }

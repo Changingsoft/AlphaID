@@ -7,7 +7,10 @@
 <form method="post">
     <div class="mb-3">
         <label asp-for="ClientId" class="form-label required"></label>
-        <input asp-for="ClientId" class="form-control" />
+        <div class="input-group">
+            <input asp-for="ClientId" class="form-control" />
+            <button type="button" class="btn" data-copy-target="#ClientId" data-copied-label="@SL["Copied"]">@SL["Copy"]</button>
+        </div>
         <span asp-description-for="ClientId"></span>
         <span asp-validation-for="ClientId" class="text-danger"></span>
     </div>
@@ -19,7 +22,11 @@
     </div>
     <div class="mb-3">
         <label asp-for="ClientSecret" class="form-label"></label>
-        <input asp-for="ClientSecret" class="form-control" />
+        <div class="input-group">
+            <input asp-for="ClientSecret" class="form-control" autocomplete="off" />
+            <button type="button" class="btn" data-regenerate-secret="#ClientSecret">@SL["Regenerate"]</button>
+            <button type="button" class="btn" data-copy-target="#ClientSecret" data-copied-label="@SL["Copied"]">@SL["Copy"]</button>
+        </div>
         <span asp-description-for="ClientSecret"></span>
         <span asp-validation-for="ClientSecret" class="text-danger"></span>
     </div>
@@ -73,4 +80,5 @@
 @section Scripts
 {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/secret-input.js" asp-append-version="true"></script>
 }

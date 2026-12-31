@@ -816,4 +816,16 @@
   <data name="PairwiseSubject_Enable_Description" xml:space="preserve">
     <value>为该客户端签发与其他客户端不同的结对主体标识（sub），使各依赖方无法据此跨应用关联同一用户。创建时会自动生成随机盐，之后可在“高级”设置中修改盐或关闭。</value>
   </data>
+  <data name="Regenerate" xml:space="preserve">
+    <value>重新生成</value>
+  </data>
+  <data name="Copied" xml:space="preserve">
+    <value>已复制</value>
+  </data>
+  <data name="New secret" xml:space="preserve">
+    <value>新密钥</value>
+  </data>
+  <data name="EditSecret_NewSecret_Description" xml:space="preserve">
+    <value>留空则保持当前密钥。可输入新值或点击“重新生成”以替换。当前密钥仅保存为哈希，无法查看或复制；新密钥仅在保存前显示，保存后无法再次查看。</value>
+  </data>
 </root>

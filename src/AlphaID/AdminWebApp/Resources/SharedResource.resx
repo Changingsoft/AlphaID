@@ -835,4 +835,16 @@
   <data name="PairwiseSubject_Enable_Description" xml:space="preserve">
     <value>Issues a different pair-wise subject identifier (sub) to this client than to other clients, so relying parties cannot correlate the same user across applications. A random salt is generated automatically; you can change the salt or disable it later in Advanced.</value>
   </data>
+  <data name="Regenerate" xml:space="preserve">
+    <value>Regenerate</value>
+  </data>
+  <data name="Copied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="New secret" xml:space="preserve">
+    <value>New secret</value>
+  </data>
+  <data name="EditSecret_NewSecret_Description" xml:space="preserve">
+    <value>Leave empty to keep the current secret. Enter a new value or click Regenerate to replace it. The current secret is stored only as a hash and cannot be displayed or copied; the new value is shown before saving only and cannot be recovered afterwards.</value>
+  </data>
 </root>

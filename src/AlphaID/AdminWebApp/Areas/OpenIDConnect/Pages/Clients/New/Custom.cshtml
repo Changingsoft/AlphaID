@@ -7,7 +7,10 @@
     <h4>@L["Base"]</h4>
     <div class="mb-3">
         <label asp-for="ClientId" class="form-label required"></label>
-        <input asp-for="ClientId" class="form-control"/>
+        <div class="input-group">
+            <input asp-for="ClientId" class="form-control"/>
+            <button type="button" class="btn" data-copy-target="#ClientId" data-copied-label="@SL["Copied"]">@SL["Copy"]</button>
+        </div>
         <span asp-description-for="ClientId" class="form-hint"></span>
         <span asp-validation-for="ClientId" class="text-danger"></span>
     </div>
@@ -24,7 +27,11 @@
     </div>
     <div class="mb-3">
         <label asp-for="Input.ClientSecret" class="form-label"></label>
-        <input asp-for="Input.ClientSecret" class="form-control"/>
+        <div class="input-group">
+            <input asp-for="Input.ClientSecret" class="form-control" autocomplete="off"/>
+            <button type="button" class="btn" data-regenerate-secret="#Input_ClientSecret">@SL["Regenerate"]</button>
+            <button type="button" class="btn" data-copy-target="#Input_ClientSecret" data-copied-label="@SL["Copied"]">@SL["Copy"]</button>
+        </div>
         <span asp-description-for="Input.ClientSecret" class="form-hint"></span>
         <span asp-validation-for="Input.ClientSecret" class="text-danger"></span>
     </div>
@@ -94,4 +101,5 @@
 
 @section Scripts{
     <partial name="_ValidationScriptsPartial"/>
+    <script src="~/js/secret-input.js" asp-append-version="true"></script>
 }
